@@ -1,12 +1,12 @@
-const CACHE_NAME = 'qltc-2026-multiuser-v2';
+const CACHE_NAME = 'qltc-2026-multiuser-v3';
 const SHELL_ASSETS = [
   './',
   './index.html',
   './manifest.json',
   './icon.svg',
-  './supabase-config.js',
   './supabase-adapter.js',
-  './theme-switcher.js'
+  './theme-switcher.js',
+  './smart-features.js'
 ];
 
 self.addEventListener('install', (event) => {
@@ -29,6 +29,7 @@ self.addEventListener('fetch', (event) => {
   const url = event.request.url;
   if (
     event.request.method !== 'GET' ||
+    url.includes('supabase-config.js') ||
     url.includes('supabase.co') ||
     url.includes('supabase.in') ||
     url.includes('script.google.com') ||
