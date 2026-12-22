@@ -134,8 +134,8 @@
       }
       .sb-btn-sec:hover { background: rgba(20,184,166,0.25); }
       #sb-user-pill {
-        position: fixed; right: 10px; bottom: 78px; z-index: 9000;
-        display: none; align-items: center; gap: 6px;
+        display: none !important; position: fixed; right: 10px; bottom: 78px; z-index: 9000;
+        align-items: center; gap: 6px;
         background: rgba(6,31,43,0.92); border: 1px solid rgba(45,212,191,0.3);
         color: #ccfbf1; font-size: 11px; padding: 5px 8px; border-radius: 999px;
         backdrop-filter: blur(8px);
@@ -239,12 +239,34 @@
     const emailEl = document.getElementById('sb-user-email');
     if (currentUser) {
       if (overlay) overlay.style.display = 'none';
-      if (pill) pill.style.display = 'flex';
+      if (pill) pill.style.display = 'none';
       if (emailEl) emailEl.textContent = currentUser.email || 'Đã đăng nhập';
+      mountMenuLogout();
     } else {
       if (overlay) overlay.style.display = 'flex';
       if (pill) pill.style.display = 'none';
     }
+  }
+
+  function mountMenuLogout() {
+    const slot = document.getElementById('qltc-menu-extras');
+    if (!slot || document.getElementById('qltc-menu-logout-wrap')) return;
+    const wrap = document.createElement('div');
+    wrap.id = 'qltc-menu-logout-wrap';
+    wrap.className = 'pt-1.5 mt-1.5 border-t border-slate-200 dark:border-slate-800 space-y-1';
+    const emailTxt = currentUser && currentUser.email ? currentUser.email : '';
+    wrap.innerHTML = `
+      <div class="px-3 text-[10px] text-slate-400 truncate">${emailTxt}</div>
+      <button id="qltc-menu-logout-btn" type="button" class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-rose-500 hover:bg-rose-500/10 transition text-left cursor-pointer">
+        <span>⎋</span><span>Đăng xuất</span>
+      </button>
+    `;
+    slot.appendChild(wrap);
+    wrap.querySelector('#qltc-menu-logout-btn').addEventListener('click', async () => {
+      if (!confirm('Bạn muốn đăng xuất khỏi tài khoản này?')) return;
+      await client.auth.signOut();
+      window.location.reload();
+    });
   }
 
   function startRealtime() {

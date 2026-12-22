@@ -52,12 +52,12 @@
       #toast-container, .toast-container, [id*="toast"] { margin-bottom: 44px !important; }
 
       .qltc-fab-bar {
-        position: fixed; left: 54px; bottom: 78px; z-index: 9001;
+        display: none !important; position: fixed; left: 54px; bottom: 78px; z-index: 9001;
         display: inline-flex; flex-wrap: nowrap; gap: 6px; align-items: center;
       }
       .qltc-fab-bar .qltc-lbl-desk { display: none; }
       @media (min-width: 768px) {
-        .qltc-fab-bar { bottom: 16px; left: 124px; }
+        .qltc-fab-bar { display: none !important; }
         .qltc-fab-bar .qltc-lbl-desk { display: inline; }
       }
 
@@ -329,6 +329,44 @@
       renderBody();
     });
 
+    function mountSmartMenuBtns() {
+      const slot = document.getElementById('qltc-menu-extras');
+      if (!slot || document.getElementById('qltc-menu-edit-btn')) return;
+
+      const editBtn = document.createElement('button');
+      editBtn.id = 'qltc-menu-edit-btn';
+      editBtn.type = 'button';
+      editBtn.className = 'w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-amber-600 dark:text-amber-300 hover:bg-slate-200/70 dark:hover:bg-slate-800/70 transition text-left cursor-pointer';
+      editBtn.innerHTML = '<span class="flex items-center gap-2.5"><span>✏️</span><span>Sửa &amp; Phân loại Thu/Chi</span></span><span id="qltc-menu-tx-badge" style="display:none;background:#ef4444;color:#fff;font-size:10px;font-weight:800;padding:1px 6px;border-radius:999px;">0</span>';
+      editBtn.addEventListener('click', () => {
+        const sb = document.getElementById('sidebar');
+        if (sb && window.innerWidth < 1024) sb.classList.add('-translate-x-full');
+        const cnt = getUnclassifiedCounts().total;
+        openEditor(cnt > 0 ? 'unclassified' : 'all');
+      });
+      slot.appendChild(editBtn);
+
+      const gRow = document.createElement('div');
+      gRow.className = 'flex items-center gap-1';
+      gRow.innerHTML = `
+        <button id="qltc-menu-gmail-btn" type="button" class="flex-1 flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-sky-600 dark:text-sky-300 hover:bg-slate-200/70 dark:hover:bg-slate-800/70 transition text-left cursor-pointer">
+          <span>🔄</span><span>Quét Gmail ngay</span>
+        </button>
+        <button id="qltc-menu-gmail-cfg" type="button" title="Cài đặt URL/Token Gmail" class="px-2.5 py-2 rounded-xl text-xs text-slate-500 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800/70 cursor-pointer">⚙️</button>
+      `;
+      slot.appendChild(gRow);
+      gRow.querySelector('#qltc-menu-gmail-btn').addEventListener('click', () => {
+        const sb = document.getElementById('sidebar');
+        if (sb && window.innerWidth < 1024) sb.classList.add('-translate-x-full');
+        runInstantGmailScan();
+      });
+      gRow.querySelector('#qltc-menu-gmail-cfg').addEventListener('click', () => {
+        const sb = document.getElementById('sidebar');
+        if (sb && window.innerWidth < 1024) sb.classList.add('-translate-x-full');
+        openGmailConfigModal();
+      });
+    }
+    setTimeout(mountSmartMenuBtns, 650);
     window.QLTC_EDITOR = { open: openEditor, refreshBadges: updateUnclassifiedUI, scanGmailNow: runInstantGmailScan, configGmailBridge: openGmailConfigModal };
   }
 
@@ -353,6 +391,8 @@
   function updateUnclassifiedUI() {
     const { chi, thu, total } = getUnclassifiedCounts();
     const badge = document.getElementById('qltc-tx-badge');
+    const menuBadge = document.getElementById('qltc-menu-tx-badge');
+    if (menuBadge) { menuBadge.textContent = String(total); menuBadge.style.display = total > 0 ? 'inline-block' : 'none'; }
     const strip = document.getElementById('qltc-unclass-strip');
     const text = document.getElementById('qltc-unclass-text');
     if (badge) {
