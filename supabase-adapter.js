@@ -261,7 +261,7 @@
         <span>⎋</span><span>Đăng xuất</span>
       </button>
     `;
-    slot.appendChild(wrap);
+    wrap.style.order = '9'; slot.appendChild(wrap);
     wrap.querySelector('#qltc-menu-logout-btn').addEventListener('click', async () => {
       if (!confirm('Bạn muốn đăng xuất khỏi tài khoản này?')) return;
       await client.auth.signOut();
@@ -400,6 +400,38 @@
       return await fetchSnapshot();
     }
 
+    if (action === 'runGmailScan') {
+      const webhookUrl = (
+        (window.SUPABASE_GMAIL_WEBHOOK_URL || localStorage.getItem('qltc_gmail_supabase_webhook') || '')
+      ).trim();
+      if (!webhookUrl) {
+        const entered = typeof window.prompt === 'function'
+          ? window.prompt('Nhập URL Web App Google Apps Script (gmail-to-supabase.gs) để quét Gmail về Supabase:', '')
+          : '';
+        if (entered && entered.trim()) {
+          localStorage.setItem('qltc_gmail_supabase_webhook', entered.trim());
+          window.SUPABASE_GMAIL_WEBHOOK_URL = entered.trim();
+        } else {
+          throw new Error('Chưa cấu hình Webhook Gmail cho Supabase (cần URL Web App chạy gmail-to-supabase.gs).');
+        }
+      }
+      const targetUrl = (window.SUPABASE_GMAIL_WEBHOOK_URL || localStorage.getItem('qltc_gmail_supabase_webhook') || '').trim();
+      const res = await fetch(targetUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'runGmailScan',
+          user_id: currentUser ? currentUser.id : null,
+          email: currentUser ? currentUser.email : null
+        })
+      });
+      if (!res.ok) throw new Error(`Webhook Gmail lỗi HTTP ${res.status}`);
+      let payload = null;
+      try { payload = await res.json(); } catch (_e) { payload = null; }
+      const snap = await fetchSnapshot();
+      if (payload && payload.scanResult) snap._gmailScanResult = payload.scanResult;
+      return snap;
+    }
     throw new Error(`Tính năng "${action}" chỉ hỗ trợ trên Google Apps Script (bản Supabase độc lập không cần thao tác này).`);
   }
 
