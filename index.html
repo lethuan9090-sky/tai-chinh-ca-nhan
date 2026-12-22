@@ -6643,18 +6643,65 @@
   if (window.__QLTC_GMAIL_UNIFIED__) return;
   window.__QLTC_GMAIL_UNIFIED__ = true;
 
-  async function runUnifiedGmailScan() {
-    if (typeof window.postGasAction === 'function') {
-      return await window.postGasAction('runGmailScan', {}, true);
-    }
-    const modal = document.getElementById('gmail-scan-modal') || document.getElementById('modal-gmail-scan');
+  function openGmailFallback() {
+    const modal =
+      document.getElementById('gmail-scan-modal') ||
+      document.getElementById('modal-gmail-scan') ||
+      document.getElementById('gmail-sync-modal');
     if (modal) {
       modal.classList.remove('hidden');
       modal.classList.add('flex');
+      return true;
     }
+    if (typeof window.openGmailScanModal === 'function') {
+      window.openGmailScanModal();
+      return true;
+    }
+    return false;
+  }
+
+  async function runUnifiedGmailScan() {
+    const webhookUrl = (
+      window.SUPABASE_GMAIL_WEBHOOK_URL ||
+      localStorage.getItem('qltc_gmail_supabase_webhook') ||
+      ''
+    ).trim();
+
+    if (window.SUPABASE_ADAPTER && window.SUPABASE_ADAPTER.enabled && !webhookUrl) {
+      openGmailFallback();
+      if (typeof window.SUPABASE_ADAPTER.fetchSnapshot === 'function') {
+        try {
+          const snap = await window.SUPABASE_ADAPTER.fetchSnapshot();
+          if (snap && typeof window.applyGasSnapshotData === 'function') {
+            window.applyGasSnapshotData(snap);
+          }
+        } catch (_e) {}
+      }
+      return;
+    }
+
+    if (typeof window.postGasAction === 'function') {
+      return await window.postGasAction('runGmailScan', {}, true);
+    }
+    openGmailFallback();
   }
 
   window.runUnifiedGmailScan = runUnifiedGmailScan;
+
+  function bindButtons() {
+    const topBtn = document.getElementById('btn-scan-gmail-top');
+    if (topBtn && !topBtn.dataset.qltcBound) {
+      topBtn.dataset.qltcBound = '1';
+      topBtn.addEventListener('click', function (e) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        runUnifiedGmailScan();
+      }, true);
+    }
+  }
+
+  document.addEventListener('DOMContentLoaded', bindButtons);
+  setTimeout(bindButtons, 500);
 
   document.addEventListener('click', function (e) {
     const btn = e.target.closest('button, a, [role="button"]');
