@@ -52,10 +52,14 @@
       #toast-container, .toast-container, [id*="toast"] { margin-bottom: 44px !important; }
 
       .qltc-fab-bar {
-        position: fixed; left: 12px; bottom: 86px; z-index: 9001;
-        display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center;
+        position: fixed; left: 54px; bottom: 78px; z-index: 9001;
+        display: inline-flex; flex-wrap: nowrap; gap: 6px; align-items: center;
       }
-      @media (min-width: 768px) { .qltc-fab-bar { bottom: 16px; left: 122px; } }
+      .qltc-fab-bar .qltc-lbl-desk { display: none; }
+      @media (min-width: 768px) {
+        .qltc-fab-bar { bottom: 16px; left: 124px; }
+        .qltc-fab-bar .qltc-lbl-desk { display: inline; }
+      }
 
       .qltc-pill-btn {
         display: inline-flex; align-items: center; gap: 5px;
@@ -226,8 +230,8 @@
     const bar = document.createElement('div');
     bar.className = 'qltc-fab-bar';
     bar.innerHTML = `
-      <button id="qltc-tx-fab" type="button" class="qltc-pill-btn"><span>✏️</span><span>Sửa Thu/Chi</span><span id="qltc-tx-badge">0</span></button>
-      <button id="qltc-gmail-btn" type="button" class="qltc-pill-btn gmail" title="Bấm để quét Gmail ngay • Giữ/chuột phải để cấu hình"><span>🔄</span><span>Quét Gmail</span></button>
+      <button id="qltc-tx-fab" type="button" class="qltc-pill-btn"><span>✏️</span><span>Sửa</span><span class="qltc-lbl-desk">&nbsp;Thu/Chi</span><span id="qltc-tx-badge">0</span></button>
+      <button id="qltc-gmail-btn" type="button" class="qltc-pill-btn gmail" title="Bấm để quét Gmail ngay • Giữ/chuột phải để cấu hình"><span>🔄</span><span class="qltc-lbl-desk">Quét&nbsp;</span><span>Gmail</span></button>
     `;
     document.body.appendChild(bar);
 

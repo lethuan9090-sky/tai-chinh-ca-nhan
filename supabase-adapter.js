@@ -134,13 +134,17 @@
       }
       .sb-btn-sec:hover { background: rgba(20,184,166,0.25); }
       #sb-user-pill {
-        position: fixed; right: 12px; bottom: 86px; z-index: 9000;
-        display: none; align-items: center; gap: 8px;
+        position: fixed; right: 10px; bottom: 78px; z-index: 9000;
+        display: none; align-items: center; gap: 6px;
         background: rgba(6,31,43,0.92); border: 1px solid rgba(45,212,191,0.3);
-        color: #ccfbf1; font-size: 11px; padding: 6px 10px; border-radius: 999px;
+        color: #ccfbf1; font-size: 11px; padding: 5px 8px; border-radius: 999px;
         backdrop-filter: blur(8px);
       }
-      @media (min-width: 768px) { #sb-user-pill { bottom: 16px; } }
+      #sb-user-email { display: none; }
+      @media (min-width: 768px) {
+        #sb-user-pill { bottom: 16px; right: 14px; padding: 6px 10px; gap: 8px; }
+        #sb-user-email { display: inline; }
+      }
       #sb-user-pill button {
         background: rgba(244,63,94,0.2); border: 1px solid rgba(244,63,94,0.4);
         color: #fda4af; border-radius: 999px; padding: 2px 8px; font-size: 11px; cursor: pointer;
@@ -186,7 +190,7 @@
 
     const pill = document.createElement('div');
     pill.id = 'sb-user-pill';
-    pill.innerHTML = `<span id="sb-user-email"></span><button id="sb-btn-logout" type="button">Đăng xuất</button>`;
+    pill.innerHTML = `<span id="sb-user-email"></span><button id="sb-btn-logout" type="button">Thoát</button>`;
     document.body.appendChild(pill);
 
     const msgEl = document.getElementById('sb-auth-msg');

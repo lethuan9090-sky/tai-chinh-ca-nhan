@@ -154,16 +154,20 @@
 
       /* Theme & Customization FAB */
       #qltc-theme-fab {
-        position: fixed; left: 12px; bottom: 86px; z-index: 9001;
-        display: inline-flex; align-items: center; gap: 6px;
-        padding: 7px 12px; border-radius: 999px;
+        position: fixed; left: 10px; bottom: 78px; z-index: 9001;
+        display: inline-flex; align-items: center; gap: 5px;
+        padding: 6px 10px; border-radius: 999px;
         background: rgba(6, 31, 43, 0.94); color: #5eead4;
         border: 1px solid rgba(45, 212, 191, 0.4);
         font-size: 11px; font-weight: 700; cursor: pointer;
         backdrop-filter: blur(8px);
-        box-shadow: 0 8px 24px rgba(0,0,0,0.35);
+        box-shadow: 0 6px 18px rgba(0,0,0,0.35);
       }
-      @media (min-width: 768px) { #qltc-theme-fab { bottom: 16px; left: 16px; } }
+      #qltc-theme-fab .qltc-lbl-desk { display: none; }
+      @media (min-width: 768px) {
+        #qltc-theme-fab { bottom: 16px; left: 16px; padding: 7px 12px; }
+        #qltc-theme-fab .qltc-lbl-desk { display: inline; }
+      }
       html[data-qltc-theme="light"] #qltc-theme-fab {
         background: rgba(255,255,255,0.96); color: #0f766e; border-color: #99f6e4;
       }
@@ -292,7 +296,7 @@
     const fab = document.createElement('button');
     fab.id = 'qltc-theme-fab';
     fab.type = 'button';
-    fab.innerHTML = '<span>🎨</span><span>Giao diện</span>';
+    fab.innerHTML = '<span>🎨</span><span class="qltc-lbl-desk">Giao diện</span>';
 
     const panel = document.createElement('div');
     panel.id = 'qltc-theme-panel';
