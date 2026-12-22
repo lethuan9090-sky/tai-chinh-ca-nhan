@@ -154,20 +154,16 @@
 
       /* Theme & Customization FAB */
       #qltc-theme-fab {
-        display: none !important; position: fixed; left: 10px; bottom: 78px; z-index: 9001;
-        display: inline-flex; align-items: center; gap: 5px;
-        padding: 6px 10px; border-radius: 999px;
+        position: fixed; left: 12px; bottom: 86px; z-index: 9001;
+        display: inline-flex; align-items: center; gap: 6px;
+        padding: 7px 12px; border-radius: 999px;
         background: rgba(6, 31, 43, 0.94); color: #5eead4;
         border: 1px solid rgba(45, 212, 191, 0.4);
         font-size: 11px; font-weight: 700; cursor: pointer;
         backdrop-filter: blur(8px);
-        box-shadow: 0 6px 18px rgba(0,0,0,0.35);
+        box-shadow: 0 8px 24px rgba(0,0,0,0.35);
       }
-      #qltc-theme-fab .qltc-lbl-desk { display: none; }
-      @media (min-width: 768px) {
-        #qltc-theme-fab { display: none !important; }
-        #qltc-theme-fab .qltc-lbl-desk { display: inline; }
-      }
+      @media (min-width: 768px) { #qltc-theme-fab { bottom: 16px; left: 16px; } }
       html[data-qltc-theme="light"] #qltc-theme-fab {
         background: rgba(255,255,255,0.96); color: #0f766e; border-color: #99f6e4;
       }
@@ -177,7 +173,7 @@
 
       /* Panel */
       #qltc-theme-panel {
-        position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 99992;
+        position: fixed; left: 12px; bottom: 128px; z-index: 9005;
         width: 300px; max-height: 76vh; overflow-y: auto;
         padding: 15px; border-radius: 18px;
         background: rgba(6, 31, 43, 0.98); color: #e6f6f9;
@@ -186,7 +182,7 @@
         display: none; backdrop-filter: blur(12px);
         font-family: system-ui, -apple-system, sans-serif;
       }
-      @media (min-width: 768px) { #qltc-theme-panel { left: 50%; top: 50%; transform: translate(-50%, -50%); } }
+      @media (min-width: 768px) { #qltc-theme-panel { bottom: 58px; left: 16px; } }
       html[data-qltc-theme="light"] #qltc-theme-panel {
         background: #ffffff; color: #0f172a; border-color: #cbd5e1;
       }
@@ -296,7 +292,7 @@
     const fab = document.createElement('button');
     fab.id = 'qltc-theme-fab';
     fab.type = 'button';
-    fab.innerHTML = '<span>🎨</span><span class="qltc-lbl-desk">Giao diện</span>';
+    fab.innerHTML = '<span>🎨</span><span>Giao diện</span>';
 
     const panel = document.createElement('div');
     panel.id = 'qltc-theme-panel';
@@ -398,29 +394,7 @@
     }, 1800);
   }
 
-  function openThemePanel() {
-      const panel = document.getElementById('qltc-theme-panel');
-      if (panel) panel.style.display = 'block';
-    }
-    function mountThemeMenuBtn() {
-      const slot = document.getElementById('qltc-menu-extras');
-      if (!slot || document.getElementById('qltc-menu-theme-btn')) return;
-      const btn = document.createElement('button');
-      btn.id = 'qltc-menu-theme-btn';
-      btn.type = 'button';
-      btn.className = 'w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-200 hover:bg-slate-200/70 dark:hover:bg-slate-800/70 transition text-left cursor-pointer';
-      btn.innerHTML = '<span>🎨</span><span>Giao diện &amp; Tùy biến</span>';
-      btn.addEventListener('click', () => {
-        if (typeof window.closeMobileSidebar === 'function') window.closeMobileSidebar();
-        const sb = document.getElementById('sidebar');
-        if (sb && window.innerWidth < 1024) sb.classList.add('-translate-x-full');
-        openThemePanel();
-      });
-      slot.appendChild(btn);
-    }
-    document.addEventListener('DOMContentLoaded', mountThemeMenuBtn);
-    setTimeout(mountThemeMenuBtn, 600);
-    window.QLTC_THEME = { applyTheme: (id) => { prefs.theme = id; applyPrefs(true); }, openPanel: openThemePanel, THEMES };
+  window.QLTC_THEME = { applyTheme: (id) => { prefs.theme = id; applyPrefs(true); }, THEMES };
 
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', init);
