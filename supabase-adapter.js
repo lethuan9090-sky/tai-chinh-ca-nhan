@@ -407,8 +407,8 @@
         ''
       ).trim();
       if (!webhookUrl) {
-        if (typeof window.openGmailScanModal === 'function') {
-          window.openGmailScanModal();
+        if (typeof window.openGmailWebhookModal === 'function') {
+          window.openGmailWebhookModal();
         }
         return await fetchSnapshot();
       }

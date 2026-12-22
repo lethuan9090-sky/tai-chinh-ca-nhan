@@ -610,9 +610,7 @@
               <i id="privacy-icon-desktop" data-lucide="eye" class="w-4 h-4"></i>
             </button>
 
-            <button id="btn-scan-gmail-top" type="button" title="Quét Gmail" class="shrink-0 inline-flex items-center gap-1.5 px-2.5 md:px-3.5 py-1.5 md:py-2 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-700 dark:text-indigo-300 text-xs sm:text-sm font-semibold transition cursor-pointer">
-              <i data-lucide="mail-check" class="w-3.5 h-3.5 md:w-4 md:h-4"></i><span>Quét Gmail</span>
-            </button>
+            
 
             <button id="btn-sync-snapshot" type="button" title="Đồng bộ" class="hidden md:inline-flex shrink-0 items-center gap-1.5 px-3.5 py-2 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 text-sky-700 dark:text-sky-300 text-xs sm:text-sm font-semibold transition cursor-pointer">
               <i data-lucide="refresh-cw" class="w-4 h-4"></i><span class="hidden sm:inline">Đồng bộ</span>
@@ -4144,7 +4142,6 @@
 
       document.getElementById('btn-sync-snapshot').addEventListener('click', () => fetchGasSnapshot(true, false));
       document.getElementById('btn-sync-mobile').addEventListener('click', () => fetchGasSnapshot(true, false));
-      document.getElementById('btn-scan-gmail-top').addEventListener('click', () => postGasAction('runGmailScan', {}, true));
 
       document.getElementById('btn-open-onboarding').addEventListener('click', openOnboardingWizard);
       document.getElementById('btn-close-onboarding').addEventListener('click', () => { const m = document.getElementById('onboarding-modal'); m.classList.add('hidden'); m.classList.remove('flex'); });
@@ -6640,75 +6637,115 @@
   </script>
 <script>
 (function () {
-  if (window.__QLTC_GMAIL_UNIFIED__) return;
-  window.__QLTC_GMAIL_UNIFIED__ = true;
+  if (window.__QLTC_GMAIL_GEAR_V6__) return;
+  window.__QLTC_GMAIL_GEAR_V6__ = true;
 
-  function openGmailFallback() {
-    const modal =
-      document.getElementById('gmail-scan-modal') ||
-      document.getElementById('modal-gmail-scan') ||
-      document.getElementById('gmail-sync-modal');
-    if (modal) {
-      modal.classList.remove('hidden');
-      modal.classList.add('flex');
-      return true;
-    }
-    if (typeof window.openGmailScanModal === 'function') {
-      window.openGmailScanModal();
-      return true;
-    }
-    return false;
+  const STORAGE_KEY = 'qltc_gmail_supabase_webhook';
+
+  function getWebhookUrl() {
+    return (window.SUPABASE_GMAIL_WEBHOOK_URL || localStorage.getItem(STORAGE_KEY) || '').trim();
   }
 
-  async function runUnifiedGmailScan() {
-    const webhookUrl = (
-      window.SUPABASE_GMAIL_WEBHOOK_URL ||
-      localStorage.getItem('qltc_gmail_supabase_webhook') ||
-      ''
-    ).trim();
+  function openGmailWebhookModal() {
+    document.getElementById('qltc-gmail-webhook-modal')?.remove();
+    const current = getWebhookUrl();
+    const backdrop = document.createElement('div');
+    backdrop.id = 'qltc-gmail-webhook-modal';
+    backdrop.style.cssText =
+      'position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;z-index:99999;padding:16px;';
+    backdrop.innerHTML = `
+      <div style="width:100%;max-width:440px;background:#0f172a;color:#f8fafc;border:1px solid #334155;border-radius:14px;padding:18px;box-shadow:0 20px 50px rgba(0,0,0,.5);">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+          <div style="font-size:15px;font-weight:700;">Cấu hình Webhook Quét Gmail (Supabase)</div>
+          <button type="button" id="qltc-gw-close" style="background:none;border:none;color:#94a3b8;font-size:22px;line-height:1;cursor:pointer;">&times;</button>
+        </div>
+        <div style="font-size:12px;color:#94a3b8;margin-bottom:10px;">
+          Dán URL Web App Google Apps Script chạy <code>gmail-to-supabase.gs</code>:
+        </div>
+        <input id="qltc-gw-input" type="url" value="${current.replace(/"/g, '&quot;')}" placeholder="https://script.google.com/macros/s/.../exec"
+          style="width:100%;padding:10px 12px;border-radius:10px;border:1px solid #475569;background:#1e293b;color:#f8fafc;font-size:13px;margin-bottom:12px;box-sizing:border-box;" />
+        <div style="display:flex;gap:8px;justify-content:flex-end;">
+          <button type="button" id="qltc-gw-cancel" style="padding:8px 14px;border-radius:9px;border:1px solid #475569;background:#1e293b;color:#e2e8f0;cursor:pointer;font-weight:600;">Hủy</button>
+          <button type="button" id="qltc-gw-save" style="padding:8px 14px;border-radius:9px;border:none;background:#10b981;color:#04130e;cursor:pointer;font-weight:700;">Lưu cấu hình</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(backdrop);
 
-    if (window.SUPABASE_ADAPTER && window.SUPABASE_ADAPTER.enabled && !webhookUrl) {
-      openGmailFallback();
-      if (typeof window.SUPABASE_ADAPTER.fetchSnapshot === 'function') {
-        try {
-          const snap = await window.SUPABASE_ADAPTER.fetchSnapshot();
-          if (snap && typeof window.applyGasSnapshotData === 'function') {
-            window.applyGasSnapshotData(snap);
-          }
-        } catch (_e) {}
+    const close = () => backdrop.remove();
+    backdrop.addEventListener('click', (e) => {
+      if (e.target === backdrop || e.target.id === 'qltc-gw-close' || e.target.id === 'qltc-gw-cancel') close();
+    });
+    backdrop.querySelector('#qltc-gw-save').addEventListener('click', () => {
+      const val = (backdrop.querySelector('#qltc-gw-input').value || '').trim();
+      if (val) {
+        localStorage.setItem(STORAGE_KEY, val);
+        window.SUPABASE_GMAIL_WEBHOOK_URL = val;
+      } else {
+        localStorage.removeItem(STORAGE_KEY);
+        window.SUPABASE_GMAIL_WEBHOOK_URL = '';
       }
+      if (typeof window.showToast === 'function') {
+        window.showToast(val ? 'Đã lưu URL Webhook Gmail Supabase.' : 'Đã xóa URL Webhook Gmail.', 'success');
+      }
+      close();
+    });
+  }
+
+  window.openGmailWebhookModal = openGmailWebhookModal;
+  window.openGmailScanModal = openGmailWebhookModal;
+
+  async function runUnifiedGmailScan() {
+    const url = getWebhookUrl();
+    if (!url) {
+      openGmailWebhookModal();
       return;
     }
-
     if (typeof window.postGasAction === 'function') {
       return await window.postGasAction('runGmailScan', {}, true);
     }
-    openGmailFallback();
   }
 
   window.runUnifiedGmailScan = runUnifiedGmailScan;
 
-  function bindButtons() {
-    const topBtn = document.getElementById('btn-scan-gmail-top');
-    if (topBtn && !topBtn.dataset.qltcBound) {
-      topBtn.dataset.qltcBound = '1';
-      topBtn.addEventListener('click', function (e) {
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        runUnifiedGmailScan();
-      }, true);
-    }
+  function mountGearNextToBottomGmail() {
+    const buttons = Array.from(document.querySelectorAll('button, a, [role="button"]'));
+    const gmailBtn = buttons.find((el) => {
+      if (el.id === 'btn-scan-gmail-top' || el.id === 'btn-gm-trigger-scan') return false;
+      if (el.closest('#qltc-gmail-webhook-modal')) return false;
+      const txt = (el.textContent || '').trim().toLowerCase();
+      return txt === 'quét gmail';
+    });
+    if (!gmailBtn || !gmailBtn.parentElement) return;
+    if (gmailBtn.parentElement.querySelector('[data-qltc-gmail-gear="1"]')) return;
+
+    const gear = document.createElement('button');
+    gear.type = 'button';
+    gear.title = 'Cấu hình Webhook Gmail';
+    gear.setAttribute('data-qltc-gmail-gear', '1');
+    gear.innerHTML = '⚙️';
+    gear.style.cssText =
+      'display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;margin-left:6px;border-radius:999px;border:1px solid rgba(148,163,184,.35);background:rgba(15,23,42,.85);color:#e2e8f0;cursor:pointer;font-size:14px;flex:0 0 auto;';
+    gear.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      openGmailWebhookModal();
+    });
+
+    gmailBtn.insertAdjacentElement('afterend', gear);
   }
 
-  document.addEventListener('DOMContentLoaded', bindButtons);
-  setTimeout(bindButtons, 500);
+  document.addEventListener('DOMContentLoaded', mountGearNextToBottomGmail);
+  setTimeout(mountGearNextToBottomGmail, 500);
+  setTimeout(mountGearNextToBottomGmail, 1500);
 
   document.addEventListener('click', function (e) {
     const btn = e.target.closest('button, a, [role="button"]');
-    if (!btn) return;
+    if (!btn || btn.closest('#qltc-gmail-webhook-modal')) return;
+    if (btn.getAttribute('data-qltc-gmail-gear') === '1') return;
     const id = btn.id || '';
     const txt = (btn.textContent || '').trim().toLowerCase();
-    if (id === 'btn-scan-gmail-top' || id === 'btn-gm-trigger-scan' || txt === 'quét gmail') {
+    if (id === 'btn-gm-trigger-scan' || txt === 'quét gmail') {
       e.preventDefault();
       e.stopImmediatePropagation();
       runUnifiedGmailScan();
