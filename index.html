@@ -222,6 +222,14 @@
   <script src="./supabase-adapter.js"></script>
   <script src="./theme-switcher.js"></script>
   <script src="./smart-features.js"></script>
+<style id="qltc-sidebar-scroll-fix">
+  aside, #sidebar {
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch;
+    max-height: 100dvh !important;
+    padding-bottom: 96px !important;
+  }
+</style>
 </head>
 <body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 antialiased selection:bg-emerald-500/25 selection:text-emerald-200">
   <div id="toast-stack" class="fixed bottom-24 lg:bottom-5 right-4 z-50 flex flex-col gap-2 max-w-sm w-full px-4 sm:px-0 pointer-events-none"></div>
@@ -6630,5 +6638,36 @@
       });
     }
   </script>
+<script>
+(function () {
+  if (window.__QLTC_GMAIL_UNIFIED__) return;
+  window.__QLTC_GMAIL_UNIFIED__ = true;
+
+  async function runUnifiedGmailScan() {
+    if (typeof window.postGasAction === 'function') {
+      return await window.postGasAction('runGmailScan', {}, true);
+    }
+    const modal = document.getElementById('gmail-scan-modal') || document.getElementById('modal-gmail-scan');
+    if (modal) {
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+  }
+
+  window.runUnifiedGmailScan = runUnifiedGmailScan;
+
+  document.addEventListener('click', function (e) {
+    const btn = e.target.closest('button, a, [role="button"]');
+    if (!btn) return;
+    const id = btn.id || '';
+    const txt = (btn.textContent || '').trim().toLowerCase();
+    if (id === 'btn-scan-gmail-top' || id === 'btn-gm-trigger-scan' || txt === 'quét gmail') {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      runUnifiedGmailScan();
+    }
+  }, true);
+})();
+</script>
 </body>
 </html>

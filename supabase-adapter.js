@@ -402,21 +402,17 @@
 
     if (action === 'runGmailScan') {
       const webhookUrl = (
-        (window.SUPABASE_GMAIL_WEBHOOK_URL || localStorage.getItem('qltc_gmail_supabase_webhook') || '')
+        window.SUPABASE_GMAIL_WEBHOOK_URL ||
+        localStorage.getItem('qltc_gmail_supabase_webhook') ||
+        ''
       ).trim();
       if (!webhookUrl) {
-        const entered = typeof window.prompt === 'function'
-          ? window.prompt('Nhập URL Web App Google Apps Script (gmail-to-supabase.gs) để quét Gmail về Supabase:', '')
-          : '';
-        if (entered && entered.trim()) {
-          localStorage.setItem('qltc_gmail_supabase_webhook', entered.trim());
-          window.SUPABASE_GMAIL_WEBHOOK_URL = entered.trim();
-        } else {
-          throw new Error('Chưa cấu hình Webhook Gmail cho Supabase (cần URL Web App chạy gmail-to-supabase.gs).');
+        if (typeof window.openGmailScanModal === 'function') {
+          window.openGmailScanModal();
         }
+        return await fetchSnapshot();
       }
-      const targetUrl = (window.SUPABASE_GMAIL_WEBHOOK_URL || localStorage.getItem('qltc_gmail_supabase_webhook') || '').trim();
-      const res = await fetch(targetUrl, {
+      const res = await fetch(webhookUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
