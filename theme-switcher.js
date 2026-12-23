@@ -91,15 +91,23 @@
 
       /* Backdrop mờ sạch phía sau hộp chọn giao diện */
       #qltc-theme-backdrop {
-        position: fixed; inset: 0; z-index: 99990;
-        background: rgba(2, 6, 23, 0.76);
+        position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+        width: 100vw; height: 100vh; height: 100dvh;
+        z-index: 99999;
+        background: rgba(2, 6, 23, 0.78);
         display: none; align-items: center; justify-content: center;
-        padding: 16px;
+        padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
+        box-sizing: border-box;
+        overflow: hidden;
         font-family: system-ui, -apple-system, sans-serif;
       }
       #qltc-theme-panel {
-        width: 100%; max-width: min(360px, calc(100vw - 24px)); max-height: 84vh; max-height: 84dvh; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior-y: contain; padding-bottom: max(16px, env(safe-area-inset-bottom));
-        padding: 18px; border-radius: 18px;
+        width: 100%; max-width: min(360px, calc(100vw - 24px));
+        max-height: 84vh; max-height: 84dvh;
+        margin: auto;
+        overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior-y: contain;
+        padding: 18px; padding-bottom: max(18px, env(safe-area-inset-bottom));
+        border-radius: 18px; box-sizing: border-box;
         background: #0b1622 !important; color: #f8fafc !important;
         border: 1px solid #334155 !important;
         box-shadow: 0 24px 64px rgba(0,0,0,0.65);
@@ -279,7 +287,7 @@
   function openPanel() {
     buildModal();
     const bd = document.getElementById('qltc-theme-backdrop');
-    if (bd) bd.style.display = 'flex';
+    if (bd) bd.style.display = 'flex'; document.body.style.overflow = 'hidden';
   }
 
   function mountMenuBtn() {

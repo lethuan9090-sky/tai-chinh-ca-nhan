@@ -65,9 +65,12 @@
       }
 
       .qltc-modal-backdrop {
-        position: fixed; inset: 0; z-index: 99990;
-        background: rgba(2, 6, 23, 0.76);
-        display: none; align-items: center; justify-content: center; padding: 12px;
+        position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+        width: 100vw; height: 100vh; height: 100dvh; z-index: 99999;
+        background: rgba(2, 6, 23, 0.78);
+        display: none; align-items: center; justify-content: center;
+        padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
+        box-sizing: border-box;
         font-family: system-ui, -apple-system, sans-serif;
       }
       .qltc-modal-card {

@@ -4101,7 +4101,7 @@
       document.getElementById('btn-wiz-prev').classList.toggle('hidden', wizStep === 1);
       document.getElementById('btn-wiz-next').classList.toggle('hidden', wizStep === 3);
       document.getElementById('btn-wiz-finish').classList.toggle('hidden', wizStep !== 3);
-      document.getElementById('wiz-gas-native-note').classList.toggle('hidden', !isGasRuntime());
+      const _wizGasNote = document.getElementById('wiz-gas-native-note'); if (_wizGasNote) _wizGasNote.classList.toggle('hidden', !isGasRuntime());
     }
     function renderWizardBanksGrid() {
       document.getElementById('wiz-bank-counter').textContent = `${wizSelectedBankIds.length} / ${MAX_ACTIVE_BANKS}`;
@@ -4199,7 +4199,13 @@
       document.getElementById('btn-sync-mobile').addEventListener('click', () => fetchGasSnapshot(true, false));
       document.getElementById('btn-scan-gmail-top').addEventListener('click', () => postGasAction('runGmailScan', {}, true));
 
-      document.getElementById('btn-open-onboarding').addEventListener('click', openOnboardingWizard);
+      document.getElementById('btn-open-onboarding').addEventListener('click', () => {
+        const sb = document.getElementById('sidebar');
+        if (sb && window.innerWidth < 1024) sb.classList.add('-translate-x-full');
+        const ov = document.getElementById('sidebar-backdrop');
+        if (ov && window.innerWidth < 1024) ov.classList.add('hidden');
+        openOnboardingWizard();
+      });
       document.getElementById('btn-close-onboarding').addEventListener('click', () => { const m = document.getElementById('onboarding-modal'); m.classList.add('hidden'); m.classList.remove('flex'); });
       document.querySelectorAll('[data-wiz-jump]').forEach((btn) => btn.addEventListener('click', () => { wizStep = Number(btn.dataset.wizJump) || 1; renderWizardStep(); }));
       document.getElementById('btn-wiz-prev').addEventListener('click', () => { if (wizStep > 1) { wizStep--; renderWizardStep(); } });
