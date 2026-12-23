@@ -2,7 +2,7 @@
 <html lang="vi" class="dark">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Quản Lý Tài Chính Cá Nhân 2026 — Đồng Bộ Bền Vững &amp; Quét Gmail</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -221,6 +221,7 @@
   <script src="./supabase-config.js"></script>
   <script src="./supabase-adapter.js"></script>
   <script src="./theme-switcher.js"></script>
+  <script src="./voice-phrases.js"></script>
   <script src="./smart-features.js"></script>
 <style id="qltc-sidebar-scroll-fix">
   aside, #sidebar {
@@ -230,6 +231,32 @@
     padding-bottom: 96px !important;
   }
 </style>
+  <style id="qltc-mobile-polish-css">
+    button, a, select, input, [role="button"] { touch-action: manipulation; }
+    .overflow-y-auto, #sidebar, #view-dashboard { -webkit-overflow-scrolling: touch; }
+    @media (max-width: 767px) {
+      main { padding-bottom: max(7rem, calc(5.5rem + env(safe-area-inset-bottom))) !important; }
+      header { padding-top: max(0.35rem, env(safe-area-inset-top)); }
+      input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+      select, textarea {
+        font-size: 16px !important;
+      }
+      #mobile-box-switcher {
+        position: sticky;
+        top: 58px;
+        z-index: 25;
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+      }
+      #sidebar {
+        padding-top: max(0.75rem, env(safe-area-inset-top));
+        padding-bottom: max(6rem, calc(4.5rem + env(safe-area-inset-bottom))) !important;
+        max-height: 100dvh;
+        overscroll-behavior-y: contain;
+      }
+      .stat-card { border-radius: 14px; }
+    }
+  </style>
 </head>
 <body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 antialiased selection:bg-emerald-500/25 selection:text-emerald-200">
   <div id="toast-stack" class="fixed bottom-24 lg:bottom-5 right-4 z-50 flex flex-col gap-2 max-w-sm w-full px-4 sm:px-0 pointer-events-none"></div>
@@ -262,7 +289,7 @@
             <i data-lucide="sparkles" class="w-5 h-5 text-emerald-500"></i>
             <span>Thiết lập nhanh (3 bước đơn giản)</span>
           </h3>
-          <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Tự động lưu vĩnh viễn vào Google Sheet &amp; PropertiesService</p>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Đồng bộ tức thì lên đám mây Supabase (không cần Google Sheet 2026)</p>
         </div>
         <button id="btn-close-onboarding" type="button" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">
           <i data-lucide="x" class="w-4 h-4"></i>
@@ -325,7 +352,7 @@
         </div>
         <div>
           <label for="wiz-token" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Mã bảo mật (API_SECRET) — dùng cho kết nối ngoài</label>
-          <input id="wiz-token" type="text" placeholder="Nhập mã API_SECRET trong Code.gs" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-xs font-semibold" />
+          <input id="wiz-token" type="text" placeholder="Nhập mã TRIGGER_TOKEN trong gmail-to-supabase.gs" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-xs font-semibold" />
         </div>
         <label class="flex items-start gap-2 p-3 rounded-xl bg-rose-500/10 border border-rose-500/25 text-xs text-rose-800 dark:text-rose-200 cursor-pointer">
           <input id="wiz-clear-demo" type="checkbox" checked class="rounded text-rose-600 mt-0.5 shrink-0" />
@@ -406,33 +433,49 @@
     </div>
   </div>
 
-  <!-- GAS Guide Modal -->
-  <div id="gas-guide-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/65 p-4">
-    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-xl w-full p-5 sm:p-6 shadow-2xl space-y-4 animate-view max-h-[90vh] overflow-y-auto">
-      <div class="flex items-center justify-between">
-        <h3 class="font-bold text-base sm:text-lg flex items-center gap-2">
-          <i data-lucide="file-code-2" class="w-5 h-5 text-emerald-500"></i>
-          <span>Hướng dẫn cài đặt &amp; lưu vĩnh viễn</span>
+  <!-- Cloud Guide & Security Modal (Supabase + Mobile-first) -->
+  <div id="gas-guide-modal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-slate-950/70 backdrop-blur-[2px] p-0 sm:p-4">
+    <div class="bg-white dark:bg-slate-900 border-t sm:border border-slate-200 dark:border-slate-700/80 rounded-t-2xl sm:rounded-2xl max-w-xl w-full p-4 sm:p-5 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-2xl space-y-3.5 animate-view max-h-[86dvh] overflow-y-auto">
+      <div class="flex items-center justify-between gap-2 pb-2 border-b border-slate-200/80 dark:border-slate-800">
+        <h3 class="font-extrabold text-sm sm:text-base flex items-center gap-2 text-slate-900 dark:text-slate-50">
+          <i data-lucide="shield-check" class="w-5 h-5 text-emerald-500 shrink-0"></i>
+          <span>Hướng dẫn sử dụng &amp; Bảo mật</span>
         </h3>
-        <button id="btn-close-gas-guide" type="button" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">
+        <button id="btn-close-gas-guide" type="button" aria-label="Đóng" class="p-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 cursor-pointer shrink-0">
           <i data-lucide="x" class="w-4 h-4"></i>
         </button>
       </div>
-      <div id="guide-template-box" class="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 space-y-1.5 text-xs">
-        <div class="font-bold text-emerald-700 dark:text-emerald-300">Bước 0 — Tạo bản sao mẫu Google Sheet 2026 (Lương 15tr + Tay trái 5tr/tháng)</div>
-        <div id="guide-template-action" class="text-slate-600 dark:text-slate-300"><a href="https://docs.google.com/spreadsheets/d/1vSWq0HPbyTkOxK6hy7_orsSdwHePuNoLfJn4aWAct1g/copy" target="_blank" rel="noopener" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold shadow-sm">📄 Mở &amp; tạo bản sao mẫu Sheet 2026 →</a></div>
-        <div class="text-[11px] text-slate-500 dark:text-slate-400">Đây là link <strong>tạo bản sao mẫu riêng</strong> về Google Drive của bạn — tuyệt đối không dùng chung file cá nhân.</div>
+
+      <div class="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 space-y-1 text-xs leading-relaxed">
+        <div class="font-extrabold text-emerald-700 dark:text-emerald-300">Đồng bộ đám mây Supabase — Không cần file Sheet 2026</div>
+        <p class="text-slate-700 dark:text-slate-300">Dữ liệu của mỗi tài khoản được tách biệt riêng tư bằng bảo mật hàng (RLS), tự đồng bộ tức thì giữa điện thoại và máy tính.</p>
       </div>
-      <ol class="list-decimal list-inside space-y-1.5 text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-        <li>Bấm link bản sao mẫu ở trên → chọn <strong>Tạo bản sao (Make a copy)</strong> về Google Drive của bạn (nên mở bằng 1 tài khoản Google duy nhất hoặc tab ẩn danh nếu bị lỗi <em>không thể mở tệp</em>).</li>
-        <li>Chờ 10–20 giây để Drive chép xong → mở <strong>Tiện ích mở rộng → Apps Script</strong>.</li>
-        <li>Dán mã <code class="font-mono text-emerald-600 dark:text-emerald-400">Code.gs</code> và <code class="font-mono text-emerald-600 dark:text-emerald-400">index.html</code> rồi nhấn <strong>Ctrl + S</strong> để lưu.</li>
-        <li>Bấm <strong>Triển khai → Triển khai mới → Ứng dụng web</strong> (quyền truy cập: <em>Chỉ mình tôi</em>) rồi mở link Web App để xem thử số liệu mẫu 15tr + 5tr đẹp mắt.</li>
-        <li>Khi sẵn sàng dùng số liệu thật: bấm <strong>Thiết lập nhanh (3 bước)</strong> → điền tên, email ngân hàng (tối đa 3), mục tiêu năm → tích <strong>Xóa trắng TOÀN BỘ số tiền</strong> → <strong>Hoàn tất &amp; Lưu vĩnh viễn</strong>!</li>
-      </ol>
-      <p class="text-[11px] text-amber-700 dark:text-amber-300 bg-amber-500/10 border border-amber-500/25 rounded-lg px-2.5 py-1.5">Mỗi email ngân hàng chỉ được quét <strong>đúng 1 lần</strong> (lưu mã email + nhãn <code>TaiChinh_DaQuet</code>) và tự gom vào nhãn riêng <code>NganHang/...</code> trong Gmail để không bị lẫn lộn.</p>
-      <div class="flex justify-end">
-        <button id="btn-ok-gas-guide" type="button" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-semibold cursor-pointer">Đã hiểu</button>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs leading-relaxed">
+        <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700/70 space-y-1">
+          <div class="font-bold text-slate-900 dark:text-slate-100">1. Đăng nhập 1 lần</div>
+          <p class="text-slate-600 dark:text-slate-300">Đăng nhập bằng Email/Mật khẩu hoặc Google. Trình duyệt tự lưu phiên, những lần sau mở app là dùng ngay.</p>
+        </div>
+        <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700/70 space-y-1">
+          <div class="font-bold text-slate-900 dark:text-slate-100">2. Ghim ra màn hình điện thoại</div>
+          <p class="text-slate-600 dark:text-slate-300">Trên iPhone: mở bằng Safari → <strong>Chia sẻ (↑)</strong> → <strong>Thêm vào Màn hình chính</strong> để chạy toàn màn hình mượt nhất.</p>
+        </div>
+        <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700/70 space-y-1">
+          <div class="font-bold text-slate-900 dark:text-slate-100">3. Quét Gmail tự động (tùy chọn)</div>
+          <p class="text-slate-600 dark:text-slate-300">Mở <strong>Menu ☰ → ⚙️</strong> cạnh nút <strong>Quét Gmail ngay</strong>, dán URL <code class="font-mono text-[11px]">/exec</code> và <code class="font-mono text-[11px]">TRIGGER_TOKEN</code> từ <code class="font-mono text-[11px]">gmail-to-supabase.gs</code>.</p>
+        </div>
+        <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700/70 space-y-1">
+          <div class="font-bold text-slate-900 dark:text-slate-100">4. Phân loại &amp; Giao diện</div>
+          <p class="text-slate-600 dark:text-slate-300">Khi có khoản <strong>Thu/Chi</strong> chưa rõ mục, bấm dải nhắc nhở phía trên để phân loại nhanh. Đổi 5 giao diện Sáng/Tối trong <strong>Menu ☰</strong>.</p>
+        </div>
+      </div>
+
+      <div class="text-[11px] sm:text-xs text-amber-800 dark:text-amber-200 bg-amber-500/10 border border-amber-500/30 rounded-xl px-3 py-2 leading-relaxed">
+        <strong>Lưu ý:</strong> Chỉ chạy 1 bộ quét Gmail duy nhất (<code class="font-mono">gmail-to-supabase.gs</code>). Nếu còn lịch quét cũ trên Sheet 2026 thì tắt đi để tránh trùng nhãn <code class="font-mono">TaiChinh_DaQuet</code>. Mỗi email ngân hàng chỉ quét đúng 1 lần và tự gom vào <code class="font-mono">NganHang/...</code>.
+      </div>
+
+      <div class="flex justify-end pt-1">
+        <button id="btn-ok-gas-guide" type="button" class="w-full sm:w-auto px-5 py-2.5 sm:py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold shadow-sm cursor-pointer">Đã hiểu</button>
       </div>
     </div>
   </div>
@@ -453,7 +496,7 @@
         <button id="btn-privacy-mobile" type="button" title="Ẩn/Hiện số tiền" class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 cursor-pointer">
           <i data-lucide="eye" class="w-4 h-4"></i>
         </button>
-        <button id="btn-sync-mobile" type="button" title="Đồng bộ từ Sheet" class="p-2 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 cursor-pointer">
+        <button id="btn-sync-mobile" type="button" title="Đồng bộ Supabase" class="p-2 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 cursor-pointer">
           <i data-lucide="refresh-cw" class="w-4 h-4"></i>
         </button>
         <button id="btn-theme-mobile" type="button" title="Đổi giao diện" class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 cursor-pointer">
@@ -478,7 +521,7 @@
             </div>
             <div class="min-w-0">
               <h1 class="font-extrabold text-base tracking-tight truncate">Tài Chính <span class="text-emerald-500">2026</span></h1>
-              <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">Đồng bộ bền vững Sheet ↔ App</p>
+              <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">Đồng bộ đám mây Supabase</p>
             </div>
           </div>
           <button id="btn-theme-desktop" type="button" title="Đổi giao diện Sáng / Tối" class="hidden lg:inline-flex p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition cursor-pointer">
@@ -579,7 +622,7 @@
               </span>
             </div>
             <p id="top-view-subtitle" class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5 truncate">
-              Tự động lưu vĩnh viễn vào Google Sheet &amp; PropertiesService • Đồng bộ Trạm Tăng Trưởng
+              Đồng bộ đám mây Supabase • Lưu riêng tư từng tài khoản
             </p>
           </div>
 
@@ -610,7 +653,9 @@
               <i id="privacy-icon-desktop" data-lucide="eye" class="w-4 h-4"></i>
             </button>
 
-            
+            <button id="btn-scan-gmail-top" type="button" title="Quét Gmail" class="shrink-0 inline-flex items-center gap-1.5 px-2.5 md:px-3.5 py-1.5 md:py-2 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-700 dark:text-indigo-300 text-xs sm:text-sm font-semibold transition cursor-pointer">
+              <i data-lucide="mail-check" class="w-3.5 h-3.5 md:w-4 md:h-4"></i><span>Quét Gmail</span>
+            </button>
 
             <button id="btn-sync-snapshot" type="button" title="Đồng bộ" class="hidden md:inline-flex shrink-0 items-center gap-1.5 px-3.5 py-2 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 text-sky-700 dark:text-sky-300 text-xs sm:text-sm font-semibold transition cursor-pointer">
               <i data-lucide="refresh-cw" class="w-4 h-4"></i><span class="hidden sm:inline">Đồng bộ</span>
@@ -663,7 +708,7 @@
           </div>
 
           <!-- SINGLE-ROW COMPACT KPI RIBBON (Mobile: 1 Hero + 2x3 compact | Desktop: 7 in 1 row) -->
-          <div id="dash-kpi-ribbon" class="hidden md:grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-7 gap-1.5 sm:gap-2">
+          <div id="dash-kpi-ribbon" class="hidden grid-cols-2 sm:grid-cols-4 xl:grid-cols-7 gap-1.5 sm:gap-2">
             <!-- Hero on mobile: Tổng TS Hiện Có -->
             <div class="col-span-2 sm:col-span-1 stat-card px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 border-l-4 border-l-emerald-500 shadow-xs flex sm:block items-center justify-between">
               <div>
@@ -725,7 +770,7 @@
           </div>
 
           <!-- DẢI CHỈ SỐ THÔNG MINH (Safe-to-Spend • MoM • Điểm TC • Top Chi) -->
-          <div id="dash-smart-strip" class="hidden md:grid grid-cols-2 lg:grid-cols-4 gap-2">
+          <div id="dash-smart-strip" class="hidden grid-cols-2 lg:grid-cols-4 gap-2">
             <div class="px-3 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/25 flex items-center justify-between gap-2">
               <div class="min-w-0">
                 <div class="text-[10px] font-bold uppercase tracking-wide text-emerald-700 dark:text-emerald-300 truncate">An toàn chi / ngày</div>
@@ -757,7 +802,7 @@
           </div>
 
           <!-- TRẠM TĂNG TRƯỞNG: MỤC TIÊU NĂM (T1–T12 TK+ĐT) + THU NHẬP TAY TRÁI (NHỊP THÁNG/TUẦN/NGÀY) -->
-          <div id="dash-tram-grid" class="hidden md:grid grid-cols-1 xl:grid-cols-12 gap-2.5">
+          <div id="dash-tram-grid" class="hidden grid-cols-1 xl:grid-cols-12 gap-2.5">
             <!-- Panel A: MỤC TIÊU NĂM = TỔNG TÍCH LŨY & ĐẦU TƯ THEO TỪNG THÁNG (T1–T12) -->
             <div id="dash-panel-year-goal" class="xl:col-span-7 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 overflow-hidden shadow-xs flex flex-col">
               <div class="px-4 py-2.5 bg-gradient-to-r from-amber-600 to-orange-600 text-white flex flex-wrap items-center justify-between gap-2">
@@ -2026,7 +2071,7 @@
           lastBackupAt: '',
           lastBackupUrl: '',
           lastBackupName: '',
-          templateUrl: 'https://docs.google.com/spreadsheets/d/1vSWq0HPbyTkOxK6hy7_orsSdwHePuNoLfJn4aWAct1g/copy'
+          templateUrl: ''
         },
         expenseCategories: [...DEFAULT_EXPENSE_CATEGORIES],
         incomeCategories: [...DEFAULT_INCOME_CATEGORIES],
@@ -2036,7 +2081,7 @@
         recurringTemplates: [],
         debts: [],
         transfers: [],
-        syncLogs: [{ time: new Date().toLocaleTimeString('vi-VN'), type: 'info', message: 'Hệ thống sẵn sàng (lưu vĩnh viễn trên Google Sheet & PropertiesService).' }],
+        syncLogs: [{ time: new Date().toLocaleTimeString('vi-VN'), type: 'info', message: 'Hệ thống sẵn sàng (đồng bộ đám mây Supabase).' }],
         lastSyncTime: null,
         syncState: 'ready'
       };
@@ -2073,7 +2118,7 @@
       }
     }
 
-    let appState = loadAppState();
+    var appState = loadAppState();
     let currentView = 'dashboard';
     let charts = {};
     let countdownTimer = null;
@@ -2746,17 +2791,29 @@
       const tram = computeTramTangTruong(monthNum, yr);
       const limitPct = Number(appState.settings.expenseLimitPct) || 60;
 
-      // Unclassified alert
-      const cplCount = appState.transactions.filter((t) => chuanHoaChuoi(t.category || '').includes('chua phan loai')).length;
+      // Unclassified alert (cả Thu lẫn Chi: trống, cpl, chưa phân loại, khác, thu khác, chi khác)
+      const isCplTx = (t) => {
+        const c = chuanHoaChuoi(t.category || '').trim();
+        return !c || c === 'cpl' || c.includes('chua phan loai') || c.includes('(cpl)') || c === 'khac' || c.startsWith('khac ') || c === 'thu khac' || c === 'chi khac' || c.includes('chua ro');
+      };
+      const cplList = (appState.transactions || []).filter(isCplTx);
+      const cplChi = cplList.filter((t) => t.type !== 'income').length;
+      const cplThu = cplList.filter((t) => t.type === 'income').length;
+      const cplCount = cplList.length;
       const cplAlert = document.getElementById('dash-cpl-alert');
       const cplBadge = document.getElementById('sidebar-cpl-badge');
-      if (cplCount > 0) {
-        cplAlert.classList.remove('hidden'); cplAlert.classList.add('flex');
-        document.getElementById('dash-cpl-alert-text').textContent = `Có ${cplCount} giao dịch chưa phân loại (cpl) — phân loại ngay để số liệu chuẩn 100%.`;
-        cplBadge.classList.remove('hidden'); cplBadge.textContent = String(cplCount);
-      } else {
-        cplAlert.classList.add('hidden'); cplAlert.classList.remove('flex');
-        cplBadge.classList.add('hidden');
+      if (cplAlert) {
+        if (cplCount > 0) {
+          const parts = [];
+          if (cplChi > 0) parts.push(`${cplChi} Chi`);
+          if (cplThu > 0) parts.push(`${cplThu} Thu`);
+          cplAlert.classList.remove('hidden'); cplAlert.classList.add('flex');
+          document.getElementById('dash-cpl-alert-text').textContent = `Có ${cplCount} giao dịch chưa phân loại (${parts.join(' • ')}) — phân loại ngay để số liệu chuẩn 100%.`;
+          if (cplBadge) { cplBadge.classList.remove('hidden'); cplBadge.textContent = String(cplCount); }
+        } else {
+          cplAlert.classList.add('hidden'); cplAlert.classList.remove('flex');
+          if (cplBadge) cplBadge.classList.add('hidden');
+        }
       }
 
       const salaryTx = list.filter((t) => t.type === 'income' && chuanHoaChuoi(t.category || '').includes('luong')).reduce((s, t) => s + (Number(t.amount) || 0), 0);
@@ -3836,7 +3893,7 @@
         transactions: [`Sổ Thu & Chi ${yr}`, 'Sửa trực tiếp danh mục, ghi chú, số tiền & đồng bộ ngay'],
         gmail: [`Quét Gmail & Đồng Bộ Real-Time ${yr}`, 'Kiểm tra bóc tách email ngân hàng & điều khiển đồng bộ'],
         budget: [`Ngân Sách, Mục Tiêu & Định Kỳ ${yr}`, 'Đặt trần ngân sách danh mục & ghi nhanh giao dịch định kỳ'],
-        assets: [`Tài Sản & Cài Đặt ${yr}`, 'Mọi thông tin được lưu vĩnh viễn trên Google Sheet & PropertiesService']
+        assets: [`Tài Sản & Cài Đặt ${yr}`, 'Mọi thông tin được đồng bộ riêng tư trên Supabase']
       };
       const [t, s] = meta[viewName] || meta.dashboard;
       document.getElementById('top-view-title').textContent = t;
@@ -4102,6 +4159,10 @@
       document.querySelectorAll('[data-nav]').forEach((el) => el.addEventListener('click', () => switchView(el.dataset.nav)));
 
       document.getElementById('btn-jump-cpl').addEventListener('click', () => {
+        if (window.QLTC_EDITOR && typeof window.QLTC_EDITOR.open === 'function') {
+          window.QLTC_EDITOR.open('unclassified');
+          return;
+        }
         const sumTab = document.querySelector('[data-dash-subtab="summary"]');
         if (sumTab) sumTab.click();
         const card = document.getElementById('dash-cpl-inline-box') || document.getElementById('dash-card-expenses');
@@ -4142,6 +4203,7 @@
 
       document.getElementById('btn-sync-snapshot').addEventListener('click', () => fetchGasSnapshot(true, false));
       document.getElementById('btn-sync-mobile').addEventListener('click', () => fetchGasSnapshot(true, false));
+      document.getElementById('btn-scan-gmail-top').addEventListener('click', () => postGasAction('runGmailScan', {}, true));
 
       document.getElementById('btn-open-onboarding').addEventListener('click', openOnboardingWizard);
       document.getElementById('btn-close-onboarding').addEventListener('click', () => { const m = document.getElementById('onboarding-modal'); m.classList.add('hidden'); m.classList.remove('flex'); });
@@ -4631,30 +4693,48 @@
       btnToggleCoach.textContent = hid ? 'Mở rộng' : 'Thu gọn';
     });
 
-    // Quick mobile fold/expand chips (saved in localStorage)
-    const FOLD_KEY = 'QLTC_DASH_FOLD_V1';
-    let foldState = {};
-    try { foldState = JSON.parse(localStorage.getItem(FOLD_KEY) || '{}') || {}; } catch (e) { foldState = {}; }
+    // Desktop quick fold/expand chips — mặc định thu gọn cả 3 khi chưa bấm mục nào
+    const FOLD_KEY = 'QLTC_DASH_FOLD_V2';
+    let foldState = { kpi: true, smart: true, tram: true };
+    try {
+      const saved = JSON.parse(localStorage.getItem(FOLD_KEY) || 'null');
+      if (saved && typeof saved === 'object') {
+        foldState = { kpi: saved.kpi !== false, smart: saved.smart !== false, tram: saved.tram !== false };
+      }
+    } catch (e) {}
     const foldTargets = { kpi: 'dash-kpi-ribbon', smart: 'dash-smart-strip', tram: 'dash-tram-grid' };
     function applyFoldUI() {
+      if (window.innerWidth < 768) return;
       Object.keys(foldTargets).forEach((k) => {
         const el = document.getElementById(foldTargets[k]);
         const btn = document.querySelector(`[data-fold-target="${k}"]`);
-        const isFolded = Boolean(foldState[k]);
-        if (el) el.classList.toggle('hidden', isFolded);
+        const isFolded = foldState[k] !== false;
+        if (el) {
+          el.classList.toggle('hidden', isFolded);
+          el.classList.toggle('grid', !isFolded);
+          el.style.display = isFolded ? 'none' : 'grid';
+        }
         if (btn) {
           const base = k === 'kpi' ? '7 thẻ KPI' : (k === 'smart' ? 'Chỉ số TM' : '2 Mục tiêu');
           btn.textContent = `${base} ${isFolded ? '▸' : '▾'}`;
-          btn.classList.toggle('opacity-60', isFolded);
+          btn.classList.toggle('opacity-70', isFolded);
+          btn.classList.toggle('border-cyan-400', !isFolded);
+          btn.classList.toggle('bg-cyan-500/15', !isFolded);
+          btn.classList.toggle('text-cyan-700', !isFolded);
+          btn.classList.toggle('dark:text-cyan-300', !isFolded);
         }
       });
     }
     document.querySelectorAll('[data-fold-target]').forEach((btn) => btn.addEventListener('click', () => {
       const k = btn.dataset.foldTarget;
-      foldState[k] = !foldState[k];
+      const opening = foldState[k] !== false;
+      foldState[k] = !opening;
       try { localStorage.setItem(FOLD_KEY, JSON.stringify(foldState)); } catch (e) {}
       applyFoldUI();
     }));
+    window.addEventListener('resize', () => {
+      if (window.innerWidth >= 768) applyFoldUI();
+    });
     applyFoldUI();
 
     // Archive & Reset Year button (1-year lifecycle keeping Sheet fast!)
@@ -5999,13 +6079,33 @@
       const clean = chuanHoaChuoi(raw || '');
       const amount = parseVoiceAmountVnd_(raw);
       let type = voiceMode;
+      let smartCat = '';
+      if (typeof window.matchVoiceSmart100 === 'function') {
+        const m100 = window.matchVoiceSmart100(raw || '', type === 'auto' ? '' : type);
+        if (m100 && m100.matchedPhrase) {
+          if (type === 'auto' && m100.type) type = m100.type;
+          if (m100.type === type && m100.category) {
+            const targetNorm = chuanHoaChuoi(m100.category);
+            const pool = type === 'income' ? (appState.incomeCategories || []) : (appState.expenseCategories || []);
+            smartCat = pool.find((c) => chuanHoaChuoi(c).includes(targetNorm)) || '';
+            if (!smartCat) {
+              const alias = {
+                'di chuyen': 'xang', 'nha o': 'thue nha', 'hoa don': 'dien thoai',
+                'suc khoe': 'kham benh', 'gia dinh': 'bieu bo me', 'thu nhap phu': 'ban hang',
+                'hoan tien': 'khac', 'thu khac': 'khac', 'chi khac': 'chua phan loai'
+              }[targetNorm];
+              if (alias) smartCat = pool.find((c) => chuanHoaChuoi(c).includes(alias)) || '';
+            }
+          }
+        }
+      }
       const incWords = ['thu ', 'them ', 'nhan ', 'luong', 'thuong', 'ban hang', 'tien ve', 'lai ', 'kiem duoc'];
       if (type === 'auto') {
         type = incWords.some((w) => clean.includes(w)) ? 'income' : 'expense';
       }
-      let cat = '';
+      let cat = smartCat || '';
       if (type === 'income') {
-        const incRules = [
+        if (!cat) { const incRules = [
           { kw: ['luong'], match: 'luong' },
           { kw: ['thuong'], match: 'thuong' },
           { kw: ['ban hang', 'don hang', 'chot don', 'khach tra'], match: 'ban hang' }
@@ -6016,10 +6116,11 @@
             break;
           }
         }
+        }
         var incMatched = Boolean(cat);
         if (!cat) cat = (appState.incomeCategories || []).find((c) => chuanHoaChuoi(c).includes('khac')) || 'Khác (k)';
       } else {
-        const expRules = [
+        if (!cat) { const expRules = [
           { kw: ['an ', 'pho', 'com', 'bun', 'banh', 'cafe', 'ca phe', 'nhau', 'bua', 'sieu thi', 'do an'], match: 'an uong' },
           { kw: ['thue nha', 'tien nha', 'tien dien', 'tien nuoc', 'internet', 'wifi'], match: 'thue nha' },
           { kw: ['bo me', 'bieu'], match: 'bieu bo me' },
@@ -6039,6 +6140,7 @@
             cat = (appState.expenseCategories || []).find((c) => chuanHoaChuoi(c).includes(r.match)) || '';
             break;
           }
+        }
         }
         var expMatched = Boolean(cat);
         if (!cat) cat = (appState.expenseCategories || []).find((c) => chuanHoaChuoi(c).includes('chua phan loai')) || '❓ Chưa phân loại (cpl)';
@@ -6581,7 +6683,7 @@
       if (window.innerWidth < 768) {
         ['dash-kpi-ribbon', 'dash-smart-strip', 'dash-tram-grid'].forEach((id) => {
           const el = document.getElementById(id);
-          if (el) { el.classList.add('hidden'); el.classList.remove('grid'); }
+          if (el) { el.classList.add('hidden'); el.classList.remove('grid'); el.style.display = 'none'; }
         });
         document.querySelectorAll('.mbox-btn').forEach((b) => {
           b.className = 'mbox-btn py-1.5 px-2 rounded-lg text-[11px] font-semibold transition text-slate-500 dark:text-slate-300 cursor-pointer';
@@ -6602,9 +6704,11 @@
         if (!collapsing && k === target) {
           el.classList.remove('hidden');
           el.classList.add('grid');
+          el.style.display = 'grid';
         } else {
           el.classList.add('hidden');
           el.classList.remove('grid');
+          el.style.display = 'none';
         }
       });
       document.querySelectorAll('.mbox-btn').forEach((b) => {
@@ -6635,123 +6739,5 @@
       });
     }
   </script>
-<script>
-(function () {
-  if (window.__QLTC_GMAIL_GEAR_V6__) return;
-  window.__QLTC_GMAIL_GEAR_V6__ = true;
-
-  const STORAGE_KEY = 'qltc_gmail_supabase_webhook';
-
-  function getWebhookUrl() {
-    return (window.SUPABASE_GMAIL_WEBHOOK_URL || localStorage.getItem(STORAGE_KEY) || '').trim();
-  }
-
-  function openGmailWebhookModal() {
-    document.getElementById('qltc-gmail-webhook-modal')?.remove();
-    const current = getWebhookUrl();
-    const backdrop = document.createElement('div');
-    backdrop.id = 'qltc-gmail-webhook-modal';
-    backdrop.style.cssText =
-      'position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;z-index:99999;padding:16px;';
-    backdrop.innerHTML = `
-      <div style="width:100%;max-width:440px;background:#0f172a;color:#f8fafc;border:1px solid #334155;border-radius:14px;padding:18px;box-shadow:0 20px 50px rgba(0,0,0,.5);">
-        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
-          <div style="font-size:15px;font-weight:700;">Cấu hình Webhook Quét Gmail (Supabase)</div>
-          <button type="button" id="qltc-gw-close" style="background:none;border:none;color:#94a3b8;font-size:22px;line-height:1;cursor:pointer;">&times;</button>
-        </div>
-        <div style="font-size:12px;color:#94a3b8;margin-bottom:10px;">
-          Dán URL Web App Google Apps Script chạy <code>gmail-to-supabase.gs</code>:
-        </div>
-        <input id="qltc-gw-input" type="url" value="${current.replace(/"/g, '&quot;')}" placeholder="https://script.google.com/macros/s/.../exec"
-          style="width:100%;padding:10px 12px;border-radius:10px;border:1px solid #475569;background:#1e293b;color:#f8fafc;font-size:13px;margin-bottom:12px;box-sizing:border-box;" />
-        <div style="display:flex;gap:8px;justify-content:flex-end;">
-          <button type="button" id="qltc-gw-cancel" style="padding:8px 14px;border-radius:9px;border:1px solid #475569;background:#1e293b;color:#e2e8f0;cursor:pointer;font-weight:600;">Hủy</button>
-          <button type="button" id="qltc-gw-save" style="padding:8px 14px;border-radius:9px;border:none;background:#10b981;color:#04130e;cursor:pointer;font-weight:700;">Lưu cấu hình</button>
-        </div>
-      </div>
-    `;
-    document.body.appendChild(backdrop);
-
-    const close = () => backdrop.remove();
-    backdrop.addEventListener('click', (e) => {
-      if (e.target === backdrop || e.target.id === 'qltc-gw-close' || e.target.id === 'qltc-gw-cancel') close();
-    });
-    backdrop.querySelector('#qltc-gw-save').addEventListener('click', () => {
-      const val = (backdrop.querySelector('#qltc-gw-input').value || '').trim();
-      if (val) {
-        localStorage.setItem(STORAGE_KEY, val);
-        window.SUPABASE_GMAIL_WEBHOOK_URL = val;
-      } else {
-        localStorage.removeItem(STORAGE_KEY);
-        window.SUPABASE_GMAIL_WEBHOOK_URL = '';
-      }
-      if (typeof window.showToast === 'function') {
-        window.showToast(val ? 'Đã lưu URL Webhook Gmail Supabase.' : 'Đã xóa URL Webhook Gmail.', 'success');
-      }
-      close();
-    });
-  }
-
-  window.openGmailWebhookModal = openGmailWebhookModal;
-  window.openGmailScanModal = openGmailWebhookModal;
-
-  async function runUnifiedGmailScan() {
-    const url = getWebhookUrl();
-    if (!url) {
-      openGmailWebhookModal();
-      return;
-    }
-    if (typeof window.postGasAction === 'function') {
-      return await window.postGasAction('runGmailScan', {}, true);
-    }
-  }
-
-  window.runUnifiedGmailScan = runUnifiedGmailScan;
-
-  function mountGearNextToBottomGmail() {
-    const buttons = Array.from(document.querySelectorAll('button, a, [role="button"]'));
-    const gmailBtn = buttons.find((el) => {
-      if (el.id === 'btn-scan-gmail-top' || el.id === 'btn-gm-trigger-scan') return false;
-      if (el.closest('#qltc-gmail-webhook-modal')) return false;
-      const txt = (el.textContent || '').trim().toLowerCase();
-      return txt === 'quét gmail';
-    });
-    if (!gmailBtn || !gmailBtn.parentElement) return;
-    if (gmailBtn.parentElement.querySelector('[data-qltc-gmail-gear="1"]')) return;
-
-    const gear = document.createElement('button');
-    gear.type = 'button';
-    gear.title = 'Cấu hình Webhook Gmail';
-    gear.setAttribute('data-qltc-gmail-gear', '1');
-    gear.innerHTML = '⚙️';
-    gear.style.cssText =
-      'display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;margin-left:6px;border-radius:999px;border:1px solid rgba(148,163,184,.35);background:rgba(15,23,42,.85);color:#e2e8f0;cursor:pointer;font-size:14px;flex:0 0 auto;';
-    gear.addEventListener('click', (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      openGmailWebhookModal();
-    });
-
-    gmailBtn.insertAdjacentElement('afterend', gear);
-  }
-
-  document.addEventListener('DOMContentLoaded', mountGearNextToBottomGmail);
-  setTimeout(mountGearNextToBottomGmail, 500);
-  setTimeout(mountGearNextToBottomGmail, 1500);
-
-  document.addEventListener('click', function (e) {
-    const btn = e.target.closest('button, a, [role="button"]');
-    if (!btn || btn.closest('#qltc-gmail-webhook-modal')) return;
-    if (btn.getAttribute('data-qltc-gmail-gear') === '1') return;
-    const id = btn.id || '';
-    const txt = (btn.textContent || '').trim().toLowerCase();
-    if (id === 'btn-gm-trigger-scan' || txt === 'quét gmail') {
-      e.preventDefault();
-      e.stopImmediatePropagation();
-      runUnifiedGmailScan();
-    }
-  }, true);
-})();
-</script>
 </body>
 </html>
