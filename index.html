@@ -6049,8 +6049,12 @@
         const code = (ev && ev.error) || '';
         if (code === 'not-allowed' || code === 'service-not-allowed') {
           if (st) st.textContent = 'Chưa cấp quyền Micro cho trang web. Hãy bật trong Cài đặt hoặc dùng 🎤 trên bàn phím iPhone!';
+        } else if (code === 'aborted') {
+          if (st) st.textContent = 'Mic vừa bị tạm dừng (thường xảy ra ngay sau khi bấm Cho phép). Chạm nút micro thêm 1 lần nữa nhé!';
+        } else if (code === 'no-speech') {
+          if (st) st.textContent = 'Chưa nghe thấy giọng nói — hãy chạm micro và nói gần hơn một chút!';
         } else {
-          if (st) st.textContent = 'Không nghe rõ hoặc mic bị ngắt — bấm thử lại hoặc dùng 🎤 bàn phím!';
+          if (st) st.textContent = `Không nghe rõ hoặc mic bị ngắt (${code || 'unknown'}) — bấm thử lại hoặc dùng 🎤 bàn phím!`;
         }
       };
       voiceRecog.onend = () => {
