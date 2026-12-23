@@ -4198,7 +4198,7 @@
 
       document.getElementById('btn-sync-snapshot').addEventListener('click', () => fetchGasSnapshot(true, false));
       document.getElementById('btn-sync-mobile').addEventListener('click', () => fetchGasSnapshot(true, false));
-      document.getElementById('btn-scan-gmail-top').addEventListener('click', () => postGasAction('runGmailScan', {}, true));
+      document.getElementById('btn-scan-gmail-top').addEventListener('click', () => { if (window.QLTC_EDITOR && window.QLTC_EDITOR.scanGmailNow) window.QLTC_EDITOR.scanGmailNow(); else postGasAction('runGmailScan', {}, true); });
 
       document.getElementById('btn-open-onboarding').addEventListener('click', () => {
         const sb = document.getElementById('sidebar');

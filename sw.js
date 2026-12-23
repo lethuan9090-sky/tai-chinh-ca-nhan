@@ -1,4 +1,4 @@
-const CACHE_NAME = 'qltc-2026-multiuser-v15';
+const CACHE_NAME = 'qltc-2026-multiuser-v17';
 const SHELL_ASSETS = [
   './',
   './index.html',

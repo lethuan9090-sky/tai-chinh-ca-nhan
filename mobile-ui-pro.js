@@ -16,13 +16,13 @@
     const style = document.createElement('style');
     style.id = 'qltc-ui-pro-css';
     style.textContent = `
-      /* === THẺ HERO SỐ DƯ TỐI GIẢN (PHONG CÁCH REVOLUT / TIMO / COPILOT) === */
+      /* === THẺ HERO SỐ DƯ TỐI GIẢN (GỌN TRÊN MÁY TÍNH, 4 NÚT TRÒN TRÊN ĐIỆN THOẠI) === */
       #qltc-hero-card {
         border-radius: 18px;
-        padding: 16px 16px 14px;
+        padding: 15px 16px 13px;
         background: linear-gradient(145deg, rgba(15, 28, 42, 0.96), rgba(9, 19, 30, 0.98));
         border: 1px solid rgba(45, 212, 191, 0.22);
-        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.26);
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
         color: #f8fafc;
         margin-bottom: 8px;
       }
@@ -34,41 +34,68 @@
       }
       html[data-qltc-theme="light"] #qltc-hero-card {
         background: #ffffff; border-color: #e2e8f0; color: #0f172a;
-        box-shadow: 0 6px 20px rgba(15, 23, 42, 0.06);
+        box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
       }
       html[data-qltc-theme="rose"] #qltc-hero-card {
         background: linear-gradient(145deg, #fff5f8, #ffffff);
         border-color: #fbcfe8; color: #4c0519;
-        box-shadow: 0 6px 20px rgba(225, 29, 72, 0.08);
+        box-shadow: 0 4px 16px rgba(225, 29, 72, 0.08);
       }
 
-      .qh-top {
-        display: flex; align-items: flex-start; justify-content: space-between; gap: 10px;
+      .qh-grid {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        grid-template-areas:
+          "net nw"
+          "bar bar"
+          "act act";
+        gap: 10px 12px;
+        align-items: center;
       }
+      .qh-net-box { grid-area: net; min-width: 0; }
+      .qh-nw-box  { grid-area: nw; text-align: right; flex-shrink: 0; }
+      .qh-bar-wrap { grid-area: bar; min-width: 0; }
+      .qh-actions {
+        grid-area: act;
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 8px;
+        padding-top: 4px;
+      }
+
+      /* Máy tính: dải ngang mảnh 1 hàng, ẩn 4 nút tròn trùng lặp */
+      @media (min-width: 768px) {
+        #qltc-hero-card { padding: 13px 20px; }
+        .qh-grid {
+          grid-template-columns: minmax(180px, auto) 1fr minmax(130px, auto);
+          grid-template-areas: "net bar nw";
+          gap: 24px;
+        }
+        .qh-actions { display: none !important; }
+      }
+
       .qh-label {
         font-size: 11px; font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase;
         opacity: 0.72;
       }
       .qh-balance {
-        font-size: clamp(24px, 6.8vw, 32px);
+        font-size: clamp(24px, 6.5vw, 30px);
         font-weight: 800; line-height: 1.15; margin-top: 2px;
         font-variant-numeric: tabular-nums;
       }
-      .qh-nw {
-        text-align: right; flex-shrink: 0;
-      }
       .qh-nw-val {
-        font-size: 13px; font-weight: 800; margin-top: 2px;
-        font-variant-numeric: tabular-nums; opacity: 0.92;
+        font-size: 15px; font-weight: 800; margin-top: 2px;
+        font-variant-numeric: tabular-nums; opacity: 0.94;
       }
 
-      /* Thanh tiến độ Thu vs Chi 1 dòng */
-      .qh-bar-wrap { margin-top: 12px; }
+      /* Thu • Chi • % nằm liền nhau trên 1 dòng gọn */
       .qh-bar-meta {
-        display: flex; justify-content: space-between; gap: 8px;
-        font-size: 11.5px; font-weight: 700; margin-bottom: 5px;
+        display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px;
+        font-size: 12px; font-weight: 700; margin-bottom: 6px;
         font-variant-numeric: tabular-nums;
       }
+      .qh-dot { opacity: 0.4; font-weight: 400; }
+      .qh-pct { opacity: 0.78; font-weight: 700; font-size: 11.5px; }
       .qh-bar-track {
         height: 7px; border-radius: 999px; overflow: hidden;
         background: rgba(148, 163, 184, 0.2);
@@ -81,24 +108,24 @@
       .qh-bar-fill.warn { background: linear-gradient(90deg, #f59e0b, #fb7185); }
       .qh-bar-fill.over { background: linear-gradient(90deg, #f43f5e, #e11d48); }
 
-      /* 4 nút tròn thao tác nhanh 1 chạm */
-      .qh-actions {
-        display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px;
-        margin-top: 14px;
-      }
+      /* 4 nút tròn trên điện thoại — bỏ viền focus trắng thô */
       .qh-act {
         display: flex; flex-direction: column; align-items: center; gap: 5px;
         background: transparent; border: none; color: inherit; cursor: pointer;
         padding: 4px 2px; border-radius: 12px; touch-action: manipulation;
+        outline: none !important; box-shadow: none !important;
+        -webkit-tap-highlight-color: transparent;
         transition: transform 0.12s ease;
       }
-      .qh-act:active { transform: scale(0.94); }
+      .qh-act:active { transform: scale(0.93); }
+      .qh-act:focus-visible .qh-act-ico { box-shadow: 0 0 0 2px rgba(45, 212, 191, 0.7); }
       .qh-act-ico {
         width: 44px; height: 44px; border-radius: 999px;
         display: flex; align-items: center; justify-content: center;
         font-size: 18px; font-weight: 800;
         background: rgba(148, 163, 184, 0.15);
         border: 1px solid rgba(148, 163, 184, 0.25);
+        transition: box-shadow 0.15s ease;
       }
       .qh-act.primary .qh-act-ico {
         background: linear-gradient(135deg, #10b981, #0d9488);
@@ -131,11 +158,25 @@
         font-size: 11.5px; font-weight: 700; cursor: pointer;
         border: 1px solid rgba(148, 163, 184, 0.35);
         background: rgba(148, 163, 184, 0.12);
-        color: inherit; touch-action: manipulation;
+        color: inherit; touch-action: manipulation; outline: none;
         transition: transform 0.1s ease, background 0.12s ease;
       }
       .qa-chip:active { transform: scale(0.94); background: rgba(16, 185, 129, 0.25); }
       html[data-qltc-theme="rose"] .qa-chip:active { background: rgba(244, 63, 94, 0.2); }
+
+
+      /* === CHỐNG LẶP LẠI NÚT CHỨC NĂNG (1 TÍNH NĂNG = 1 CHỖ BẤM RÕ RÀNG) === */
+      /* Bỏ nút Quét Gmail cũ trên thanh tiêu đề (đã có trên Hero ở ĐT & trong Menu ☰ có ⚙️ ở MT) */
+      #btn-scan-gmail-top { display: none !important; }
+      /* Bỏ viền focus trắng thô trên toàn bộ nút nhanh */
+      #qltc-hero-card button:focus, #ml-quick-bar button:focus, .fold-chip:focus, .mbox-btn:focus {
+        outline: none !important;
+      }
+      /* Điện thoại: ẩn hàng nút nhanh cũ (trùng với 4 nút tròn trên Hero) */
+      @media (max-width: 767px) {
+        #ml-quick-bar { display: none !important; }
+      }
+      /* Máy tính: ẩn dòng trùng "Ghi nhanh" nếu cần, giữ thẻ Hero mảnh 1 dòng không lặp nút */
 
       /* Tăng khoảng thở, làm dịu mắt trên điện thoại */
       @media (max-width: 767px) {
@@ -186,40 +227,43 @@
     const card = document.createElement('div');
     card.id = 'qltc-hero-card';
     card.innerHTML = `
-      <div class="qh-top">
-        <div>
+      <div class="qh-grid">
+        <div class="qh-net-box">
           <div id="qh-month-lbl" class="qh-label">Còn lại tháng này</div>
           <div id="qh-net-val" class="qh-balance">0 ₫</div>
         </div>
-        <div class="qh-nw">
+        <div class="qh-bar-wrap">
+          <div class="qh-bar-meta">
+            <span id="qh-inc-lbl" style="color:#10b981;">Thu: 0đ</span>
+            <span class="qh-dot">•</span>
+            <span id="qh-exp-lbl" style="color:#fb7185;">Chi: 0đ</span>
+            <span class="qh-dot">•</span>
+            <span id="qh-pct-lbl" class="qh-pct">0%</span>
+          </div>
+          <div class="qh-bar-track"><div id="qh-bar-fill" class="qh-bar-fill"></div></div>
+        </div>
+        <div class="qh-nw-box">
           <div class="qh-label">Tổng tài sản</div>
           <div id="qh-nw-val" class="qh-nw-val">0 ₫</div>
         </div>
-      </div>
-      <div class="qh-bar-wrap">
-        <div class="qh-bar-meta">
-          <span id="qh-inc-lbl" style="color:#10b981;">Thu: 0đ</span>
-          <span id="qh-exp-lbl" style="color:#fb7185;">Chi: 0đ</span>
+        <div class="qh-actions">
+          <button id="qh-btn-add" type="button" class="qh-act primary">
+            <span class="qh-act-ico">＋</span>
+            <span class="qh-act-lbl">Ghi mới</span>
+          </button>
+          <button id="qh-btn-voice" type="button" class="qh-act">
+            <span class="qh-act-ico">🎤</span>
+            <span class="qh-act-lbl">Nói nhanh</span>
+          </button>
+          <button id="qh-btn-gmail" type="button" class="qh-act">
+            <span class="qh-act-ico">🔄</span>
+            <span class="qh-act-lbl">Quét Gmail</span>
+          </button>
+          <button id="qh-btn-transfer" type="button" class="qh-act">
+            <span class="qh-act-ico">⇄</span>
+            <span class="qh-act-lbl">Chuyển ví</span>
+          </button>
         </div>
-        <div class="qh-bar-track"><div id="qh-bar-fill" class="qh-bar-fill"></div></div>
-      </div>
-      <div class="qh-actions">
-        <button id="qh-btn-add" type="button" class="qh-act primary">
-          <span class="qh-act-ico">＋</span>
-          <span class="qh-act-lbl">Ghi mới</span>
-        </button>
-        <button id="qh-btn-voice" type="button" class="qh-act">
-          <span class="qh-act-ico">🎤</span>
-          <span class="qh-act-lbl">Nói nhanh</span>
-        </button>
-        <button id="qh-btn-gmail" type="button" class="qh-act">
-          <span class="qh-act-ico">🔄</span>
-          <span class="qh-act-lbl">Quét Gmail</span>
-        </button>
-        <button id="qh-btn-transfer" type="button" class="qh-act">
-          <span class="qh-act-ico">⇄</span>
-          <span class="qh-act-lbl">Chuyển ví</span>
-        </button>
       </div>
     `;
     dash.insertBefore(card, anchor);
@@ -256,14 +300,17 @@
     const nwEl = document.getElementById('qh-nw-val');
     if (nwEl && nwSrc) nwEl.textContent = priv ? '•••••• ₫' : nwSrc.textContent;
 
+    const pctRaw = inc > 0 ? Math.round((exp / inc) * 100) : (exp > 0 ? 100 : 0);
     const incEl = document.getElementById('qh-inc-lbl');
     const expEl = document.getElementById('qh-exp-lbl');
+    const pctEl = document.getElementById('qh-pct-lbl');
     if (incEl) incEl.textContent = priv ? 'Thu: •••' : `Thu: ${fmtShort(inc)}`;
     if (expEl) expEl.textContent = priv ? 'Chi: •••' : `Chi: ${fmtShort(exp)}`;
+    if (pctEl) pctEl.textContent = priv ? '••%' : `Đã chi ${pctRaw}%`;
 
     const fill = document.getElementById('qh-bar-fill');
     if (fill) {
-      const pct = inc > 0 ? Math.min(100, (exp / inc) * 100) : (exp > 0 ? 100 : 0);
+      const pct = Math.min(100, pctRaw);
       fill.style.width = `${pct}%`;
       fill.classList.remove('warn', 'over');
       if (pct >= 90) fill.classList.add('over');
