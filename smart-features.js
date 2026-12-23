@@ -241,7 +241,7 @@
     `;
     document.body.appendChild(gmailModal);
 
-    strip.addEventListener('click', () => openEditor('unclassified'));
+    strip.addEventListener('click', () => openEditor('unclassified', true));
     modal.querySelector('#qe-close').addEventListener('click', () => { modal.style.display = 'none'; });
     modal.addEventListener('click', (e) => { if (e.target === modal) modal.style.display = 'none'; });
     gmailModal.querySelector('#qg-close').addEventListener('click', () => { gmailModal.style.display = 'none'; });
@@ -269,10 +269,21 @@
     });
   }
 
-  function openEditor(filter = 'unclassified') {
+  function getUnclassifiedSorted() {
+    return getTxs()
+      .filter((tx) => isUnclassifiedTx(tx))
+      .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+  }
+
+  function openEditor(filter = 'unclassified', directFirst = false) {
     buildModals();
     activeFilter = filter;
-    editingTxId = null;
+    if (filter === 'unclassified' && directFirst) {
+      const pending = getUnclassifiedSorted();
+      editingTxId = pending.length ? String(pending[0].id) : null;
+    } else {
+      editingTxId = null;
+    }
     document.getElementById('qltc-editor-modal').style.display = 'flex';
     syncTabs();
     renderBody();
@@ -355,7 +366,18 @@
       if (!tx) { editingTxId = null; return renderBody(); }
       if (tb) tb.style.display = 'none';
       const cats = getCats(tx.type === 'income' ? 'income' : 'expense');
-      body.innerHTML = `
+      const unclassList = getUnclassifiedSorted();
+      const unclassIdx = unclassList.findIndex((u) => String(u.id) === String(tx.id));
+      const inQueue = activeFilter === 'unclassified' && unclassIdx >= 0;
+      const queueBar = inQueue ? `
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 14px;background:rgba(245,158,11,0.14);border-bottom:1px solid rgba(245,158,11,0.3);font-size:12px;">
+          <span style="font-weight:800;color:#fbbf24;">Chưa phân loại: ${unclassIdx + 1}/${unclassList.length}</span>
+          ${unclassList.length > 1 ? `<div style="display:flex;gap:6px;">
+            <button id="qe-btn-prev" type="button" class="qe-btn" style="padding:4px 9px;font-size:11px;">← Trước</button>
+            <button id="qe-btn-next" type="button" class="qe-btn" style="padding:4px 9px;font-size:11px;">Sau →</button>
+          </div>` : '<span style="font-size:11px;opacity:0.85;">Khoản cuối cùng</span>'}
+        </div>` : '';
+      body.innerHTML = `${queueBar}
         <div class="qe-edit-grid">
           <div class="qe-field">
             <label>Loại giao dịch</label>
@@ -379,7 +401,7 @@
         <div style="display:flex;gap:8px;justify-content:space-between;padding:8px 16px 14px;">
           <button id="qe-btn-del" type="button" class="qe-btn qe-btn-danger">Xóa khoản này</button>
           <div style="display:flex;gap:8px;">
-            <button id="qe-btn-cancel" type="button" class="qe-btn">Quay lại</button>
+            <button id="qe-btn-cancel" type="button" class="qe-btn">Danh sách</button>
             <button id="qe-btn-save" type="button" class="qe-btn qe-btn-primary">Lưu thay đổi</button>
           </div>
         </div>
@@ -389,6 +411,40 @@
         document.getElementById('qe-f-cat').innerHTML = newCats.map((c) => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
       });
       document.getElementById('qe-btn-cancel').addEventListener('click', () => { editingTxId = null; if (tb) tb.style.display = 'flex'; renderBody(); });
+      const btnPrev = document.getElementById('qe-btn-prev');
+      const btnNext = document.getElementById('qe-btn-next');
+      if (btnPrev && unclassList.length > 1) {
+        btnPrev.addEventListener('click', () => {
+          const prevIdx = (unclassIdx - 1 + unclassList.length) % unclassList.length;
+          editingTxId = String(unclassList[prevIdx].id);
+          renderBody();
+        });
+      }
+      if (btnNext && unclassList.length > 1) {
+        btnNext.addEventListener('click', () => {
+          const nextIdx = (unclassIdx + 1) % unclassList.length;
+          editingTxId = String(unclassList[nextIdx].id);
+          renderBody();
+        });
+      }
+      const afterQueueChange = () => {
+        updateUnclassifiedUI();
+        if (activeFilter === 'unclassified') {
+          const remain = getUnclassifiedSorted();
+          if (remain.length > 0) {
+            editingTxId = String(remain[0].id);
+            renderBody();
+            return;
+          }
+          editingTxId = null;
+          if (tb) tb.style.display = 'flex';
+          const modal = document.getElementById('qltc-editor-modal');
+          if (modal) modal.style.display = 'none';
+          notify('Tuyệt vời! Đã phân loại xong toàn bộ giao dịch.', 'success');
+          return;
+        }
+        editingTxId = null; if (tb) tb.style.display = 'flex'; renderBody();
+      };
       document.getElementById('qe-btn-save').addEventListener('click', async () => {
         const updated = {
           ...tx,
@@ -400,12 +456,12 @@
           note: document.getElementById('qe-f-note').value.trim()
         };
         if (typeof window.postGasAction === 'function') await window.postGasAction('updateTransaction', { transaction: updated }, true);
-        editingTxId = null; if (tb) tb.style.display = 'flex'; updateUnclassifiedUI(); renderBody();
+        afterQueueChange();
       });
       document.getElementById('qe-btn-del').addEventListener('click', async () => {
         if (!confirm('Xóa giao dịch này?')) return;
         if (typeof window.postGasAction === 'function') await window.postGasAction('deleteTransaction', { id: tx.id }, true);
-        editingTxId = null; if (tb) tb.style.display = 'flex'; updateUnclassifiedUI(); renderBody();
+        afterQueueChange();
       });
       return;
     }

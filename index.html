@@ -299,7 +299,7 @@
       <div class="grid grid-cols-3 gap-2 text-[11px] font-bold">
         <button type="button" data-wiz-jump="1" class="wiz-step-pill py-1.5 rounded-lg bg-emerald-600 text-white cursor-pointer">1. Cá nhân &amp; Mục tiêu</button>
         <button type="button" data-wiz-jump="2" class="wiz-step-pill py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 cursor-pointer">2. Ngân hàng</button>
-        <button type="button" data-wiz-jump="3" class="wiz-step-pill py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 cursor-pointer">3. Kết nối Sheet</button>
+        <button type="button" data-wiz-jump="3" class="wiz-step-pill py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 cursor-pointer">3. Hoàn tất</button>
       </div>
 
       <div id="wiz-step-1" class="space-y-3 text-xs sm:text-sm">
@@ -343,23 +343,17 @@
       </div>
 
       <div id="wiz-step-3" class="hidden space-y-3 text-xs sm:text-sm">
-        <div id="wiz-gas-native-note" class="hidden p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-xs text-emerald-700 dark:text-emerald-300">
-          ✅ Bạn đang mở trực tiếp trong Google Apps Script — Web App tự động kết nối bảo mật qua <code class="font-mono font-bold">google.script.run</code>, không cần nhập URL/Token!
+        <div class="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-800 dark:text-emerald-200 leading-relaxed">
+          ✅ Dữ liệu được đồng bộ trực tiếp lên đám mây <strong>Supabase</strong> — không cần nhập URL Google Sheet hay mã bí mật ở đây. Riêng nút <strong>Quét Gmail ngay</strong> được cài đặt ở biểu tượng bánh răng <strong>⚙️</strong> trong <strong>Menu ☰</strong>.
         </div>
-        <div>
-          <label for="wiz-url" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Web App URL (.../exec) — chỉ cần khi mở file ngoài GAS</label>
-          <input id="wiz-url" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-xs" />
-        </div>
-        <div>
-          <label for="wiz-token" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Mã bảo mật (API_SECRET) — dùng cho kết nối ngoài</label>
-          <input id="wiz-token" type="text" placeholder="Nhập mã TRIGGER_TOKEN trong gmail-to-supabase.gs" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-xs font-semibold" />
-        </div>
-        <label class="flex items-start gap-2 p-3 rounded-xl bg-rose-500/10 border border-rose-500/25 text-xs text-rose-800 dark:text-rose-200 cursor-pointer">
-          <input id="wiz-clear-demo" type="checkbox" checked class="rounded text-rose-600 mt-0.5 shrink-0" />
-          <span><strong>Xóa trắng TOÀN BỘ số tiền</strong> trên Web App &amp; Sheet (Giao dịch Thu/Chi, Tài sản ban đầu &amp; hiện có về 0 ₫, Ngân sách, Mẫu định kỳ, Sổ nợ, Chuyển ví)</span>
+        <input id="wiz-url" type="hidden" value="" />
+        <input id="wiz-token" type="hidden" value="" />
+        <label class="flex items-start gap-2.5 p-3 rounded-xl bg-rose-500/10 border border-rose-500/25 text-xs text-rose-800 dark:text-rose-200 cursor-pointer">
+          <input id="wiz-clear-demo" type="checkbox" class="rounded text-rose-600 mt-0.5 shrink-0 w-4 h-4" />
+          <span><strong>Làm sạch dữ liệu cũ về 0 ₫</strong> (chỉ tích khi bạn muốn xóa toàn bộ Giao dịch Thu/Chi, Tài sản, Ngân sách, Định kỳ, Sổ nợ và bắt đầu lại từ đầu).</span>
         </label>
-        <div class="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/25 flex flex-wrap items-center justify-between gap-2 text-xs">
-          <span class="text-emerald-800 dark:text-emerald-200 font-medium">Muốn xem thử Web App đẹp mắt với <strong>Lương 15tr + Tay trái 5tr/tháng</strong>?</span>
+        <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700/70 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <span class="text-slate-700 dark:text-slate-300 font-medium">Muốn xem thử giao diện với <strong>Lương 15tr + Tay trái 5tr/tháng</strong>?</span>
           <button type="button" onclick="loadDemoData15tr5tr()" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold cursor-pointer shrink-0">✨ Nạp dữ liệu mẫu</button>
         </div>
       </div>
@@ -374,7 +368,7 @@
   </div>
 
   <!-- Floating Quick Edit Button -->
-  <button id="btn-open-quick-edit" type="button" title="Chỉnh sửa nhanh &amp; đẩy về Sheet 2026" aria-label="Chỉnh sửa nhanh" class="hidden md:flex fixed bottom-6 right-6 z-40 w-12 h-12 rounded-full bg-gradient-to-br from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-white shadow-xl shadow-amber-600/35 hover:scale-105 active:scale-95 transition items-center justify-center cursor-pointer border-2 border-white/25">
+  <button id="btn-open-quick-edit" type="button" title="Chỉnh sửa nhanh &amp; đồng bộ Supabase" aria-label="Chỉnh sửa nhanh" class="hidden md:flex fixed bottom-6 right-6 z-40 w-12 h-12 rounded-full bg-gradient-to-br from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-white shadow-xl shadow-amber-600/35 hover:scale-105 active:scale-95 transition items-center justify-center cursor-pointer border-2 border-white/25">
     <i data-lucide="pencil" class="w-5 h-5"></i>
   </button>
 
@@ -4160,7 +4154,7 @@
 
       document.getElementById('btn-jump-cpl').addEventListener('click', () => {
         if (window.QLTC_EDITOR && typeof window.QLTC_EDITOR.open === 'function') {
-          window.QLTC_EDITOR.open('unclassified');
+          window.QLTC_EDITOR.open('unclassified', true);
           return;
         }
         const sumTab = document.querySelector('[data-dash-subtab="summary"]');
