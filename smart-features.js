@@ -166,6 +166,9 @@
         if (typeof window.fetchGasSnapshot === 'function') {
           await window.fetchGasSnapshot(false, false);
         }
+        if (window.QLTC_RULES && typeof window.QLTC_RULES.applyNow === 'function') {
+          await window.QLTC_RULES.applyNow(false);
+        }
         updateUnclassifiedUI();
       } else {
         notify((json && json.error) || 'Không quét được Gmail.', 'error');
@@ -401,6 +404,10 @@
           </div>
           <div class="qe-field"><label>Ghi chú</label><input id="qe-f-note" type="text" value="${esc(tx.note)}" /></div>
         </div>
+        <label style="display:flex;align-items:center;gap:8px;padding:0 16px 8px;font-size:12px;cursor:pointer;opacity:0.9;">
+          <input id="qe-f-learn" type="checkbox" checked style="width:15px;height:15px;" />
+          <span>🧠 Tự nhớ quy tắc này cho giao dịch tương tự lần sau</span>
+        </label>
         <div style="display:flex;gap:8px;justify-content:space-between;padding:8px 16px 14px;">
           <button id="qe-btn-del" type="button" class="qe-btn qe-btn-danger">Xóa khoản này</button>
           <div style="display:flex;gap:8px;">
@@ -459,6 +466,14 @@
           note: document.getElementById('qe-f-note').value.trim()
         };
         if (typeof window.postGasAction === 'function') await window.postGasAction('updateTransaction', { transaction: updated }, true);
+        const learnChk = document.getElementById('qe-f-learn');
+        if (learnChk && learnChk.checked && window.QLTC_RULES && typeof window.QLTC_RULES.learn === 'function') {
+          const kw = window.QLTC_RULES.learn(updated.note, updated.type, updated.category);
+          if (kw) {
+            notify(`Đã học quy tắc: "${kw}" → ${updated.category}`, 'success');
+            setTimeout(() => window.QLTC_RULES.applyNow(true), 250);
+          }
+        }
         afterQueueChange();
       });
       document.getElementById('qe-btn-del').addEventListener('click', async () => {

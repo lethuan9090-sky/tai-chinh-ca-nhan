@@ -1,4 +1,4 @@
-const CACHE_NAME = 'qltc-2026-multiuser-v17';
+const CACHE_NAME = 'qltc-2026-multiuser-v18';
 const SHELL_ASSETS = [
   './',
   './index.html',
@@ -8,7 +8,8 @@ const SHELL_ASSETS = [
   './theme-switcher.js',
   './voice-phrases.js',
   './smart-features.js',
-  './mobile-ui-pro.js'
+  './mobile-ui-pro.js',
+  './smart-insights.js'
 ];
 
 self.addEventListener('install', (event) => {
