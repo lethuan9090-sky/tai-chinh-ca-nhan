@@ -5862,7 +5862,8 @@
             updateVoicePreview_();
           });
         }
-        setTimeout(() => inp.focus(), 100);
+        const _isMobVoice = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || window.innerWidth < 768;
+        if (!_isMobVoice) setTimeout(() => inp.focus(), 100);
       }
       updateVoicePreview_();
       if (window.lucide) lucide.createIcons();
@@ -5947,7 +5948,7 @@
 
       // Try real Web Audio microphone waveform; gracefully keep CSS animation fallback if blocked
       try {
-        if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+        const _isIOSAudio = /iPhone|iPad|iPod/i.test(navigator.userAgent); if (!_isIOSAudio && navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
           const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
           if (!voiceListening) { stream.getTracks().forEach((t) => t.stop()); return; }
           voiceMediaStream_ = stream;
@@ -6002,33 +6003,55 @@
       cancelVoiceAutoSave_();
       voiceManualCategory = '';
       voiceSilenceReason_ = '';
+      const ua = navigator.userAgent || '';
+      const isIOS = /iPhone|iPad|iPod/i.test(ua);
+      const isCriOS = /CriOS/i.test(ua);
       const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
       const st = document.getElementById('voice-status-text');
-      if (!SR) {
-        if (st) st.textContent = 'Trình duyệt không hỗ trợ mic tự động — bạn có thể gõ hoặc dùng mic bàn phím!';
+      const inp = document.getElementById('voice-transcript');
+      if (!SR || isCriOS) {
+        if (st) {
+          st.textContent = isCriOS
+            ? 'Chrome trên iPhone chưa cho web dùng mic trực tiếp. Hãy chạm ô bên dưới rồi bấm biểu tượng 🎤 trên bàn phím iPhone (hoặc mở bằng Safari để có sóng âm)!'
+            : 'Trình duyệt không hỗ trợ mic tự động — hãy chạm ô bên dưới rồi bấm 🎤 trên bàn phím!';
+        }
+        if (inp) setTimeout(() => inp.focus(), 80);
         return;
       }
       if (voiceListening && voiceRecog) { stopVoiceRecordingManual_(); return; }
-      voiceRecog = new SR();
-      voiceRecog.lang = 'vi-VN';
-      voiceRecog.interimResults = true;
-      voiceRecog.continuous = true;
-      voiceRecog.onstart = () => {
+      try {
+        voiceRecog = new SR();
+        voiceRecog.lang = 'vi-VN';
+        voiceRecog.interimResults = true;
+        voiceRecog.continuous = !isIOS;
         voiceListening = true;
         startWaveVisual_();
+        if (st) st.textContent = isIOS ? 'Đang nghe... hãy nói rõ số tiền và nội dung!' : 'Đang ghi âm... nói xong im lặng 5 giây sẽ tự dừng & lưu!';
+      } catch (e) {
+        voiceListening = false;
+        stopWaveVisual_();
+        if (st) st.textContent = 'Không khởi động được mic — bạn chạm ô bên dưới và dùng 🎤 bàn phím nhé!';
+        return;
+      }
+      voiceRecog.onstart = () => {
+        voiceListening = true;
         resetVoiceSilenceTimer_();
-        if (st) st.textContent = 'Đang ghi âm... nói xong im lặng 5 giây sẽ tự dừng & lưu!';
       };
       voiceRecog.onresult = (ev) => {
         let txtOut = '';
         for (let i = 0; i < ev.results.length; i++) txtOut += ev.results[i][0].transcript + ' ';
-        const inp = document.getElementById('voice-transcript');
-        if (inp) inp.value = txtOut.trim();
+        const inpEl = document.getElementById('voice-transcript');
+        if (inpEl) inpEl.value = txtOut.trim();
         updateVoicePreview_();
         resetVoiceSilenceTimer_();
       };
-      voiceRecog.onerror = () => {
-        if (st) st.textContent = 'Không nghe rõ hoặc chưa cấp quyền micro. Bạn có thể bấm ghi âm lại hoặc gõ trực tiếp.';
+      voiceRecog.onerror = (ev) => {
+        const code = (ev && ev.error) || '';
+        if (code === 'not-allowed' || code === 'service-not-allowed') {
+          if (st) st.textContent = 'Chưa cấp quyền Micro cho trang web. Hãy bật trong Cài đặt hoặc dùng 🎤 trên bàn phím iPhone!';
+        } else {
+          if (st) st.textContent = 'Không nghe rõ hoặc mic bị ngắt — bấm thử lại hoặc dùng 🎤 bàn phím!';
+        }
       };
       voiceRecog.onend = () => {
         voiceListening = false;
@@ -6054,7 +6077,11 @@
           if (st) st.textContent = 'Mình chưa phân loại chắc chắn mục này — bạn chọn nhanh bên dưới hoặc ghi âm lại nhé!';
         }
       };
-      voiceRecog.start();
+      try { voiceRecog.start(); } catch (e) {
+        voiceListening = false; stopWaveVisual_();
+        if (st) st.textContent = 'Không bật được mic tự động — chạm ô nhập bên dưới và bấm 🎤 trên bàn phím iPhone nhé!';
+        if (inp) setTimeout(() => inp.focus(), 80);
+      }
     };
 
     function parseVoiceAmountVnd_(raw) {
