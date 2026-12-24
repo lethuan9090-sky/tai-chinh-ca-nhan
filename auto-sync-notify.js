@@ -1,6 +1,6 @@
 (function () {
   const MODE_KEY = 'qltc_auto_sync_method_v1'; // 'gmail' | 'notify'
-  const RPC_URL = 'https://ervqeejnzufxosvtecwe.supabase.co/rest/v1/rpc/ingest_bank_notification';
+  const RPC_URL = 'https://ervqeejnzufxosvtecwe.supabase.co/rest/v1/rpc/ingest_raw_sms';
 
   const INCOME_SOURCES = [
     'Vietcombank', 'MB Bank', 'Techcombank', 'BIDV', 'VietinBank',
@@ -96,6 +96,103 @@
       if (list.length) notify(`Đang lọc ${list.length} khoản Thu / Chi chưa phân loại.`, 'info');
       else notify('Không còn khoản Thu / Chi nào chưa phân loại!', 'success');
     }, 120);
+  }
+
+
+  function getSb() {
+    return (window.SUPABASE_ADAPTER && typeof window.SUPABASE_ADAPTER.getClient === 'function')
+      ? window.SUPABASE_ADAPTER.getClient()
+      : null;
+  }
+
+  function genRandomToken() {
+    const chars = 'abcdefghjkmnpqrstuvwxyz23456789';
+    let out = 'tok_';
+    for (let i = 0; i < 16; i++) out += chars[Math.floor(Math.random() * chars.length)];
+    return out;
+  }
+
+  async function copyText(txt, okMsg) {
+    try {
+      await navigator.clipboard.writeText(txt);
+      notify(okMsg || 'Đã copy!', 'success');
+    } catch (_) {
+      prompt('Copy nội dung bên dưới:', txt);
+    }
+  }
+
+  async function loadMyToken() {
+    const sb = getSb();
+    const out = document.getElementById('qltc-my-token');
+    const jsonEl = document.getElementById('qltc-sample-json');
+    if (!sb || !out) return null;
+    try {
+      const { data: uData } = await sb.auth.getUser();
+      const user = uData && uData.user;
+      if (!user) { out.textContent = '(Đăng nhập để xem mã)'; return null; }
+      const { data, error } = await sb
+        .from('notify_tokens')
+        .select('token, active')
+        .eq('user_id', user.id)
+        .eq('active', true)
+        .order('created_at', { ascending: false })
+        .limit(1);
+      if (error) {
+        out.textContent = 'Chưa chạy schema-ingest-raw-sms.sql';
+        return null;
+      }
+      const tok = data && data[0] ? data[0].token : '';
+      out.textContent = tok || 'Chưa tạo mã — bấm "Tạo mã tự động"';
+      if (jsonEl) {
+        jsonEl.textContent = JSON.stringify({
+          p_token: tok || 'MA_CUA_BAN',
+          p_raw_text: '{notification}'
+        }, null, 2);
+      }
+      return tok;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  async function createMyToken(rotate = false) {
+    const sb = getSb();
+    if (!sb) return notify('Chưa kết nối Supabase.', 'warn');
+    if (rotate && !confirm('Đổi mã mới sẽ làm mã cũ ngừng hoạt động. Bạn cần dán lại mã mới vào MacroDroid/Phím tắt. Tiếp tục?')) return;
+    const btn = document.getElementById('qltc-btn-gen-tok');
+    if (btn) { btn.disabled = true; btn.textContent = 'Đang tạo...'; }
+    try {
+      const { data: uData } = await sb.auth.getUser();
+      const user = uData && uData.user;
+      if (!user) return notify('Vui lòng đăng nhập trước.', 'warn');
+      if (rotate) {
+        await sb.from('notify_tokens').update({ active: false }).eq('user_id', user.id);
+      }
+      // Attach household_id automatically if user is approved in Couple Mode
+      let hid = null;
+      let lbl = '';
+      try {
+        const { data: ap } = await sb
+          .from('approved_users')
+          .select('household_id, display_label')
+          .eq('email', (user.email || '').toLowerCase())
+          .maybeSingle();
+        if (ap) { hid = ap.household_id || null; lbl = ap.display_label || ''; }
+      } catch (_) {}
+      const newTok = genRandomToken();
+      const { error } = await sb.from('notify_tokens').insert({
+        token: newTok,
+        user_id: user.id,
+        household_id: hid,
+        owner_label: lbl,
+        active: true
+      });
+      if (error) return notify('Không tạo được mã: ' + error.message, 'error');
+      notify('Đã tạo mã tự động riêng của bạn!', 'success');
+      await loadMyToken();
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = '🔑 Tạo / Đổi mã'; }
+    }
   }
 
   // ---------- STYLES ----------
@@ -316,27 +413,56 @@
             • <strong>Lưu ý Android:</strong> Bật <em>Hiển thị nội dung thông báo</em> (không ẩn chi tiết số tiền) để MacroDroid đọc chuẩn 100%.
           </div>
         </details>
-        <div style="font-weight:800;margin-bottom:4px;">Bước 2: Đường dẫn nhận tự động (Endpoint Webhook):</div>
+        <div style="padding:7px 10px;border-radius:10px;background:rgba(16,185,129,0.12);border:1px solid rgba(16,185,129,0.32);margin-bottom:8px;font-size:11.5px;">
+          🔒 <strong>Cam kết an toàn:</strong> Không hỏi mật khẩu ngân hàng • Không thu thập OTP • Tự tách số tiền &amp; ngân hàng ngay trên Supabase (mỗi máy chỉ cần gửi <strong>2 dòng</strong>: <code>p_token</code> + nguyên văn tin nhắn).
+        </div>
+        <details style="margin-top:4px;">
+          <summary style="cursor:pointer;font-weight:800;color:#34d399;">⚙️ Bước 2: Mở thông tin kết nối 2 dòng (chỉ copy 1 lần)</summary>
+          <div style="padding-top:8px;">
+        <div style="font-size:11px;opacity:0.8;margin-bottom:4px;">1) URL Endpoint:</div>
         <div class="qltc-ep-box">
           <span style="flex:1;" id="qltc-ep-url">${esc(RPC_URL)}</span>
           <button id="qltc-copy-ep" type="button" style="padding:4px 10px;border-radius:8px;border:none;background:#10b981;color:#fff;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap;">Copy URL</button>
         </div>
+        <div style="font-size:11px;opacity:0.8;margin:6px 0 4px;">2) Mã <code>p_token</code> riêng của tài khoản này (tự tạo 1 chạm, không cần chủ app cấp tay):</div>
+        <div class="qltc-ep-box">
+          <span style="flex:1;color:#34d399;font-weight:700;" id="qltc-my-token">Đang kiểm tra...</span>
+          <button id="qltc-btn-gen-tok" type="button" style="padding:4px 10px;border-radius:8px;border:none;background:#0ea5e9;color:#fff;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap;">🔑 Tạo / Đổi mã</button>
+          <button id="qltc-copy-tok" type="button" style="padding:4px 10px;border-radius:8px;border:none;background:#10b981;color:#fff;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap;">Copy mã</button>
+        </div>
+        <div style="font-size:11px;opacity:0.8;margin:6px 0 4px;">3) Khóa kết nối công khai (<code>apikey</code>) &amp; JSON mẫu điền sẵn:</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px;">
+          <button id="qltc-copy-anon" type="button" style="padding:5px 10px;border-radius:8px;border:1px solid rgba(148,163,184,0.35);background:rgba(30,41,59,0.5);color:inherit;font-size:11px;font-weight:700;cursor:pointer;">Copy apikey (anon)</button>
+          <button id="qltc-copy-json" type="button" style="padding:5px 10px;border-radius:8px;border:1px solid rgba(16,185,129,0.45);background:rgba(16,185,129,0.16);color:#10b981;font-size:11px;font-weight:700;cursor:pointer;">Copy JSON mẫu</button>
+        </div>
+        <pre id="qltc-sample-json" style="margin:0;padding:8px 10px;border-radius:10px;background:rgba(2,6,23,0.55);color:#cbd5e1;font-size:10.5px;overflow-x:auto;">{}</pre>
+          </div>
+        </details>
         <details style="margin-top:8px;">
-          <summary style="cursor:pointer;font-weight:700;color:#38bdf8;">🤖 Android tự động 24/7 (MacroDroid miễn phí)</summary>
-          <div style="padding:6px 0 0 12px;opacity:0.92;">
-            1. Cài <strong>MacroDroid</strong> (CH Play) và cấp quyền Đọc thông báo / SMS.<br>
-            2. Trigger: <strong>SMS Received</strong> (từ ngân hàng) hoặc <strong>Notification Received</strong> (VCB, MB, TCB, BIDV, MoMo...).<br>
-            3. Action: <strong>HTTP Request (POST)</strong> gửi JSON kèm <code>p_token</code>, <code>p_type</code>, <code>p_amount</code>, <code>p_bank</code>, <code>p_note</code> lên Endpoint ở trên.<br>
-            4. Chủ app chạy file <code>schema-notify-webhook.sql</code> (1 lần) trên Supabase để cấp <code>p_token</code> riêng.
+          <summary style="cursor:pointer;font-weight:700;color:#38bdf8;">🤖 Android — Hướng dẫn điền từng ô trong MacroDroid (miễn phí)</summary>
+          <div style="padding:6px 0 0 12px;opacity:0.94;line-height:1.6;">
+            <strong>1. Trigger (Kích hoạt):</strong> Chọn <em>SMS Received</em> (từ ngân hàng) hoặc <em>Notification Received</em> (VCB, MB, TCB, BIDV, MoMo...).<br>
+            <strong>2. Action (Hành động):</strong> Chọn <em>Applications → HTTP Request</em> và điền đúng từng ô:<br>
+            • <strong>URL:</strong> bấm nút <em>Copy URL</em> ở trên rồi dán vào.<br>
+            • <strong>Request Method:</strong> chọn <strong>POST</strong>.<br>
+            • <strong>Header Params (2 dòng):</strong><br>
+            &nbsp;&nbsp;– <code>Content-Type</code> = <code>application/json</code><br>
+            &nbsp;&nbsp;– <code>apikey</code> = dán nút <em>Copy apikey (anon)</em><br>
+            • <strong>Content Body:</strong> chọn <code>application/json</code> → dán nút <em>Copy JSON mẫu</em> (chỉ 2 dòng <code>p_token</code> + <code>p_raw_text</code>, app tự tách số tiền, Thu/Chi và tên ngân hàng!).<br>
+            <strong>3. Lưu Macro</strong> là chạy tự động 24/7!
           </div>
         </details>
         <details style="margin-top:6px;">
-          <summary style="cursor:pointer;font-weight:700;color:#f59e0b;">🍎 iPhone tự động 24/7 (Phím tắt / Shortcuts có sẵn)</summary>
-          <div style="padding:6px 0 0 12px;opacity:0.92;">
-            1. Mở app <strong>Phím tắt (Shortcuts) → Tự động hóa → dấu +</strong>.<br>
-            2. Chọn <strong>Tin nhắn (Message)</strong> → chứa <strong>"VND"</strong> hoặc tên ngân hàng → bật <strong>Chạy ngay lập tức</strong>.<br>
-            3. Action: <strong>Lấy nội dung của URL (POST)</strong> gửi JSON lên Endpoint ở trên với <code>p_token</code> riêng của bạn.<br>
-            <em>Lưu ý: Apple chặn đọc thông báo app ngoài trên iOS nên dùng <strong>SMS Banking</strong> là cách tự động duy nhất và chuẩn xác nhất trên iPhone.</em>
+          <summary style="cursor:pointer;font-weight:700;color:#f59e0b;">🍎 iPhone — Hướng dẫn điền từng ô trong Phím tắt (Shortcuts)</summary>
+          <div style="padding:6px 0 0 12px;opacity:0.94;line-height:1.6;">
+            <strong>1. Tạo tự động hóa:</strong> Mở <em>Phím tắt → Tự động hóa → dấu + → Tin nhắn (Message)</em> → nhập điều kiện chứa <strong>"VND"</strong> hoặc tên ngân hàng → bật <strong>Chạy ngay lập tức</strong>.<br>
+            <strong>2. Thêm hành động:</strong> Tìm <em>Lấy nội dung của URL (Get Contents of URL)</em>:<br>
+            • <strong>URL:</strong> bấm nút <em>Copy URL</em> ở trên rồi dán vào.<br>
+            • Bấm mũi tên <strong>▸</strong> mở rộng các mục nâng cao:<br>
+            &nbsp;&nbsp;– <strong>Phương thức (Method):</strong> chọn <strong>POST</strong>.<br>
+            &nbsp;&nbsp;– <strong>Tiêu đề (Headers — 2 dòng):</strong> <code>Content-Type</code> = <code>application/json</code> và <code>apikey</code> = dán nút <em>Copy apikey (anon)</em>.<br>
+            &nbsp;&nbsp;– <strong>Nội dung yêu cầu (Request Body):</strong> chọn <strong>JSON</strong> → chỉ điền đúng <strong>2 khóa</strong>: <code>p_token</code> (dán <em>Copy mã</em>) và <code>p_raw_text</code> (chọn biến <em>Đầu vào Phím tắt / SMS</em>).<br>
+            <em>Lưu ý: Apple khóa đọc thông báo app ngoài trên iOS nên <strong>SMS Banking</strong> là cách tự động chuẩn xác nhất trên iPhone.</em>
           </div>
         </details>
       </div>
@@ -348,14 +474,27 @@
 
     card.querySelector('#qltc-mode-gmail').addEventListener('click', () => setAutoSyncMode('gmail'));
     card.querySelector('#qltc-mode-notify').addEventListener('click', () => setAutoSyncMode('notify'));
-    card.querySelector('#qltc-copy-ep').addEventListener('click', async () => {
-      try {
-        await navigator.clipboard.writeText(RPC_URL);
-        notify('Đã copy URL Endpoint!', 'success');
-      } catch (_) {
-        notify('Hãy bôi đen và copy URL thủ công.', 'warn');
-      }
+    card.querySelector('#qltc-copy-ep').addEventListener('click', () => copyText(RPC_URL, 'Đã copy URL Endpoint!'));
+    card.querySelector('#qltc-btn-gen-tok').addEventListener('click', async () => {
+      const cur = (document.getElementById('qltc-my-token').textContent || '').trim();
+      const hasTok = cur.startsWith('tok_') || (cur && !cur.includes(' ') && !cur.includes('Chưa'));
+      await createMyToken(hasTok);
     });
+    card.querySelector('#qltc-copy-tok').addEventListener('click', () => {
+      const cur = (document.getElementById('qltc-my-token').textContent || '').trim();
+      if (!cur || cur.includes(' ')) return notify('Hãy bấm "🔑 Tạo / Đổi mã" trước.', 'warn');
+      copyText(cur, 'Đã copy mã p_token riêng!');
+    });
+    card.querySelector('#qltc-copy-anon').addEventListener('click', () => {
+      const key = (window.SUPABASE_CONFIG && (window.SUPABASE_CONFIG.anonKey || window.SUPABASE_CONFIG.SUPABASE_ANON_KEY)) || '';
+      if (!key) return notify('Không tìm thấy anon key trong supabase-config.js.', 'warn');
+      copyText(key, 'Đã copy apikey (anon) công khai!');
+    });
+    card.querySelector('#qltc-copy-json').addEventListener('click', () => {
+      const txt = (document.getElementById('qltc-sample-json').textContent || '').trim();
+      copyText(txt, 'Đã copy JSON mẫu điền sẵn mã!');
+    });
+    setTimeout(loadMyToken, 500);
     syncModeUI();
   }
 
@@ -372,7 +511,7 @@
     if (nBtn) nBtn.classList.toggle('active', mode === 'notify');
     if (gPill) gPill.textContent = mode === 'gmail' ? 'ĐANG BẬT' : 'TẮT';
     if (nPill) nPill.textContent = mode === 'notify' ? 'ĐANG BẬT' : 'TẮT';
-    if (guide) guide.style.display = mode === 'notify' ? 'block' : 'none';
+    if (guide) { guide.style.display = mode === 'notify' ? 'block' : 'none'; if (mode === 'notify') loadMyToken(); }
 
     const hBtn = document.getElementById('qh-btn-gmail');
     if (hBtn && !hBtn.classList.contains('is-loading') && !hBtn.classList.contains('is-done')) {
