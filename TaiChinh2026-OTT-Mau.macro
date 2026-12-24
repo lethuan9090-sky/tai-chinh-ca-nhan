@@ -1,0 +1,116 @@
+{
+  "globalVariables": [],
+  "macro": {
+    "disabledTimestamp": 0,
+    "exportedActionBlocks": [],
+    "forceEvenIfNotEnabledTimestamp": 0,
+    "isActionBlock": false,
+    "isExtra": false,
+    "isFavourite": false,
+    "lastEditedTimestamp": 1766587200000,
+    "localVariables": [],
+    "m_GUID": 202612242140001,
+    "m_actionList": [
+      {
+        "m_SIGUID": -202612242140101,
+        "m_classType": "HttpRequestAction",
+        "m_comment": "Gui thong bao OTT ngan hang len Supabase (doi DAN_MA_CUA_BAN_VAO_DAY va DAN_ANON_KEY_CUA_BAN_VAO_DAY)",
+        "m_constraintList": [],
+        "m_isDisabled": false,
+        "m_isOrCondition": false,
+        "requestConfig": {
+          "allowAnyCertificate": false,
+          "basicAuthEnabled": false,
+          "basicAuthPassword": "",
+          "basicAuthUsername": "",
+          "blockNextAction": true,
+          "clientCertEnabled": false,
+          "clientCertKeyStoreDisplayName": "",
+          "clientCertKeyStoreUri": "",
+          "clientCertPassword": "",
+          "contentBodyDynamicFileName": "",
+          "contentBodyFileDisplayName": "",
+          "contentBodyFileUri": "",
+          "contentBodyFolderDisplayName": "",
+          "contentBodyFolderUri": "",
+          "contentBodySource": 0,
+          "contentBodyText": "{\n  \"p_token\": \"DAN_MA_CUA_BAN_VAO_DAY\",\n  \"p_raw_text\": \"[not_text]\"\n}",
+          "contentType": "application/json",
+          "followRedirects": true,
+          "headerParams": [
+            {
+              "paramName": "Content-Type",
+              "paramValue": "application/json"
+            },
+            {
+              "paramName": "apikey",
+              "paramValue": "DAN_ANON_KEY_CUA_BAN_VAO_DAY"
+            }
+          ],
+          "localFileUri": "",
+          "prettifyJson": false,
+          "queryParams": [],
+          "requestTimeOutSeconds": 30,
+          "requestType": 1,
+          "saveResponseFileName": "",
+          "saveResponseFolderPathDisplayName": "",
+          "saveResponseFolderPathUri": "",
+          "saveResponseType": 0,
+          "urlToOpen": "https://ervqeejnzufxosvtecwe.supabase.co/rest/v1/rpc/ingest_raw_sms",
+          "useStaticContentBodyFile": true
+        }
+      }
+    ],
+    "m_category": "Tai Chinh 2026",
+    "m_constraintList": [],
+    "m_description": "Tu dong doc thong bao OTT bien dong so du tu app ngan hang/vi (VCB, MB, TCB, BIDV, VietinBank, ACB, Timo, MoMo...) va gui ve web app Tai Chinh 2026 (0d phi SMS). Sau khi Import: 1) Vao Trigger tich dung cac app ngan hang tren may ban. 2) Vao Action HTTP Request doi DAN_MA_CUA_BAN_VAO_DAY thanh p_token rieng (nut Tao / Doi ma trong app) va DAN_ANON_KEY_CUA_BAN_VAO_DAY thanh apikey (nut Copy apikey anon).",
+    "m_descriptionOpen": true,
+    "m_enabled": true,
+    "m_excludeLog": false,
+    "m_headingColor": 0,
+    "m_isOrCondition": false,
+    "m_name": "Tai Chinh 2026 - Thong bao OTT",
+    "m_triggerList": [
+      {
+        "enableRegex": false,
+        "ignoreCase": true,
+        "m_SIGUID": -202612242140201,
+        "m_applicationNameList": [
+          "VCB Digibank",
+          "MB Bank",
+          "Techcombank",
+          "BIDV SmartBanking",
+          "VietinBank iPay",
+          "ACB ONE",
+          "VPBank NEO",
+          "TPBank",
+          "Timo",
+          "MoMo"
+        ],
+        "m_classType": "NotificationTrigger",
+        "m_comment": "Tich lai dung cac app ngan hang/vi dang cai tren dien thoai cua ban",
+        "m_constraintList": [],
+        "m_exactMatch": false,
+        "m_excludeApps": false,
+        "m_isDisabled": false,
+        "m_isOrCondition": false,
+        "m_option": 0,
+        "m_packageNameList": [
+          "com.VCB",
+          "com.mbmobile",
+          "vn.com.techcombank.bb.app",
+          "com.vnpay.bidv",
+          "com.vietinbank.ipay",
+          "mobile.acb.com.vn",
+          "com.vnpay.vpbankonline",
+          "com.tpb.mb.gprsandroid",
+          "io.lifestyle.plus",
+          "com.mservice.momotransfer"
+        ],
+        "m_supressMultiples": true,
+        "m_textContent": ""
+      }
+    ]
+  },
+  "macroExportVersion": 1
+}

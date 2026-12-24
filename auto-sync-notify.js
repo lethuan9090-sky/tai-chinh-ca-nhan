@@ -45,13 +45,13 @@
     syncModeUI();
     try {
       if (typeof window.postGasAction === 'function') {
-        await window.postGasAction('saveSettings', { autoSyncMethod: mode }, true);
+        await window.postGasAction('updateSettings', { autoSyncMethod: mode }, true);
       }
     } catch (_) {}
     notify(
       mode === 'notify'
-        ? 'Đã bật Tự động qua Thông báo ĐT / SMS (đã tự tắt Gmail để chống quét trùng).'
-        : 'Đã bật Tự động qua Email ngân hàng Gmail (đã tự tắt Thông báo ĐT để chống trùng).',
+        ? 'Đã bật Android Thông báo OTT miễn phí (đã tự tắt Gmail để chống quét trùng).'
+        : 'Đã bật Gmail tối ưu nhất (đã tự tắt Android OTT để chống quét trùng).',
       'success'
     );
   }
@@ -146,7 +146,7 @@
       if (jsonEl) {
         jsonEl.textContent = JSON.stringify({
           p_token: tok || 'MA_CUA_BAN',
-          p_raw_text: '{notification}'
+          p_raw_text: '[not_text]'
         }, null, 2);
       }
       return tok;
@@ -158,7 +158,7 @@
   async function createMyToken(rotate = false) {
     const sb = getSb();
     if (!sb) return notify('Chưa kết nối Supabase.', 'warn');
-    if (rotate && !confirm('Đổi mã mới sẽ làm mã cũ ngừng hoạt động. Bạn cần dán lại mã mới vào MacroDroid/Phím tắt. Tiếp tục?')) return;
+    if (rotate && !confirm('Đổi mã mới sẽ làm mã cũ ngừng hoạt động. Bạn cần dán lại mã mới vào MacroDroid. Tiếp tục?')) return;
     const btn = document.getElementById('qltc-btn-gen-tok');
     if (btn) { btn.disabled = true; btn.textContent = 'Đang tạo...'; }
     try {
@@ -374,13 +374,13 @@
 
       <div class="qltc-mode-grid">
         <button type="button" class="qltc-mode-opt" id="qltc-mode-gmail" data-mode="gmail">
-          <div style="font-size:13px;font-weight:800;">📧 Email ngân hàng (Gmail) <span class="qltc-mode-pill" id="qltc-pill-gmail">TẮT</span></div>
-          <div style="font-size:11.5px;opacity:0.82;margin-top:4px;line-height:1.4;">Tự động đọc email biến động số dư qua Gmail (miễn phí, phù hợp Timo và các NH gửi email).</div>
+          <div style="font-size:13px;font-weight:800;">📧 Gmail — Tối ưu nhất (iPhone &amp; Android) <span class="qltc-mode-pill" id="qltc-pill-gmail">TẮT</span></div>
+          <div style="font-size:11.5px;opacity:0.82;margin-top:4px;line-height:1.4;">Miễn phí 100%, không mất 700đ/tin SMS. Tự động 24/7 cho Timo và các ngân hàng gửi email biến động số dư.</div>
         </button>
 
         <button type="button" class="qltc-mode-opt" id="qltc-mode-notify" data-mode="notify">
-          <div style="font-size:13px;font-weight:800;">📱 Tự động Thông báo ĐT / SMS <span class="qltc-mode-pill" id="qltc-pill-notify">TẮT</span></div>
-          <div style="font-size:11.5px;opacity:0.82;margin-top:4px;line-height:1.4;">Tự động 24/7 cho mọi ngân hàng (VCB, MB, TCB, BIDV, VietinBank, ACB, MoMo...). Không cần Timo.</div>
+          <div style="font-size:13px;font-weight:800;">🤖 Android: Thông báo OTT miễn phí <span class="qltc-mode-pill" id="qltc-pill-notify">TẮT</span></div>
+          <div style="font-size:11.5px;opacity:0.82;margin-top:4px;line-height:1.4;">Miễn phí 100% (tắt SMS Banking). Bắt trực tiếp thông báo OTT từ VCB, MB, TCB, BIDV, MoMo... qua MacroDroid.</div>
         </button>
       </div>
 
@@ -397,18 +397,18 @@
       </div>
 
       <div id="qltc-notify-guide-box" style="margin-top:12px;padding:12px 14px;border-radius:12px;background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.3);font-size:12px;line-height:1.55;display:none;">
-        <div style="padding:8px 10px;border-radius:10px;background:rgba(245,158,11,0.14);border:1px solid rgba(245,158,11,0.38);margin-bottom:10px;">
-          <strong>Khuyên dùng:</strong> Hãy đăng ký <strong>SMS thông báo biến động số dư (SMS Banking)</strong> tại ngân hàng của bạn để hệ thống tự động bắt giao dịch <strong>nhanh chóng và chính xác nhất</strong> trên cả iPhone lẫn Android (mức phí tham khảo ~10.000đ–16.500đ/tháng tùy ngân hàng).
+        <div style="padding:8px 10px;border-radius:10px;background:rgba(16,185,129,0.14);border:1px solid rgba(16,185,129,0.38);margin-bottom:10px;">
+          <strong>Tiết kiệm 100% phí SMS:</strong> Trên <strong>Android</strong>, bạn cứ <strong>tắt SMS Banking</strong> (đỡ mất 700đ/tin) và chỉ bật <strong>Thông báo OTT / Push miễn phí</strong> trên app ngân hàng. <em>(Khách dùng iPhone: hãy chọn mục <strong>Gmail</strong> ở bên trái vì Apple khóa quyền đọc thông báo app ngoài.)</em>
         </div>
         <details open style="margin-bottom:8px;">
           <summary style="cursor:pointer;font-weight:700;color:#10b981;">🏦 Bước 1: Cách bật trong app từng ngân hàng &amp; ví</summary>
           <div style="padding:6px 0 0 10px;opacity:0.92;">
-            • <strong>Vietcombank (VCB Digibank):</strong> <em>Cài đặt → Cài đặt thông báo</em> → bật <strong>SMS Banking</strong> + <strong>Thông báo OTT</strong>.<br>
-            • <strong>MB Bank:</strong> <em>Tiện ích / Cài đặt → Thông báo</em> → bật <strong>SMS biến động số dư</strong> + <strong>Thông báo đẩy (Push)</strong>.<br>
-            • <strong>Techcombank Mobile:</strong> <em>Hồ sơ / Cài đặt → Thông báo</em> → bật <strong>Biến động số dư</strong> (iPhone nên đăng ký thêm SMS Banking).<br>
-            • <strong>BIDV SmartBanking:</strong> <em>Cài đặt → Dịch vụ SMS / Thông báo</em> → bật <strong>BSMS</strong> + <strong>OTT</strong>.<br>
-            • <strong>VietinBank iPay:</strong> <em>Cài đặt → Thông báo</em> → bật <strong>Biến động số dư SMS</strong> + <strong>OTT</strong>.<br>
-            • <strong>ACB ONE / VPBank NEO / TPBank / Sacombank:</strong> <em>Cài đặt → Thông báo / Biến động số dư</em> → bật <strong>SMS Banking</strong> (hoặc Push cho Android).<br>
+            • <strong>Vietcombank (VCB Digibank):</strong> <em>Cài đặt → Cài đặt thông báo</em> → bật <strong>Thông báo OTT</strong> (miễn phí).<br>
+            • <strong>MB Bank:</strong> <em>Tiện ích / Cài đặt → Thông báo</em> → bật <strong>Thông báo đẩy (Push / OTT)</strong> (miễn phí).<br>
+            • <strong>Techcombank Mobile:</strong> <em>Hồ sơ / Cài đặt → Thông báo</em> → bật <strong>Biến động số dư (Push)</strong> (miễn phí).<br>
+            • <strong>BIDV SmartBanking:</strong> <em>Cài đặt → Thông báo</em> → bật <strong>Thông báo OTT</strong> (miễn phí).<br>
+            • <strong>VietinBank iPay:</strong> <em>Cài đặt → Thông báo</em> → bật <strong>Thông báo OTT</strong> (miễn phí).<br>
+            • <strong>ACB ONE / VPBank NEO / TPBank / Sacombank:</strong> <em>Cài đặt → Thông báo / Biến động số dư</em> → bật <strong>Thông báo OTT / Push</strong> (miễn phí).<br>
             • <strong>MoMo / ZaloPay:</strong> <em>Cá nhân → Cài đặt thông báo</em> → bật <strong>Biến động số dư ví</strong>.<br>
             • <strong>Lưu ý Android:</strong> Bật <em>Hiển thị nội dung thông báo</em> (không ẩn chi tiết số tiền) để MacroDroid đọc chuẩn 100%.
           </div>
@@ -434,42 +434,30 @@
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px;">
           <button id="qltc-copy-anon" type="button" style="padding:5px 10px;border-radius:8px;border:1px solid rgba(148,163,184,0.35);background:rgba(30,41,59,0.5);color:inherit;font-size:11px;font-weight:700;cursor:pointer;">Copy apikey (anon)</button>
           <button id="qltc-copy-json" type="button" style="padding:5px 10px;border-radius:8px;border:1px solid rgba(16,185,129,0.45);background:rgba(16,185,129,0.16);color:#10b981;font-size:11px;font-weight:700;cursor:pointer;">Copy JSON mẫu</button>
+          <a href="./TaiChinh2026-OTT-Mau.macro" download="TaiChinh2026-OTT-Mau.macro" style="display:inline-flex;align-items:center;padding:5px 10px;border-radius:8px;border:1px solid rgba(56,189,248,0.45);background:rgba(56,189,248,0.16);color:#38bdf8;font-size:11px;font-weight:700;text-decoration:none;cursor:pointer;">⬇️ Tải file mẫu .macro</a>
         </div>
         <pre id="qltc-sample-json" style="margin:0;padding:8px 10px;border-radius:10px;background:rgba(2,6,23,0.55);color:#cbd5e1;font-size:10.5px;overflow-x:auto;">{}</pre>
           </div>
         </details>
-        <details style="margin-top:8px;">
-          <summary style="cursor:pointer;font-weight:700;color:#38bdf8;">🤖 Android — Hướng dẫn điền từng ô trong MacroDroid (miễn phí)</summary>
-          <div style="padding:6px 0 0 12px;opacity:0.94;line-height:1.6;">
-            <strong>1. Trigger (Kích hoạt):</strong> Chọn <em>SMS Received</em> (từ ngân hàng) hoặc <em>Notification Received</em> (VCB, MB, TCB, BIDV, MoMo...).<br>
-            <strong>2. Action (Hành động):</strong> Chọn <em>Applications → HTTP Request</em> và điền đúng từng ô:<br>
-            • <strong>URL:</strong> bấm nút <em>Copy URL</em> ở trên rồi dán vào.<br>
-            • <strong>Request Method:</strong> chọn <strong>POST</strong>.<br>
-            • <strong>Header Params (2 dòng):</strong><br>
-            &nbsp;&nbsp;– <code>Content-Type</code> = <code>application/json</code><br>
-            &nbsp;&nbsp;– <code>apikey</code> = dán nút <em>Copy apikey (anon)</em><br>
-            • <strong>Content Body:</strong> chọn <code>application/json</code> → dán nút <em>Copy JSON mẫu</em> (chỉ 2 dòng <code>p_token</code> + <code>p_raw_text</code>, app tự tách số tiền, Thu/Chi và tên ngân hàng!).<br>
-            <strong>3. Lưu Macro</strong> là chạy tự động 24/7!
-          </div>
-        </details>
-        <details style="margin-top:6px;">
-          <summary style="cursor:pointer;font-weight:700;color:#f59e0b;">🍎 iPhone — Hướng dẫn điền từng ô trong Phím tắt (Shortcuts)</summary>
-          <div style="padding:6px 0 0 12px;opacity:0.94;line-height:1.6;">
-            <strong>1. Tạo tự động hóa:</strong> Mở <em>Phím tắt → Tự động hóa → dấu + → Tin nhắn (Message)</em> → nhập điều kiện chứa <strong>"VND"</strong> hoặc tên ngân hàng → bật <strong>Chạy ngay lập tức</strong>.<br>
-            <strong>2. Thêm hành động:</strong> Tìm <em>Lấy nội dung của URL (Get Contents of URL)</em>:<br>
-            • <strong>URL:</strong> bấm nút <em>Copy URL</em> ở trên rồi dán vào.<br>
-            • Bấm mũi tên <strong>▸</strong> mở rộng các mục nâng cao:<br>
-            &nbsp;&nbsp;– <strong>Phương thức (Method):</strong> chọn <strong>POST</strong>.<br>
-            &nbsp;&nbsp;– <strong>Tiêu đề (Headers — 2 dòng):</strong> <code>Content-Type</code> = <code>application/json</code> và <code>apikey</code> = dán nút <em>Copy apikey (anon)</em>.<br>
-            &nbsp;&nbsp;– <strong>Nội dung yêu cầu (Request Body):</strong> chọn <strong>JSON</strong> → chỉ điền đúng <strong>2 khóa</strong>: <code>p_token</code> (dán <em>Copy mã</em>) và <code>p_raw_text</code> (chọn biến <em>Đầu vào Phím tắt / SMS</em>).<br>
-            <em>Lưu ý: Apple khóa đọc thông báo app ngoài trên iOS nên <strong>SMS Banking</strong> là cách tự động chuẩn xác nhất trên iPhone.</em>
+        <details open style="margin-top:8px;">
+          <summary style="cursor:pointer;font-weight:800;color:#38bdf8;">📲 Cài MacroDroid trên Android (chỉ 3 bước, không cần SMS)</summary>
+          <div style="padding:6px 0 0 12px;opacity:0.95;line-height:1.65;">
+            <strong>Bước A — Tải app:</strong> Cài <strong>MacroDroid</strong> (miễn phí trên CH Play) → bấm <em>Cấp quyền truy cập thông báo (Notification Access)</em>.<br>
+            <strong>Bước B — Tạo Macro mới:</strong> Bấm <strong>+ Add Macro</strong>:<br>
+            &nbsp;&nbsp;• <strong>Trigger (màu đỏ):</strong> <em>Device Events → Notification → Notification Received → Select Application(s)</em> → tích các app ngân hàng bạn dùng (VCB, MB, TCB, BIDV, VietinBank, ACB, MoMo, ZaloPay...).<br>
+            &nbsp;&nbsp;• <strong>Action (màu xanh dương):</strong> <em>Applications → HTTP Request</em>:<br>
+            &nbsp;&nbsp;&nbsp;&nbsp;1. <strong>URL:</strong> dán nút <em>Copy URL</em><br>
+            &nbsp;&nbsp;&nbsp;&nbsp;2. <strong>Request Method:</strong> chọn <strong>POST</strong><br>
+            &nbsp;&nbsp;&nbsp;&nbsp;3. <strong>Header Params (2 dòng):</strong> <code>Content-Type</code> = <code>application/json</code> và <code>apikey</code> = dán <em>Copy apikey (anon)</em><br>
+            &nbsp;&nbsp;&nbsp;&nbsp;4. <strong>Content Body:</strong> chọn <code>application/json</code> → dán nút <em>Copy JSON mẫu</em> (có sẵn <code>p_token</code> + <code>[not_text]</code> — trong MacroDroid có thể bấm nút <code>...</code> → <em>Notification text</em> để chọn)<br>
+            <strong>Bước C — Đặt tên &amp; Lưu:</strong> Gõ <em>"Tài Chính 2026 OTT"</em> → bấm nút lưu ✓. Từ giờ tiền về là tự nhảy vào sổ 0đ phí!
           </div>
         </details>
       </div>
     `;
 
-    const firstGrid = viewSettings.querySelector('.grid');
-    if (firstGrid && firstGrid.parentNode) firstGrid.parentNode.insertBefore(card, firstGrid);
+    const firstChild = viewSettings.firstElementChild;
+    if (firstChild) viewSettings.insertBefore(card, firstChild);
     else viewSettings.appendChild(card);
 
     card.querySelector('#qltc-mode-gmail').addEventListener('click', () => setAutoSyncMode('gmail'));
@@ -519,7 +507,7 @@
       const lbl = hBtn.querySelector('.qh-act-lbl');
       if (mode === 'notify') {
         if (ico) ico.textContent = '⚡';
-        if (lbl) lbl.textContent = 'Tự động ĐT';
+        if (lbl) lbl.textContent = 'Android OTT';
       } else {
         if (ico) ico.textContent = '🔄';
         if (lbl) lbl.textContent = 'Quét Gmail';
