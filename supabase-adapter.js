@@ -400,34 +400,6 @@
       return await fetchSnapshot();
     }
 
-    if (action === 'runGmailScan') {
-      const webhookUrl = (
-        window.SUPABASE_GMAIL_WEBHOOK_URL ||
-        localStorage.getItem('qltc_gmail_supabase_webhook') ||
-        ''
-      ).trim();
-      if (!webhookUrl) {
-        if (typeof window.openGmailWebhookModal === 'function') {
-          window.openGmailWebhookModal();
-        }
-        return await fetchSnapshot();
-      }
-      const res = await fetch(webhookUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'runGmailScan',
-          user_id: currentUser ? currentUser.id : null,
-          email: currentUser ? currentUser.email : null
-        })
-      });
-      if (!res.ok) throw new Error(`Webhook Gmail lỗi HTTP ${res.status}`);
-      let payload = null;
-      try { payload = await res.json(); } catch (_e) { payload = null; }
-      const snap = await fetchSnapshot();
-      if (payload && payload.scanResult) snap._gmailScanResult = payload.scanResult;
-      return snap;
-    }
     throw new Error(`Tính năng "${action}" chỉ hỗ trợ trên Google Apps Script (bản Supabase độc lập không cần thao tác này).`);
   }
 
@@ -462,6 +434,7 @@
     enabled: true,
     isReady: () => authReady,
     getUser: () => currentUser,
+    getClient: () => client,
     fetchSnapshot,
     handleAction
   };

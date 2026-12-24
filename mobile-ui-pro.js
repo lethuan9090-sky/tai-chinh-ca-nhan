@@ -165,6 +165,31 @@
       html[data-qltc-theme="rose"] .qa-chip:active { background: rgba(244, 63, 94, 0.2); }
 
 
+
+      /* === PHẢN HỒI CHẠM / CLICK TOÀN CỤC (NHÚN NHẸ, KHÔNG VIỀN TRẮNG THÔ) === */
+      button, [role="button"], .mbox-btn, .fold-chip, .qa-chip, .qe-tab, .qe-btn, .qrc-btn, .qrc-pay-btn, .qrm-btn, .stat-card[onclick] {
+        -webkit-tap-highlight-color: transparent;
+        touch-action: manipulation;
+        transition: transform 0.1s ease, opacity 0.1s ease, background-color 0.15s ease, filter 0.15s ease !important;
+      }
+      button:active, [role="button"]:active, .mbox-btn:active, .fold-chip:active, .qa-chip:active, .qe-tab:active, .qe-btn:active, .qrc-btn:active, .qrc-pay-btn:active, .qrm-btn:active, .stat-card[onclick]:active {
+        transform: scale(0.96) !important;
+        opacity: 0.86 !important;
+      }
+      button:focus, [role="button"]:focus { outline: none !important; }
+      button:focus-visible, [role="button"]:focus-visible {
+        box-shadow: 0 0 0 2px rgba(45, 212, 191, 0.55) !important;
+      }
+      html[data-qltc-theme="rose"] button:focus-visible,
+      html[data-qltc-theme="rose"] [role="button"]:focus-visible {
+        box-shadow: 0 0 0 2px rgba(225, 29, 72, 0.45) !important;
+      }
+      @media (hover: hover) {
+        button:hover:not(:disabled), [role="button"]:hover {
+          filter: brightness(1.07);
+        }
+      }
+
       /* === CHỐNG LẶP LẠI NÚT CHỨC NĂNG (1 TÍNH NĂNG = 1 CHỖ BẤM RÕ RÀNG) === */
       /* Bỏ nút Quét Gmail cũ trên thanh tiêu đề (đã có trên Hero ở ĐT & trong Menu ☰ có ⚙️ ở MT) */
       #btn-scan-gmail-top { display: none !important; }
@@ -343,7 +368,21 @@
     });
   }
 
+
+  function bindGlobalHaptics() {
+    if (window._qltcHapticsBound) return;
+    window._qltcHapticsBound = true;
+    document.addEventListener('click', (e) => {
+      const target = e.target && e.target.closest && e.target.closest('button, [role="button"], .stat-card[onclick]');
+      if (!target || target.disabled) return;
+      try {
+        if (navigator.vibrate) navigator.vibrate(10);
+      } catch (_) {}
+    }, { passive: true });
+  }
+
   function init() {
+    bindGlobalHaptics();
     injectStyles();
     mountHeroCard();
     mountAmountChips();
