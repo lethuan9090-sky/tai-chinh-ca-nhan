@@ -241,7 +241,7 @@
             </div>
             ${isMe ? '' : `
               <div style="display:flex;gap:5px;flex-wrap:wrap;">
-                ${r.status !== 'approved' ? `<button type="button" class="qa-btn qa-btn-ok" data-act="solo" data-email="${esc(r.email)}">Duyệt riêng</button>` : ''}
+                ${r.status !== 'approved' || r.household_id ? `<button type="button" class="qa-btn qa-btn-ok" data-act="solo" data-email="${esc(r.email)}" data-hid="${esc(r.household_id || '')}">${r.status === 'approved' ? '→ Dùng riêng' : 'Duyệt riêng'}</button>` : ''}
                 ${r.status !== 'approved' || !r.household_id ? `<button type="button" class="qa-btn qa-btn-cp" data-act="couple" data-email="${esc(r.email)}">Duyệt chung</button>` : ''}
                 ${r.status !== 'blocked' ? `<button type="button" class="qa-btn qa-btn-blk" data-act="block" data-email="${esc(r.email)}">Khóa</button>` : ''}
                 <button type="button" class="qa-btn" data-act="del" data-email="${esc(r.email)}">Xóa</button>
@@ -255,7 +255,12 @@
         const sb = getSb(); if (!sb) return;
         const email = b.getAttribute('data-email');
         const act = b.getAttribute('data-act');
-        if (act === 'solo') await sb.from('approved_users').update({ status: 'approved', household_id: null }).eq('email', email);
+        if (act === 'solo') {
+          const prevHid = b.getAttribute('data-hid') || '';
+          if (prevHid && !confirm(`Chuyển ${email} từ gia đình (${prevHid}) về chế độ dùng riêng 1 mình?\nDữ liệu cũ không bị xóa.`)) return;
+          await sb.from('approved_users').update({ status: 'approved', household_id: null }).eq('email', email);
+          if (prevHid) notify(`Đã chuyển ${email} về chế độ dùng riêng.`, 'success');
+        }
         else if (act === 'couple') {
           const curHid = (document.getElementById('qa-add-hid') && document.getElementById('qa-add-hid').value.trim()) || HOUSEHOLD_ID;
           const picked = prompt('Nhập mã gia đình riêng cho cặp vợ chồng này\n(Nhà bạn: gd_thuan | Khách khác: đặt mã riêng VD gd_lan, gd_hung):', curHid);
