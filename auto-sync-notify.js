@@ -35,8 +35,16 @@
     return 'gmail';
   }
 
-  async function setAutoSyncMode(mode) {
+  async function setAutoSyncMode(mode, skipConfirm = false) {
     if (mode !== 'gmail' && mode !== 'notify') return;
+    const current = getAutoSyncMode();
+    if (mode === current) return;
+    if (!skipConfirm) {
+      const msg = mode === 'notify'
+        ? 'Bạn có chắc muốn chuyển sang "Android: Thông báo OTT miễn phí"?\n\nHệ thống sẽ TẮT chế độ Gmail để tránh quét trùng giao dịch.'
+        : 'Bạn có chắc muốn chuyển sang "Gmail — Tối ưu nhất"?\n\nHệ thống sẽ TẮT chế độ Android OTT để tránh quét trùng giao dịch.';
+      if (!confirm(msg)) return;
+    }
     try { localStorage.setItem(MODE_KEY, mode); } catch (_) {}
     if (window.appState) {
       window.appState.settings = window.appState.settings || {};
@@ -416,7 +424,7 @@
         <div style="padding:7px 10px;border-radius:10px;background:rgba(16,185,129,0.12);border:1px solid rgba(16,185,129,0.32);margin-bottom:8px;font-size:11.5px;">
           🔒 <strong>Cam kết an toàn:</strong> Không hỏi mật khẩu ngân hàng • Không thu thập OTP • Tự tách số tiền &amp; ngân hàng ngay trên Supabase (mỗi máy chỉ cần gửi <strong>2 dòng</strong>: <code>p_token</code> + nguyên văn tin nhắn).
         </div>
-        <details style="margin-top:4px;">
+        <details open style="margin-top:4px;">
           <summary style="cursor:pointer;font-weight:800;color:#34d399;">⚙️ Bước 2: Mở thông tin kết nối 2 dòng (chỉ copy 1 lần)</summary>
           <div style="padding-top:8px;">
         <div style="font-size:11px;opacity:0.8;margin-bottom:4px;">1) URL Endpoint:</div>
@@ -439,8 +447,28 @@
         <pre id="qltc-sample-json" style="margin:0;padding:8px 10px;border-radius:10px;background:rgba(2,6,23,0.55);color:#cbd5e1;font-size:10.5px;overflow-x:auto;">{}</pre>
           </div>
         </details>
-        <details open style="margin-top:8px;">
-          <summary style="cursor:pointer;font-weight:800;color:#38bdf8;">📲 Cài MacroDroid trên Android (chỉ 3 bước, không cần SMS)</summary>
+        <details open style="margin-top:8px;padding:8px 10px;border-radius:10px;background:rgba(56,189,248,0.08);border:1px solid rgba(56,189,248,0.32);">
+          <summary style="cursor:pointer;font-weight:800;color:#38bdf8;">⚡ Cách nhanh nhất: Import file mẫu .macro vào MacroDroid</summary>
+          <div style="padding:6px 0 0 10px;opacity:0.95;line-height:1.65;">
+            1. Cài <strong>MacroDroid</strong> (miễn phí trên CH Play) và bấm nút <strong>⬇️ Tải file mẫu .macro</strong> ở mục <em>Bước 2</em> phía trên.<br>
+            2. Mở <strong>MacroDroid</strong> → chọn <strong>Import / Export</strong> (hoặc bấm trực tiếp vào file <code>TaiChinh2026-OTT-Mau.macro</code> vừa tải về trên máy) → chọn <strong>Import</strong>.<br>
+            3. Vào Macro vừa nhập, chỉnh đúng <strong>2 chỗ</strong> rồi bấm lưu <strong>✓</strong>:<br>
+            &nbsp;&nbsp;• <strong>Trigger → Notification Received:</strong> tích lại đúng 1–3 app ngân hàng/ví đang cài trên máy bạn.<br>
+            &nbsp;&nbsp;• <strong>Action → HTTP Request:</strong> đổi <code>DAN_ANON_KEY_CUA_BAN_VAO_DAY</code> ở dòng <code>apikey</code> thành mã từ nút <em>Copy apikey (anon)</em>, và đổi <code>DAN_MA_CUA_BAN_VAO_DAY</code> trong <em>Content Body</em> thành mã <code>p_token</code> riêng (nút <em>🔑 Tạo / Đổi mã</em>).
+          </div>
+        </details>
+        <details open style="margin-top:8px;padding:8px 10px;border-radius:10px;background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.32);">
+          <summary style="cursor:pointer;font-weight:800;color:#fbbf24;">✅ Checklist bắt buộc để Android quét được thông báo ngân hàng</summary>
+          <div style="padding:6px 0 0 10px;opacity:0.95;line-height:1.65;">
+            • <strong>Cấp quyền đọc thông báo:</strong> <em>Cài đặt ĐT → Quyền truy cập thông báo (Notification Access)</em> → bật cho <strong>MacroDroid</strong>.<br>
+            • <strong>Hiện đầy đủ nội dung thông báo:</strong> Bật <em>Hiển thị nội dung số tiền</em> trên thanh thông báo (không để chế độ ẩn nội dung).<br>
+            • <strong>Tắt tối ưu pin &amp; cho chạy nền:</strong> Vào <em>Cài đặt → Ứng dụng → MacroDroid → Pin</em> → chọn <strong>Không hạn chế (Unrestricted)</strong> và khóa app trong màn hình đa nhiệm (quan trọng với Xiaomi, Oppo, Realme, Vivo, Samsung).<br>
+            • <strong>Bật OTT trong app ngân hàng:</strong> Không cần SMS Banking — chỉ cần bật <em>Thông báo OTT / Push</em> miễn phí và kết nối mạng ổn định (4G/Wi‑Fi).<br>
+            • <strong>Kiểm tra nhanh 1 lần:</strong> Chuyển thử 1.000đ giữa 2 tài khoản → mở tab <em>Sổ Thu &amp; Chi</em> xem giao dịch có tự nhảy vào chưa.
+          </div>
+        </details>
+        <details style="margin-top:8px;">
+          <summary style="cursor:pointer;font-weight:800;color:#94a3b8;">🛠️ Cách tự tạo thủ công (chỉ dùng nếu máy báo lỗi khi Import .macro)</summary>
           <div style="padding:6px 0 0 12px;opacity:0.95;line-height:1.65;">
             <strong>Bước A — Tải app:</strong> Cài <strong>MacroDroid</strong> (miễn phí trên CH Play) → bấm <em>Cấp quyền truy cập thông báo (Notification Access)</em>.<br>
             <strong>Bước B — Tạo Macro mới:</strong> Bấm <strong>+ Add Macro</strong>:<br>
