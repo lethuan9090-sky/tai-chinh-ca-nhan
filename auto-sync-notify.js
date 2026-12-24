@@ -57,7 +57,7 @@
   }
 
   function openAutoSyncSettings() {
-    if (typeof window.switchView === 'function') window.switchView('settings');
+    if (typeof window.switchView === 'function') window.switchView('assets');
     setTimeout(() => {
       const card = document.getElementById('qltc-autosync-card');
       if (card) {
@@ -360,7 +360,7 @@
 
   // ---------- BUILD PURE AUTOMATION PANEL IN SETTINGS ----------
   function mountSettingsPanel() {
-    const viewSettings = document.getElementById('view-settings');
+    const viewSettings = document.getElementById('view-assets');
     if (!viewSettings || document.getElementById('qltc-autosync-card')) return;
 
     const card = document.createElement('div');
