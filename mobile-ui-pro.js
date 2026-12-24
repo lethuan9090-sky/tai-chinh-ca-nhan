@@ -213,6 +213,33 @@
         /* Giấu hàng nút nhanh cũ trên mobile vì Hero card đã có 4 nút tròn siêu gọn */
         #ml-quick-bar { display: none !important; }
       }
+
+      @keyframes qltc-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+      @keyframes qltc-tap-pulse {
+        0% { transform: scale(0.93); }
+        50% { transform: scale(1.03); }
+        100% { transform: scale(1); }
+      }
+      .qltc-spin { display: inline-block; animation: qltc-spin 0.9s linear infinite; }
+      .qh-act.is-pulse { animation: qltc-tap-pulse 0.28s ease; }
+      .qh-act.is-loading {
+        background: rgba(245, 158, 11, 0.22) !important;
+        border-color: #f59e0b !important;
+        color: #fbbf24 !important;
+      }
+      .qh-act.is-loading .qh-act-ico {
+        display: inline-block;
+        animation: qltc-spin 0.9s linear infinite;
+      }
+      .qh-act.is-done {
+        background: rgba(16, 185, 129, 0.24) !important;
+        border-color: #10b981 !important;
+        color: #34d399 !important;
+      }
+      .qltc-btn-busy {
+        background: rgba(245, 158, 11, 0.22) !important;
+        color: #fbbf24 !important;
+      }
     `;
     document.head.appendChild(style);
   }
@@ -301,6 +328,16 @@
       if (typeof window.openVoiceTxModal === 'function') window.openVoiceTxModal();
     });
     document.getElementById('qh-btn-gmail').addEventListener('click', () => {
+      const hb = document.getElementById('qh-btn-gmail');
+      if (hb) {
+        hb.classList.remove('is-pulse');
+        void hb.offsetWidth;
+        hb.classList.add('is-pulse');
+      }
+      if (window.QLTC_AUTOSYNC && window.QLTC_AUTOSYNC.getMode() === 'notify') {
+        window.QLTC_AUTOSYNC.openSettings();
+        return;
+      }
       if (window.QLTC_EDITOR && typeof window.QLTC_EDITOR.scanGmailNow === 'function') {
         window.QLTC_EDITOR.scanGmailNow();
       }

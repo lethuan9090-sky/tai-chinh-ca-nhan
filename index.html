@@ -227,6 +227,7 @@
   <script src="./smart-insights.js"></script>
   <script src="./pro-upgrades.js"></script>
   <script src="./admin-approval.js"></script>
+  <script src="./auto-sync-notify.js"></script>
 <style id="qltc-sidebar-scroll-fix">
   aside, #sidebar {
     overflow-y: auto !important;
@@ -431,9 +432,9 @@
     </div>
   </div>
 
-  <!-- Cloud Guide & Security Modal (Supabase + Mobile-first) -->
-  <div id="gas-guide-modal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-slate-950/70 backdrop-blur-[2px] p-0 sm:p-4">
-    <div class="bg-white dark:bg-slate-900 border-t sm:border border-slate-200 dark:border-slate-700/80 rounded-t-2xl sm:rounded-2xl max-w-xl w-full p-4 sm:p-5 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-2xl space-y-3.5 animate-view max-h-[86dvh] overflow-y-auto">
+  <!-- Cloud Guide & Security Modal (Supabase + iPhone / Android) -->
+  <div id="gas-guide-modal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-slate-950/75 backdrop-blur-[2px] p-0 sm:p-4">
+    <div class="bg-white dark:bg-slate-900 border-t sm:border border-slate-200 dark:border-slate-700/80 rounded-t-2xl sm:rounded-2xl max-w-2xl w-full p-4 sm:p-5 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-2xl space-y-3.5 animate-view max-h-[88dvh] overflow-y-auto">
       <div class="flex items-center justify-between gap-2 pb-2 border-b border-slate-200/80 dark:border-slate-800">
         <h3 class="font-extrabold text-sm sm:text-base flex items-center gap-2 text-slate-900 dark:text-slate-50">
           <i data-lucide="shield-check" class="w-5 h-5 text-emerald-500 shrink-0"></i>
@@ -445,31 +446,54 @@
       </div>
 
       <div class="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 space-y-1 text-xs leading-relaxed">
-        <div class="font-extrabold text-emerald-700 dark:text-emerald-300">Đồng bộ đám mây Supabase — Không cần file Sheet 2026</div>
-        <p class="text-slate-700 dark:text-slate-300">Dữ liệu của mỗi tài khoản được tách biệt riêng tư bằng bảo mật hàng (RLS), tự đồng bộ tức thì giữa điện thoại và máy tính.</p>
+        <div class="font-extrabold text-emerald-700 dark:text-emerald-300">Bảo mật đám mây Supabase — Không cần mật khẩu ngân hàng</div>
+        <p class="text-slate-700 dark:text-slate-300">Dữ liệu mỗi tài khoản (và từng gia đình) được cô lập hoàn toàn bằng bảo mật hàng (<strong>RLS</strong>), tự đồng bộ tức thì giữa điện thoại và máy tính. App <strong>không bao giờ</strong> yêu cầu mật khẩu hay mã OTP ngân hàng.</p>
+      </div>
+
+      <!-- Device selector tabs -->
+      <div class="flex items-center gap-1.5 flex-wrap">
+        <span class="text-[11px] font-bold text-slate-500 dark:text-slate-400 mr-1">Thiết bị của bạn:</span>
+        <button type="button" data-guide-tab="all" class="guide-tab-btn px-3 py-1 rounded-full text-xs font-bold bg-emerald-600 text-white cursor-pointer">Tất cả</button>
+        <button type="button" data-guide-tab="iphone" class="guide-tab-btn px-3 py-1 rounded-full text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 cursor-pointer">🍎 iPhone (iOS)</button>
+        <button type="button" data-guide-tab="android" class="guide-tab-btn px-3 py-1 rounded-full text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 cursor-pointer">🤖 Android</button>
       </div>
 
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs leading-relaxed">
         <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700/70 space-y-1">
-          <div class="font-bold text-slate-900 dark:text-slate-100">1. Đăng nhập 1 lần</div>
-          <p class="text-slate-600 dark:text-slate-300">Đăng nhập bằng Email/Mật khẩu hoặc Google. Trình duyệt tự lưu phiên, những lần sau mở app là dùng ngay.</p>
+          <div class="font-bold text-slate-900 dark:text-slate-100">1. Đăng nhập &amp; kích hoạt 1 lần</div>
+          <p class="text-slate-600 dark:text-slate-300">Đăng ký bằng Email/Mật khẩu hoặc Google rồi bấm <strong>Gửi yêu cầu dùng app</strong>. Khi chủ app duyệt xong, trình duyệt tự lưu phiên đăng nhập cho những lần sau.</p>
         </div>
+
         <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700/70 space-y-1">
-          <div class="font-bold text-slate-900 dark:text-slate-100">2. Ghim ra màn hình điện thoại</div>
-          <p class="text-slate-600 dark:text-slate-300">Trên iPhone: mở bằng Safari → <strong>Chia sẻ (↑)</strong> → <strong>Thêm vào Màn hình chính</strong> để chạy toàn màn hình mượt nhất.</p>
+          <div class="font-bold text-slate-900 dark:text-slate-100">2. Ghim app ra màn hình chính</div>
+          <p data-guide-for="iphone" class="text-slate-600 dark:text-slate-300"><strong>🍎 iPhone:</strong> Mở bằng <strong>Safari</strong> → nút <strong>Chia sẻ (↑)</strong> → <strong>Thêm vào Màn hình chính</strong> (mở toàn màn hình mượt như app thật).</p>
+          <p data-guide-for="android" class="text-slate-600 dark:text-slate-300 mt-1"><strong>🤖 Android:</strong> Mở bằng <strong>Chrome</strong> → dấu <strong>⋮</strong> (góc trên) → <strong>Thêm vào màn hình chính / Cài đặt ứng dụng</strong>.</p>
         </div>
-        <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700/70 space-y-1">
-          <div class="font-bold text-slate-900 dark:text-slate-100">3. Quét Gmail tự động (tùy chọn)</div>
-          <p class="text-slate-600 dark:text-slate-300">Mở <strong>Menu ☰ → ⚙️</strong> cạnh nút <strong>Quét Gmail ngay</strong>, dán URL <code class="font-mono text-[11px]">/exec</code> và <code class="font-mono text-[11px]">TRIGGER_TOKEN</code> từ <code class="font-mono text-[11px]">gmail-to-supabase.gs</code>.</p>
+
+        <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700/70 space-y-1 sm:col-span-2">
+          <div class="font-bold text-slate-900 dark:text-slate-100">3. Tự động ghi Thu/Chi — Chọn đúng 1 trong 2 cách (chống quét trùng)</div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+            <div class="p-2.5 rounded-lg bg-indigo-500/10 border border-indigo-500/25 space-y-1">
+              <div class="font-bold text-indigo-700 dark:text-indigo-300">Cách A: Email ngân hàng (Gmail)</div>
+              <p class="text-slate-600 dark:text-slate-300">Dùng cho ngân hàng có gửi email báo biến động số dư (như <strong>Timo</strong>). Vào <strong>Menu ☰ → ⚙️</strong> cạnh nút <strong>Quét Gmail</strong> để dán URL <code class="font-mono text-[10.5px]">/exec</code> và <code class="font-mono text-[10.5px]">TRIGGER_TOKEN</code>.</p>
+            </div>
+            <div class="p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/25 space-y-1">
+              <div class="font-bold text-emerald-700 dark:text-emerald-300">Cách B: Thông báo ĐT (18 ngân hàng &amp; ví)</div>
+              <p class="text-slate-600 dark:text-slate-300">Hợp người bán hàng ăn, hàng nước dùng <strong>VCB, MB, TCB, BIDV, VietinBank, ACB, MoMo, ZaloPay...</strong></p>
+              <p data-guide-for="android" class="text-slate-600 dark:text-slate-300 mt-1"><strong>🤖 Android:</strong> Cài app <strong>MacroDroid</strong> (miễn phí) để tự động bắt <strong>SMS Banking</strong> và thông báo app ngân hàng 24/7.</p>
+              <p data-guide-for="iphone" class="text-slate-600 dark:text-slate-300 mt-1"><strong>🍎 iPhone:</strong> Dùng app <strong>Phím tắt (Shortcuts) → Tự động hóa → Tin nhắn</strong> để tự động gửi biến động từ <strong>SMS Banking</strong> 24/7 (<em>khuyên đăng ký SMS Banking để hệ thống hoạt động nhanh và chính xác nhất trên iOS</em>).</p>
+            </div>
+          </div>
         </div>
-        <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700/70 space-y-1">
-          <div class="font-bold text-slate-900 dark:text-slate-100">4. Phân loại &amp; Giao diện</div>
-          <p class="text-slate-600 dark:text-slate-300">Khi có khoản <strong>Thu/Chi</strong> chưa rõ mục, bấm dải nhắc nhở phía trên để phân loại nhanh. Đổi 5 giao diện Sáng/Tối trong <strong>Menu ☰</strong>.</p>
+
+        <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700/70 space-y-1 sm:col-span-2">
+          <div class="font-bold text-slate-900 dark:text-slate-100">4. Phân loại nhanh, Nguồn thu &amp; Chế độ Vợ chồng</div>
+          <p class="text-slate-600 dark:text-slate-300">• Bấm dải vàng <strong>Cần phân loại...</strong> phía trên để nhảy thẳng xuống các khoản <strong>Thu/Chi</strong> chưa rõ mục.<br>• Khi ghi <strong>Thu nhập</strong>, chọn nhanh <strong>Nguồn thu / Ngân hàng / Tài sản</strong> (1 chạm) để biết tiền vào ví nào.<br>• Muốn dùng chung 2 vợ chồng: báo chủ app ghép cùng <strong>mã gia đình</strong> để mở 4 tab <strong>Tổng • Chồng • Vợ • Chung</strong>.</p>
         </div>
       </div>
 
       <div class="text-[11px] sm:text-xs text-amber-800 dark:text-amber-200 bg-amber-500/10 border border-amber-500/30 rounded-xl px-3 py-2 leading-relaxed">
-        <strong>Lưu ý:</strong> Chỉ chạy 1 bộ quét Gmail duy nhất (<code class="font-mono">gmail-to-supabase.gs</code>). Nếu còn lịch quét cũ trên Sheet 2026 thì tắt đi để tránh trùng nhãn <code class="font-mono">TaiChinh_DaQuet</code>. Mỗi email ngân hàng chỉ quét đúng 1 lần và tự gom vào <code class="font-mono">NganHang/...</code>.
+        <strong>Khuyên dùng &amp; An toàn:</strong> Nên đăng ký <strong>SMS thông báo (SMS Banking)</strong> tại ngân hàng để tự động hóa nhanh và chính xác nhất (đặc biệt trên iPhone). Trong <strong>Tài Sản &amp; Cài Đặt</strong>, chỉ bật <strong>1 phương pháp</strong> (Gmail <em>hoặc</em> Tự động ĐT/SMS) để tránh ghi trùng lặp. Không chia sẻ mật khẩu hoặc <code class="font-mono">service_role key</code> cho bất kỳ ai; thỉnh thoảng bấm <strong>Sao lưu JSON</strong> và <strong>Cân đối số dư thực tế</strong> để số liệu luôn khớp ví.
       </div>
 
       <div class="flex justify-end pt-1">
@@ -477,6 +501,27 @@
       </div>
     </div>
   </div>
+  <script>
+    (function () {
+      const modal = document.getElementById('gas-guide-modal');
+      if (!modal) return;
+      modal.querySelectorAll('.guide-tab-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const tab = btn.getAttribute('data-guide-tab');
+          modal.querySelectorAll('.guide-tab-btn').forEach((b) => {
+            const act = b === btn;
+            b.className = act
+              ? 'guide-tab-btn px-3 py-1 rounded-full text-xs font-bold bg-emerald-600 text-white cursor-pointer'
+              : 'guide-tab-btn px-3 py-1 rounded-full text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 cursor-pointer';
+          });
+          modal.querySelectorAll('[data-guide-for]').forEach((el) => {
+            const f = el.getAttribute('data-guide-for');
+            el.style.display = (tab === 'all' || tab === f) ? '' : 'none';
+          });
+        });
+      });
+    })();
+  </script>
 
   <div class="min-h-screen flex flex-col lg:flex-row pb-24 lg:pb-0">
     <!-- Mobile Top Bar -->
@@ -1245,7 +1290,7 @@
               <div class="sm:col-span-2 lg:col-span-6 flex flex-wrap items-center justify-between gap-3 pt-1">
                 <label class="inline-flex items-center gap-2 text-xs font-medium text-slate-600 dark:text-slate-300 cursor-pointer">
                   <input type="checkbox" id="tx-push-gas" checked class="rounded text-emerald-600" />
-                  <span>Đồng bộ ngay về Sheet <strong>Thu</strong> / <strong>Chi tieu nhap lieu</strong></span>
+                  <span>Lưu &amp; đồng bộ đám mây ngay</span>
                 </label>
                 <button id="btn-tx-submit" type="submit" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold shadow-md shadow-emerald-600/20 transition cursor-pointer">
                   <i data-lucide="check" class="w-4 h-4"></i><span>Lưu &amp; Đồng bộ</span>
@@ -3345,7 +3390,10 @@
       const fCat = document.getElementById('tx-filter-cat').value;
 
       let rows = getFilteredByPeriod(periodKey);
-      if (fType === 'UNCLASS') rows = rows.filter((t) => chuanHoaChuoi(t.category || '').includes('chua phan loai'));
+      if (fType === 'UNCLASS') rows = rows.filter((t) => {
+        const cc = chuanHoaChuoi(t.category || '').trim();
+        return !cc || cc === 'cpl' || cc.includes('chua phan loai') || cc.includes('(cpl)') || cc === 'khac' || cc.startsWith('khac ') || cc === 'thu khac' || cc === 'chi khac' || cc.includes('chua ro');
+      });
       else if (fType !== 'ALL') rows = rows.filter((t) => t.type === fType);
       if (fCat !== 'ALL') rows = rows.filter((t) => t.category === fCat);
       if (q) rows = rows.filter((t) => chuanHoaChuoi(t.note).includes(q) || chuanHoaChuoi(t.category).includes(q) || chuanHoaChuoi(t.account).includes(q));
@@ -4139,6 +4187,10 @@
       document.querySelectorAll('[data-nav]').forEach((el) => el.addEventListener('click', () => switchView(el.dataset.nav)));
 
       document.getElementById('btn-jump-cpl').addEventListener('click', () => {
+        if (window.QLTC_AUTOSYNC && typeof window.QLTC_AUTOSYNC.jumpUnclassified === 'function') {
+          window.QLTC_AUTOSYNC.jumpUnclassified();
+          return;
+        }
         if (window.QLTC_EDITOR && typeof window.QLTC_EDITOR.open === 'function') {
           window.QLTC_EDITOR.open('unclassified', true);
           return;

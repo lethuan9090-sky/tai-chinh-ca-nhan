@@ -144,6 +144,11 @@
   let editingTxId = null;
 
   async function runInstantGmailScan() {
+    if (window.QLTC_AUTOSYNC && window.QLTC_AUTOSYNC.getMode() === 'notify') {
+      notify('Đang bật Tự động Thông báo ĐT / SMS (đã tắt Gmail để chống quét trùng).', 'info');
+      window.QLTC_AUTOSYNC.openSettings();
+      return;
+    }
     const cfg = loadBridgeCfg();
     const url = (cfg.url || '').trim();
     const token = (cfg.token || '').trim();
@@ -152,8 +157,35 @@
       return;
     }
     const btn = document.getElementById('qltc-menu-gmail-btn');
+    const hBtn = document.getElementById('qh-btn-gmail');
+    const topBtn = document.getElementById('btn-scan-gmail-top');
     const oldHtml = btn ? btn.innerHTML : '';
-    if (btn) { btn.disabled = true; btn.innerHTML = '<span>⏳</span><span>Đang quét Gmail...</span>'; }
+    const oldTop = topBtn ? topBtn.innerHTML : '';
+    const setBusy = (on, ok) => {
+      if (btn) {
+        btn.disabled = on;
+        btn.classList.toggle('qltc-btn-busy', on);
+        btn.innerHTML = on ? '<span class="qltc-spin">🔄</span><span>Đang quét Gmail...</span>' : (ok ? '<span>✓</span><span>Quét xong!</span>' : oldHtml);
+      }
+      if (hBtn) {
+        hBtn.disabled = on;
+        hBtn.classList.toggle('is-loading', on);
+        hBtn.classList.toggle('is-done', !on && !!ok);
+        const ico = hBtn.querySelector('.qh-act-ico');
+        const lbl = hBtn.querySelector('.qh-act-lbl');
+        if (ico) ico.textContent = on ? '🔄' : (ok ? '✓' : '🔄');
+        if (lbl) lbl.textContent = on ? 'Đang quét...' : (ok ? 'Xong!' : 'Quét Gmail');
+      }
+      if (topBtn) {
+        topBtn.disabled = on;
+        topBtn.classList.toggle('qltc-btn-busy', on);
+        if (on) topBtn.textContent = 'Đang quét...';
+        else if (ok) topBtn.textContent = '✓ Xong!';
+        else topBtn.innerHTML = oldTop;
+      }
+    };
+    setBusy(true, false);
+    let scanOk = false;
     try {
       const res = await fetch(url, {
         method: 'POST',
@@ -162,6 +194,7 @@
       });
       const json = JSON.parse(await res.text());
       if (json && json.ok) {
+        scanOk = true;
         notify(json.message || 'Đã quét Gmail xong!', 'success');
         if (typeof window.fetchGasSnapshot === 'function') {
           await window.fetchGasSnapshot(false, false);
@@ -176,7 +209,15 @@
     } catch (err) {
       notify('Lỗi kết nối cầu nối Gmail: ' + (err.message || err), 'error');
     } finally {
-      if (btn) { btn.disabled = false; btn.innerHTML = oldHtml; }
+      setBusy(false, scanOk);
+      setTimeout(() => {
+        if (btn) btn.innerHTML = oldHtml;
+        if (topBtn) topBtn.innerHTML = oldTop;
+        if (hBtn) {
+          hBtn.classList.remove('is-done', 'is-loading');
+          if (window.QLTC_AUTOSYNC) window.QLTC_AUTOSYNC.syncUI();
+        }
+      }, scanOk ? 1600 : 120);
     }
   }
 
@@ -247,7 +288,18 @@
     `;
     document.body.appendChild(gmailModal);
 
-    strip.addEventListener('click', () => openEditor('unclassified', true));
+    strip.addEventListener('click', (e) => {
+      if (e.target && e.target.closest('button[data-cpl-mode="queue"]')) {
+        e.stopPropagation();
+        openEditor('unclassified', true);
+        return;
+      }
+      if (window.QLTC_AUTOSYNC && typeof window.QLTC_AUTOSYNC.jumpUnclassified === 'function') {
+        window.QLTC_AUTOSYNC.jumpUnclassified();
+      } else {
+        openEditor('unclassified', true);
+      }
+    });
     modal.querySelector('#qe-close').addEventListener('click', () => { modal.style.display = 'none'; });
     modal.addEventListener('click', (e) => { if (e.target === modal) modal.style.display = 'none'; });
     gmailModal.querySelector('#qg-close').addEventListener('click', () => { gmailModal.style.display = 'none'; });
