@@ -1,7 +1,7 @@
 {
-  "name": "Tài Chính Cá Nhân 2026",
-  "short_name": "Tài Chính 2026",
-  "description": "Quản lý thu chi, ngân sách, mục tiêu năm, giọng nói & Hũ 365 đồng bộ Google Sheet 2026.",
+  "name": "TC",
+  "short_name": "TC",
+  "description": "Ghi chép cá nhân hàng ngày.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

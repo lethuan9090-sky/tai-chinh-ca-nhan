@@ -226,33 +226,69 @@ function hasAnyPhraseGas_(padded, phrases) {
 
 function inferCategory_(type, noteLower) {
   var p = normViGas_(noteLower);
-  // Chuyển khoản trống / mặc định -> KHÔNG bao giờ đoán bừa vào Ăn uống
-  if (!p.trim() || p.trim() === "chuyen khoan ngan hang" || p.trim() === "chuyen tien" || p.trim() === "ck") {
+  var trimmed = p.trim();
+  // Chuyển khoản trống / mặc định -> KHÔNG đoán bừa
+  if (!trimmed || trimmed === "chuyen khoan ngan hang" || trimmed === "chuyen tien") {
     return type === "income" ? "cpl" : "❓ Chưa phân loại (cpl)";
   }
 
+  // ===== THU NHẬP (ký hiệu viết tắt + từ khóa thông minh) =====
   if (type === "income") {
-    if (hasAnyPhraseGas_(p, ["luong", "salary", "payroll", "tra luong", "tam ung luong"])) return "Lương (l)";
-    if (hasAnyPhraseGas_(p, ["thuong", "bonus", "thuong tet", "hoa hong", "kpi"])) return "Thưởng (th)";
-    if (hasAnyPhraseGas_(p, ["ban hang", "don hang", "chot don", "thanh toan don", "khach chuyen", "shopee seller", "cod", "tiktok shop"])) return "Bán hàng (bh)";
+    if (hasAnyPhraseGas_(p, ["l", "luong", "salary", "payroll", "tra luong", "tam ung luong", "tam ung", "thanh toan luong", "ung luong", "luong thang", "luong cung", "thu nhap chinh"])) return "Lương (l)";
+    if (hasAnyPhraseGas_(p, ["th", "thuong", "bonus", "thuong tet", "hoa hong", "commission", "kpi", "thuong doanh so", "thuong du an", "thuong le"])) return "Thưởng (th)";
+    if (hasAnyPhraseGas_(p, ["bh", "ban hang", "don hang", "chot don", "thanh toan don", "khach chuyen", "khach ck", "khach tra", "thu tien hang", "tien hang", "shopee seller", "cod", "tiktok shop", "ban do", "tra tien hang", "coc don", "dat coc"])) return "Bán hàng (bh)";
+    if (hasAnyPhraseGas_(p, ["k", "khac", "hoan tien", "refund", "cashback", "co tuc", "lai tiet kiem", "lai ngan hang", "tra lai", "cho thue", "ban cu", "thanh ly", "li xi", "mung tuoi", "duoc cho", "duoc tang", "nhan tien"])) return "Khác (k)";
     return "cpl";
   }
 
-  // Khớp nguyên từ/cụm từ tiếng Việt (tuyệt đối không dùng "an" rời để tránh khớp "ngan hang", "khoan", "thanh toan")
-  if (hasAnyPhraseGas_(p, ["bieu bo me", "gui bo me", "gui me", "gui bo", "bao hieu", "cho me", "cho bo", "phu cap bo me"])) return "Biếu bố mẹ (bm)";
-  if (hasAnyPhraseGas_(p, ["cong tac phi", "cong tac", "tiep khach", "khach san cong tac"])) return "Công tác phí (ctp)";
-  if (hasAnyPhraseGas_(p, ["an uong", "an sang", "an trua", "an toi", "an vat", "an dem", "bun", "pho", "com tam", "com binh dan", "com van phong", "banh mi", "hu tieu", "mien", "chao", "lau", "nuong", "bbq", "buffet", "nhau", "quan an", "nha hang", "kfc", "lotteria", "jollibee", "mcdonalds", "pizza", "burger", "sushi", "ga ran", "grabfood", "shopeefood", "befood", "baemin", "highlands", "phuc long", "starbucks", "katinat", "the coffee house", "trung nguyen", "ca phe", "cafe", "coffee", "tra sua", "tra chanh", "tra da", "nuoc mia", "sinh to", "winmart", "bhx", "bach hoa xanh", "coopmart", "big c", "go", "lotte mart", "aeon", "circle k", "gs25", "familymart", "7 eleven", "di cho", "sieu thi"])) return "Ăn uống (au)";
-  if (hasAnyPhraseGas_(p, ["xang xe cong viec", "di giao hang", "grab cong viec"])) return "Xăng xe công việc (xxcv)";
-  if (hasAnyPhraseGas_(p, ["do xang", "xang", "petrolimex", "pvoil", "gui xe", "ve xe", "grab", "grabbike", "grabcar", "be", "xanh sm", "taxi", "mai linh", "vinasun", "vetc", "epass", "cau duong", "ve tau", "ve may bay", "vietjet", "vietnam airlines", "bamboo"])) return "Xăng xe cá nhân (xx)";
-  if (hasAnyPhraseGas_(p, ["thue nha", "tien nha", "tien phong", "phong tro", "tien dien", "evn", "dien luc", "tien nuoc", "cap nuoc", "internet", "wifi", "fpt telecom", "vnpt", "chung cu", "phi quan ly", "tien rac", "ga", "binh gas"])) return "Thuê nhà (tn)";
-  if (hasAnyPhraseGas_(p, ["dien thoai", "nap the", "nap tien dt", "4g", "5g", "data", "cuoc di dong", "viettel", "vinaphone", "mobifone", "sim"])) return "Điện thoại (dt)";
-  if (hasAnyPhraseGas_(p, ["kham benh", "benh vien", "phong kham", "bac si", "nha khoa", "nha thuoc", "long chau", "pharmacity", "an khang", "mua thuoc", "thuoc", "xet nghiem", "tiem phong", "bhyt", "vitamin"])) return "Khám bệnh, thuốc (kb)";
-  if (hasAnyPhraseGas_(p, ["shopee", "lazada", "tiki", "tiktok shop", "sendo", "mua sam", "quan ao", "ao thun", "ao so mi", "quan jean", "vay", "dam", "giay", "dep", "tui xach", "balo", "dong ho", "my pham", "son", "kem chong nang", "dau goi", "sua tam", "nuoc giat", "gia dung", "do gia dung", "vat dung", "dien may", "the gioi di dong", "cellphones", "fpt shop", "uniqlo", "zara", "h&m"])) return "Mua sắm (ms)";
-  if (hasAnyPhraseGas_(p, ["sua chua", "sua xe", "thay dau", "thay nhot", "bao duong", "va xe", "rua xe", "sua dien thoai", "sua laptop", "sua dieu hoa", "sua may giat"])) return "Sửa chữa (sc)";
-  if (hasAnyPhraseGas_(p, ["qua tang", "tang qua", "sinh nhat", "dam cuoi", "tien mung", "mung cuoi", "li xi", "hoa tuoi", "thoi noi", "gio qua"])) return "Quà tặng (qt)";
-  if (hasAnyPhraseGas_(p, ["giai tri", "xem phim", "cgv", "lotte cinema", "galaxy cinema", "netflix", "spotify", "youtube premium", "icloud", "karaoke", "game", "du lich", "resort", "homestay", "ve vui choi", "gym", "yoga", "cau long", "bong da", "pickleball"])) return "Giải trí (gt)";
-  if (hasAnyPhraseGas_(p, ["tiet kiem", "gui tiet kiem", "hu 365", "tich luy", "heo dat", "so tiet kiem"])) return "Tiết kiệm (tk)";
-  if (hasAnyPhraseGas_(p, ["dau tu", "chung khoan", "co phieu", "etf", "chung chi quy", "trai phieu", "mua vang", "vang sjc", "paj", "pnj", "doji", "ssi", "vndirect", "tcbs", "vps", "crypto", "usdt"])) return "Đầu tư (dtu)";
+  // ===== CHI TIÊU (ưu tiên ký hiệu viết tắt & cụm từ đặc thù trước) =====
+  // 1. Xăng xe công việc (xxcv) — đặt trước xx để tránh nhầm
+  if (hasAnyPhraseGas_(p, ["xxcv", "xang xe cong viec", "xang cong viec", "di giao hang", "ship hang", "di ship", "grab cong viec", "xang di lam", "di gap khach", "di thi truong", "cuoc giao hang", "phu cap xang"])) return "Xăng xe công việc (xxcv)";
+
+  // 2. Công tác phí (ctp)
+  if (hasAnyPhraseGas_(p, ["ctp", "cong tac phi", "cong tac", "tiep khach", "khach san cong tac", "ve may bay cong tac", "nha nghi cong tac", "di tinh", "chi phi du an", "tam ung cong tac"])) return "Công tác phí (ctp)";
+
+  // 3. Đầu tư (dtu) — đặt trước dt để tránh nhầm
+  if (hasAnyPhraseGas_(p, ["dtu", "dau tu", "chung khoan", "co phieu", "etf", "chung chi quy", "quy mo", "trai phieu", "mua vang", "vang sjc", "vang nhan", "vang 9999", "pnj", "doji", "bao tin minh chau", "ssi", "vndirect", "tcbs", "vps", "mirae", "dnse", "crypto", "usdt", "btc", "bitcoin", "eth", "binance", "okx", "nap tai khoan ck", "gop von", "mua dat"])) return "Đầu tư (dtu)";
+
+  // 4. Biếu bố mẹ (bm)
+  if (hasAnyPhraseGas_(p, ["bm", "bieu bo me", "gui bo me", "gui me", "gui bo", "bieu me", "bieu bo", "bieu ba", "bieu ong", "bao hieu", "cho me", "cho bo", "phu cap bo me", "tien nha bo me", "mua thuoc cho bo", "mua thuoc cho me", "bieu ngoai", "bieu noi", "gui ve que"])) return "Biếu bố mẹ (bm)";
+
+  // 5. Trà đá & nước vặt (td)
+  if (hasAnyPhraseGas_(p, ["td", "tra da", "tra chanh", "tra tac", "nuoc mia", "nuoc ngot", "coca", "pepsi", "sting", "nuoc suoi", "aquafina", "lavie", "nuoc loc", "nuoc giai khat"])) return "Trà đá (td)";
+
+  // 6. Thuê nhà, điện nước, internet, phí sinh hoạt (tn)
+  if (hasAnyPhraseGas_(p, ["tn", "thue nha", "tien nha", "tien phong", "phong tro", "nha tro", "dat coc phong", "coc nha", "tien dien", "evn", "dien luc", "hoa don dien", "tien nuoc", "cap nuoc", "sawaco", "hawaco", "hoa don nuoc", "internet", "wifi", "mang fpt", "fpt telecom", "vnpt", "viettel home", "cap quang", "chung cu", "phi quan ly", "phi dich vu", "phi gui xe thang", "tien rac", "ve sinh", "binh gas", "doi gas", "ga nau"])) return "Thuê nhà (tn)";
+
+  // 7. Điện thoại, cước 4G/5G (dt)
+  if (hasAnyPhraseGas_(p, ["dt", "dien thoai", "nap the", "nap tien dt", "nap dt", "the cao", "4g", "5g", "data", "goi cuoc", "cuoc di dong", "cuoc dt", "viettel", "vinaphone", "mobifone", "vietnamobile", "wintel", "mua sim", "gia han sim", "tra sau"])) return "Điện thoại (dt)";
+
+  // 8. Khám bệnh, thuốc, sức khỏe (kb)
+  if (hasAnyPhraseGas_(p, ["kb", "kham benh", "kham", "benh vien", "phong kham", "bac si", "nha khoa", "lay cao rang", "nho rang", "tram rang", "nieng rang", "nha thuoc", "long chau", "pharmacity", "an khang", "mua thuoc", "thuoc", "khang sinh", "paracetamol", "xet nghiem", "sieu am", "chup xquang", "tiem phong", "vacxin", "vaccine", "bhyt", "bao hiem y te", "vitamin", "thuc pham chuc nang", "kham mat", "cat kinh", "kinh can"])) return "Khám bệnh, thuốc (kb)";
+
+  // 9. Xăng xe cá nhân, đi lại (xx)
+  if (hasAnyPhraseGas_(p, ["xx", "do xang", "xang", "dau diezen", "petrolimex", "pvoil", "comeco", "gui xe", "ve xe", "tien gui xe", "grab", "grabbike", "grabcar", "xanh sm", "be bike", "be car", "taxi", "mai linh", "vinasun", "vetc", "epass", "cau duong", "tram thu phi", "xe buyt", "bus", "metro", "ve tau", "tau hoa", "xe khach", "futabus", "phuong trang", "ve may bay", "vietjet", "vietnam airlines", "bamboo", "di chuyen"])) return "Xăng xe cá nhân (xx)";
+
+  // 10. Quà tặng, hiếu hỉ, dịp lễ (qt)
+  if (hasAnyPhraseGas_(p, ["qt", "qua tang", "tang qua", "sinh nhat", "qua sinh nhat", "dam cuoi", "tien mung", "mung cuoi", "di dam", "dam ma", "phung dieu", "dam gio", "li xi", "mung tuoi", "hoa tuoi", "dat hoa", "bo hoa", "thoi noi", "day thang", "tan gia", "gio qua", "qua tet", "qua trung thu", "8 3", "20 10", "20 11", "ngay 8 3", "ngay 20 10", "ngay 20 11", "valentine", "noel"])) return "Quà tặng (qt)";
+
+  // 11. Sửa chữa, bảo dưỡng (sc)
+  if (hasAnyPhraseGas_(p, ["sc", "sua chua", "sua xe", "thay dau", "thay nhot", "bao duong", "va xe", "bom xe", "rua xe", "thay lop", "thay binh", "thay ac quy", "thay nhong xich", "sua dien thoai", "ep kinh", "thay pin", "sua laptop", "sua may tinh", "sua dieu hoa", "ve sinh dieu hoa", "bom ga dieu hoa", "sua may giat", "sua tu lanh", "sua ong nuoc", "sua dien", "tho sua"])) return "Sửa chữa (sc)";
+
+  // 12. Giải trí, thể thao, đăng ký dịch vụ (gt)
+  if (hasAnyPhraseGas_(p, ["gt", "giai tri", "xem phim", "ve phim", "cgv", "lotte cinema", "galaxy cinema", "beta cinema", "bhd", "netflix", "spotify", "youtube premium", "apple music", "icloud", "google one", "chatgpt", "canva", "capcut", "karaoke", "bida", "bi a", "bowling", "game", "nap game", "steam", "ps5", "du lich", "resort", "homestay", "khach san", "airbnb", "booking", "agoda", "traveloka", "ve vui choi", "cong vien", "gym", "pt gym", "yoga", "pilates", "boi loi", "cau long", "thue san", "bong da", "pickleball", "chay bo", "massage", "spa", "cat toc", "goi dau duong sinh", "lam nail", "barbershop"])) return "Giải trí (gt)";
+
+  // 13. Tiết kiệm, tích lũy (tk)
+  if (hasAnyPhraseGas_(p, ["tk", "tiet kiem", "gui tiet kiem", "hu 365", "tich luy", "heo dat", "so tiet kiem", "quy du phong", "gui gop", "chuyen sang tiet kiem", "nap tiet kiem", "tich gop"])) return "Tiết kiệm (tk)";
+
+  // 14. Mua sắm, thời trang, gia dụng, mỹ phẩm (ms)
+  if (hasAnyPhraseGas_(p, ["ms", "shopee", "lazada", "tiki", "tiktok shop", "sendo", "mua sam", "shopping", "quan ao", "ao thun", "ao so mi", "ao khoac", "quan jean", "quan au", "quan dui", "vay", "dam", "do ngu", "do lot", "tat", "vo", "giay", "dep", "sandal", "sneaker", "tui xach", "vi da", "balo", "that lung", "mu", "non", "dong ho", "my pham", "son", "kem chong nang", "sua rua mat", "toner", "serum", "tay trang", "dau goi", "dau xa", "sua tam", "kem danh rang", "ban chai", "nuoc giat", "nuoc xa", "nuoc rua chen", "giay ve sinh", "khan giay", "gia dung", "do gia dung", "noi com", "chao", "bat dia", "vat dung", "chan ga goi", "nem", "den ngu", "dien may", "dien may xanh", "the gioi di dong", "cellphones", "fpt shop", "phong vu", "gearvn", "uniqlo", "zara", "h m", "hm", "canifa", "yody", "routine", "hasaki", "guardian", "watsons", "sach", "nha sach", "fahasa", "van phong pham"])) return "Mua sắm (ms)";
+
+  // 15. Ăn uống (au) — đầy đủ món ăn, đồ uống, siêu thị, app giao đồ ăn
+  if (hasAnyPhraseGas_(p, ["au", "an uong", "an sang", "an trua", "an toi", "an vat", "an dem", "an xe", "bun", "bun bo", "bun cha", "bun rieu", "bun dau", "pho", "com", "com tam", "com binh dan", "com van phong", "com rang", "com ga", "com suon", "banh mi", "banh bao", "banh cuon", "banh xeo", "banh canh", "banh gio", "banh duc", "banh trang", "mi tom", "mi goi", "mi cay", "mi quang", "mi xao", "mi van than", "xoi", "xoi xeo", "xoi ga", "xoi man", "chao", "chao long", "chao ga", "hu tieu", "mien", "mien ga", "nem", "nem nuong", "goi cuon", "lau", "nuong", "bbq", "buffet", "nhau", "quan an", "nha hang", "hai san", "oc", "kfc", "lotteria", "jollibee", "mcdonalds", "pizza", "burger", "sushi", "tokbokki", "ga ran", "ga nuong", "vit quay", "heo quay", "che", "kem", "sua chua", "sinh to", "nuoc ep", "matcha", "ca phe", "cafe", "coffee", "bac xiu", "espresso", "highlands", "phuc long", "starbucks", "katinat", "the coffee house", "trung nguyen", "cong ca phe", "phe la", "tra sua", "ding tea", "gong cha", "tocotoco", "koi the", "mixue", "grabfood", "shopeefood", "befood", "baemin", "winmart", "bhx", "bach hoa xanh", "coopmart", "big c", "tops market", "lotte mart", "aeon", "circle k", "gs25", "familymart", "7 eleven", "ministop", "di cho", "mua rau", "mua thit", "mua ca", "mua trung", "mua sua", "trai cay", "hoa qua", "tap hoa", "sieu thi"])) return "Ăn uống (au)";
+
+  // 16. Tiền chi khác (ck)
+  if (trimmed === "ck" || hasAnyPhraseGas_(p, ["chi khac", "tien chi khac", "phi ngan hang", "phi thuong nien", "phat nguoi", "hoc phi", "tieng anh", "khoa hoc", "gui tien", "ung ho", "tu thien", "quy lop", "quy cong ty"])) return "Tiền chi khác (ck)";
 
   return "❓ Chưa phân loại (cpl)";
 }

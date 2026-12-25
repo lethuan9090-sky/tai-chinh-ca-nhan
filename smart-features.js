@@ -235,7 +235,7 @@
 
     const strip = document.createElement('div');
     strip.id = 'qltc-unclass-strip';
-    strip.innerHTML = `<span id="qltc-unclass-text"></span><button type="button">Phân loại ngay</button>`;
+    strip.innerHTML = `<span id="qltc-unclass-text"></span><button type="button" id="qltc-unclass-open-btn">Phân loại ngay</button><button type="button" id="qltc-unclass-close-btn" title="Ẩn cho đến khi có giao dịch mới" style="background:transparent;color:inherit;border:none;font-size:16px;font-weight:900;padding:0 4px;margin-left:2px;line-height:1;opacity:0.85;cursor:pointer;">×</button>`;
     document.body.appendChild(strip);
 
     const modal = document.createElement('div');
@@ -289,6 +289,13 @@
     document.body.appendChild(gmailModal);
 
     strip.addEventListener('click', (e) => {
+      if (e.target && e.target.closest('#qltc-unclass-close-btn')) {
+        e.stopPropagation();
+        const sig = getUnclassifiedSorted().map((t) => String(t.id)).sort().join('|');
+        try { localStorage.setItem('qltc_unclass_dismiss_sig_v1', sig); } catch (_) {}
+        strip.style.display = 'none';
+        return;
+      }
       if (e.target && e.target.closest('button[data-cpl-mode="queue"]')) {
         e.stopPropagation();
         openEditor('unclassified', true);
@@ -403,12 +410,23 @@
     const text = document.getElementById('qltc-unclass-text');
     if (strip && text) {
       if (total > 0) {
-        const parts = [];
-        if (chi > 0) parts.push(`${chi} Chi`);
-        if (thu > 0) parts.push(`${thu} Thu`);
-        text.textContent = `Cần phân loại: ${parts.join(' • ')}`;
-        strip.style.display = 'inline-flex';
+        const curSig = getUnclassifiedSorted().map((t) => String(t.id)).sort().join('|');
+        let dismissedSig = '';
+        try { dismissedSig = localStorage.getItem('qltc_unclass_dismiss_sig_v1') || ''; } catch (_) {}
+        if (dismissedSig && dismissedSig === curSig) {
+          strip.style.display = 'none';
+        } else {
+          if (dismissedSig && dismissedSig !== curSig) {
+            try { localStorage.removeItem('qltc_unclass_dismiss_sig_v1'); } catch (_) {}
+          }
+          const parts = [];
+          if (chi > 0) parts.push(`${chi} Chi`);
+          if (thu > 0) parts.push(`${thu} Thu`);
+          text.textContent = `Cần phân loại: ${parts.join(' • ')}`;
+          strip.style.display = 'inline-flex';
+        }
       } else {
+        try { localStorage.removeItem('qltc_unclass_dismiss_sig_v1'); } catch (_) {}
         strip.style.display = 'none';
       }
     }

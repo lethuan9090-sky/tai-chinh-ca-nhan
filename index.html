@@ -229,6 +229,8 @@
   <script src="./admin-approval.js"></script>
   <script src="./auto-sync-notify.js"></script>
   <script src="./privacy-vault.js"></script>
+  <script src="./bulk-classify.js"></script>
+  <script src="./version-manager.js"></script>
 <style id="qltc-sidebar-scroll-fix">
   aside, #sidebar {
     overflow-y: auto !important;
@@ -474,9 +476,15 @@
         <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700/70 space-y-1 sm:col-span-2">
           <div class="font-bold text-slate-900 dark:text-slate-100">3. Tự động ghi Thu/Chi — Chọn đúng 1 trong 2 cách (chống quét trùng)</div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
-            <div class="p-2.5 rounded-lg bg-indigo-500/10 border border-indigo-500/25 space-y-1">
-              <div class="font-bold text-indigo-700 dark:text-indigo-300">Cách A: Email ngân hàng (Gmail)</div>
-              <p class="text-slate-600 dark:text-slate-300">Dùng cho ngân hàng có gửi email báo biến động số dư (như <strong>Timo</strong>). Vào <strong>Menu ☰ → ⚙️</strong> cạnh nút <strong>Quét Gmail</strong> để dán URL <code class="font-mono text-[10.5px]">/exec</code> và <code class="font-mono text-[10.5px]">TRIGGER_TOKEN</code>.</p>
+            <div class="p-2.5 rounded-lg bg-indigo-500/10 border border-indigo-500/25 space-y-1.5">
+              <div class="font-bold text-indigo-700 dark:text-indigo-300">Cách A: Email ngân hàng (Gmail — tối ưu nhất)</div>
+              <p class="text-slate-600 dark:text-slate-300 leading-relaxed">
+                <strong>1.</strong> Bật <em>Email biến động số dư</em> trong app NH (Timo, TPBank, ACB, VPBank, TCB, MB…).<br>
+                <strong>2.</strong> Tải file code bên dưới → dán vào <strong>script.google.com</strong> → lưu (<code class="font-mono text-[10px]">Ctrl+S</code>).<br>
+                <strong>3.</strong> Vào <em>Project Settings → Script Properties</em> điền 5 dòng: <code class="font-mono text-[10px]">SUPABASE_URL</code>, <code class="font-mono text-[10px]">SUPABASE_ANON_KEY</code>, <code class="font-mono text-[10px]">SUPABASE_EMAIL</code>, <code class="font-mono text-[10px]">SUPABASE_PASSWORD</code>, <code class="font-mono text-[10px]">BANK_EMAILS</code>.<br>
+                <strong>4.</strong> Chạy <strong><code class="font-mono text-[10px]">setupTrigger15Phut</code></strong> 1 lần để tự quét 15 phút/lần <em>(có sẵn nút copy nhanh trong Tài Sản &amp; Cài Đặt)</em>.
+              </p>
+              <a href="./gmail-to-supabase.gs" download="gmail-to-supabase.gs" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-[11px] font-bold">⬇️ Tải code gmail-to-supabase.gs</a>
             </div>
             <div class="p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/25 space-y-1">
               <div class="font-bold text-emerald-700 dark:text-emerald-300">Cách B: Android Thông báo OTT miễn phí</div>

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'qltc-2026-multiuser-v45';
+const CACHE_NAME = 'qltc-2026-multiuser-v48';
 const SHELL_ASSETS = [
   './',
   './index.html',
@@ -13,7 +13,9 @@ const SHELL_ASSETS = [
   './pro-upgrades.js',
   './admin-approval.js',
   './auto-sync-notify.js',
-  './privacy-vault.js'
+  './privacy-vault.js',
+  './bulk-classify.js',
+  './version-manager.js'
 ];
 
 self.addEventListener('install', (event) => {

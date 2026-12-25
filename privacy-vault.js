@@ -226,7 +226,10 @@
       .sort((a, b) => b[1] - a[1])
       .slice(0, 6);
 
-    const recent = [...mainIn, ...exp]
+    const recentIn = [...mainIn]
+      .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))
+      .slice(0, 10);
+    const recentOut = [...exp]
       .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))
       .slice(0, 12);
 
@@ -234,7 +237,7 @@
     const prevExp = all
       .filter((tx) => getTxMonth(tx) === prevM && isExpenseVisibleInSimple(tx))
       .reduce((s, t) => s + (Number(t.amount) || 0), 0);
-    return { month: m, prevMonth: prevM, totalIn, totalExp, prevExp, remain: totalIn - totalExp, topCats, recent };
+    return { month: m, prevMonth: prevM, totalIn, totalExp, prevExp, remain: totalIn - totalExp, topCats, recentIn, recentOut };
   }
 
   // ---------- STYLES ----------
@@ -276,19 +279,43 @@
       .qltc-sd-grid {
         display: grid;
         grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 12px;
+        gap: 10px;
       }
       @media (max-width: 720px) {
         .qltc-sd-grid {
-          grid-template-columns: 1fr;
+          grid-template-columns: 1fr 1fr;
+          gap: 8px;
+        }
+        .qltc-sd-kpi-remain {
+          grid-column: 1 / -1;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          padding: 10px 14px !important;
+        }
+        .qltc-sd-kpi {
+          padding: 10px 12px !important;
+        }
+        .qltc-sd-kpi-num {
+          font-size: 16px !important;
         }
       }
       .qltc-sd-kpi {
-        border-radius: 18px;
-        padding: 16px 18px;
+        border-radius: 16px;
+        padding: 14px 16px;
         border: 1px solid rgba(148,163,184,0.22);
         background: rgba(15,23,42,0.72);
         color: #f8fafc;
+      }
+      .qltc-sd-split {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+      }
+      @media (max-width: 640px) {
+        .qltc-sd-split {
+          grid-template-columns: 1fr;
+        }
       }
       html[data-qltc-theme="light"] .qltc-sd-kpi,
       html[data-qltc-theme="rose"] .qltc-sd-kpi {
@@ -542,24 +569,26 @@
           .join('')
       : '<div style="font-size:12.5px;opacity:0.7;">Chưa có chi tiêu nào trong tháng này.</div>';
 
-    const txHtml = d.recent.length
-      ? d.recent
-          .map((t) => {
-            const isInc = t.type === 'income';
-            const sign = isInc ? '+' : '-';
-            const color = isInc ? '#10b981' : '#f43f5e';
-            const label = t.note || t.description || t.category || (isInc ? 'Thu nhập chính' : 'Chi tiêu');
-            return `
-              <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid rgba(148,163,184,0.14);font-size:12.5px;">
-                <div style="min-width:0;">
-                  <div style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(label)}</div>
-                  <div style="font-size:11px;opacity:0.65;">${esc(t.category || '')} ${t.date ? '• ' + esc(t.date) : ''}</div>
-                </div>
-                <strong class="money-val" style="color:${color};white-space:nowrap;">${sign}${fmtMoney(t.amount)}</strong>
-              </div>`;
-          })
-          .join('')
-      : '<div style="font-size:12.5px;opacity:0.7;">Chưa có giao dịch Thu chính / Chi tiêu trong tháng.</div>';
+    const renderMiniList = (arr, isInc) => {
+      if (!arr.length) {
+        return `<div style="font-size:12px;opacity:0.68;padding:6px 0;">${isInc ? 'Chưa có khoản thu chính.' : 'Chưa có khoản chi tiêu.'}</div>`;
+      }
+      const sign = isInc ? '+' : '-';
+      const color = isInc ? '#10b981' : '#f43f5e';
+      return arr.map((t) => {
+        const label = t.note || t.description || t.category || (isInc ? 'Thu nhập chính' : 'Chi tiêu');
+        return `
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid rgba(148,163,184,0.12);font-size:12px;">
+            <div style="min-width:0;">
+              <div style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(label)}</div>
+              <div style="font-size:10.5px;opacity:0.65;">${esc(t.category || '')} ${t.date ? '• ' + esc(t.date) : ''}</div>
+            </div>
+            <strong class="money-val" style="color:${color};white-space:nowrap;">${sign}${fmtMoney(t.amount)}</strong>
+          </div>`;
+      }).join('');
+    };
+    const inListHtml = renderMiniList(d.recentIn, true);
+    const outListHtml = renderMiniList(d.recentOut, false);
 
     box.innerHTML = `
       <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
@@ -572,40 +601,49 @@
 
       <div class="qltc-sd-grid">
         <div class="qltc-sd-kpi">
-          <div style="font-size:11.5px;opacity:0.72;font-weight:600;">Thu nhập chính (Lương / Bán hàng)</div>
-          <div class="money-val" style="font-size:22px;font-weight:800;color:#10b981;margin-top:4px;">${fmtMoney(d.totalIn)}</div>
+          <div style="font-size:11px;opacity:0.72;font-weight:600;">Thu chính (Lương / BH)</div>
+          <div class="money-val qltc-sd-kpi-num" style="font-size:20px;font-weight:800;color:#10b981;margin-top:3px;">${fmtMoney(d.totalIn)}</div>
         </div>
         <div class="qltc-sd-kpi">
-          <div style="font-size:11.5px;opacity:0.72;font-weight:600;">Chi tiêu tháng ${d.month}</div>
-          <div class="money-val" style="font-size:22px;font-weight:800;color:#f43f5e;margin-top:4px;">${fmtMoney(d.totalExp)}</div>
-          <div style="font-size:11px;margin-top:4px;opacity:0.85;">${
+          <div style="font-size:11px;opacity:0.72;font-weight:600;">Chi tiêu T${d.month}</div>
+          <div class="money-val qltc-sd-kpi-num" style="font-size:20px;font-weight:800;color:#f43f5e;margin-top:3px;">${fmtMoney(d.totalExp)}</div>
+          <div style="font-size:10.5px;margin-top:2px;opacity:0.85;">${
             d.prevExp > 0
               ? (() => {
                   const pct = Math.round(((d.totalExp - d.prevExp) / d.prevExp) * 100);
                   const col = pct > 0 ? '#fb7185' : '#34d399';
                   const arrow = pct > 0 ? '▲ +' : (pct < 0 ? '▼ ' : '');
-                  return `<span style="color:${col};font-weight:700;">${arrow}${pct}%</span> so với T${d.prevMonth}`;
+                  return `<span style="color:${col};font-weight:700;">${arrow}${pct}%</span> vs T${d.prevMonth}`;
                 })()
-              : `Chưa có dữ liệu T${d.prevMonth}`
+              : `Chưa có T${d.prevMonth}`
           }</div>
         </div>
-        <div class="qltc-sd-kpi">
-          <div style="font-size:11.5px;opacity:0.72;font-weight:600;">Còn lại trong tháng</div>
-          <div class="money-val" style="font-size:22px;font-weight:800;color:${d.remain >= 0 ? '#38bdf8' : '#f59e0b'};margin-top:4px;">${fmtMoney(d.remain)}</div>
+        <div class="qltc-sd-kpi qltc-sd-kpi-remain">
+          <div style="font-size:11px;opacity:0.72;font-weight:600;">Còn lại trong tháng</div>
+          <div class="money-val qltc-sd-kpi-num" style="font-size:20px;font-weight:800;color:${d.remain >= 0 ? '#38bdf8' : '#f59e0b'};margin-top:2px;">${fmtMoney(d.remain)}</div>
         </div>
       </div>
 
       <div class="qltc-sd-cols">
         <div class="qltc-sd-panel">
-          <div style="font-size:13.5px;font-weight:800;margin-bottom:10px;">Chi tiêu chính tháng ${d.month}</div>
+          <div style="font-size:13px;font-weight:800;margin-bottom:8px;">Chi tiêu chính tháng ${d.month}</div>
           ${catHtml}
         </div>
         <div class="qltc-sd-panel">
-          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
-            <div style="font-size:13.5px;font-weight:800;">Ghi chép gần đây</div>
-            <button id="qltc-sd-more-btn" type="button" style="background:none;border:none;color:#38bdf8;font-size:12px;font-weight:700;cursor:pointer;">Xem tất cả →</button>
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+            <div style="font-size:13px;font-weight:800;">Ghi chép gần đây (tách riêng)</div>
+            <button id="qltc-sd-more-btn" type="button" style="background:none;border:none;color:#38bdf8;font-size:11.5px;font-weight:700;cursor:pointer;">Xem tất cả →</button>
           </div>
-          ${txHtml}
+          <div class="qltc-sd-split">
+            <div style="padding:8px 10px;border-radius:12px;background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.22);">
+              <div style="font-size:11.5px;font-weight:800;color:#10b981;margin-bottom:4px;">➕ Thêm tiền vào (${d.recentIn.length})</div>
+              ${inListHtml}
+            </div>
+            <div style="padding:8px 10px;border-radius:12px;background:rgba(244,63,94,0.08);border:1px solid rgba(244,63,94,0.22);">
+              <div style="font-size:11.5px;font-weight:800;color:#f43f5e;margin-bottom:4px;">➖ Bớt tiền ra (${d.recentOut.length})</div>
+              ${outListHtml}
+            </div>
+          </div>
         </div>
       </div>
     `;
@@ -897,7 +935,7 @@
       el.dataset.qvBound = '1';
       el.addEventListener('click', (e) => {
         // Only require password when currently HIDDEN and trying to SHOW
-        if (isPrivacyOn() && hasPassword()) {
+        if (getMode() === 'full' && isPrivacyOn() && hasPassword()) {
           e.preventDefault();
           e.stopPropagation();
           e.stopImmediatePropagation();
@@ -912,7 +950,7 @@
         const tag = (e.target && e.target.tagName) || '';
         if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
         if ((e.key === 'p' || e.key === 'P') && !e.ctrlKey && !e.metaKey && !e.altKey) {
-          if (isPrivacyOn() && hasPassword()) {
+          if (getMode() === 'full' && isPrivacyOn() && hasPassword()) {
             e.preventDefault();
             e.stopPropagation();
             e.stopImmediatePropagation();
