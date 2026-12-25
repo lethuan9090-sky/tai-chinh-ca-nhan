@@ -83,7 +83,7 @@
       window.appState.settings.coupleMode = cfg;
       if (typeof window.saveAppState === 'function') window.saveAppState();
       if (typeof window.postGasAction === 'function') {
-        window.postGasAction('saveSettings', { settings: window.appState.settings }, false).catch(() => {});
+        window.postGasAction('updateSettings', { settings: window.appState.settings }, false).catch(() => {});
       }
     }
     updateCoupleStrip();
@@ -263,7 +263,7 @@
 
     const now = new Date();
     const y = (window.appState && window.appState.settings && Number(window.appState.settings.year)) || now.getFullYear();
-    const sel = document.getElementById('global-month-filter') || document.getElementById('global-month-select');
+    const sel = document.getElementById('select-month') || document.getElementById('global-month-filter') || document.getElementById('global-month-select');
     const m = sel && Number(sel.value) ? Number(sel.value) : (now.getMonth() + 1);
     const prefix = `${y}-${String(m).padStart(2, '0')}`;
     const txs = (window.appState && Array.isArray(window.appState.transactions)) ? window.appState.transactions : [];

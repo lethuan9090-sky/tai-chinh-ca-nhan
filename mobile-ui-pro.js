@@ -250,7 +250,7 @@
 
   function getSelectedMonthYear() {
     const now = new Date();
-    const sel = document.getElementById('global-month-filter') || document.getElementById('global-month-select');
+    const sel = document.getElementById('select-month') || document.getElementById('global-month-filter') || document.getElementById('global-month-select');
     const m = sel && Number(sel.value) ? Number(sel.value) : (now.getMonth() + 1);
     const y = (window.appState && window.appState.settings && Number(window.appState.settings.year)) || now.getFullYear();
     return { m, y };

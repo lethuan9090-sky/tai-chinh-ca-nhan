@@ -44,7 +44,7 @@
       window.appState.settings.smartRules = rules;
       if (typeof window.saveAppState === 'function') window.saveAppState();
       if (typeof window.postGasAction === 'function') {
-        window.postGasAction('saveSettings', { settings: window.appState.settings }, false).catch(() => {});
+        window.postGasAction('updateSettings', { settings: window.appState.settings }, false).catch(() => {});
       }
     }
     updateRecapCard();
@@ -137,6 +137,9 @@
         border: 1px solid rgba(148, 163, 184, 0.2);
         color: #f1f5f9;
         margin-bottom: 8px;
+        overflow: visible;
+        height: auto;
+        box-sizing: border-box;
       }
       html[data-qltc-theme="oled"] #qltc-recap-card { background: #0a0a0a; border-color: rgba(255,255,255,0.14); }
       html[data-qltc-theme="emerald"] #qltc-recap-card { background: rgba(6, 32, 23, 0.85); border-color: rgba(16,185,129,0.24); }
@@ -166,8 +169,15 @@
       .qr-s-lbl { font-size: 10.5px; opacity: 0.7; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       .qr-s-val { font-size: 13px; font-weight: 800; margin-top: 2px; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       .qr-pacing {
-        margin-top: 9px; padding: 7px 10px; border-radius: 10px;
-        font-size: 11.5px; font-weight: 600; line-height: 1.4;
+        margin-top: 9px; padding: 8px 11px; border-radius: 10px;
+        font-size: 11.5px; font-weight: 600; line-height: 1.45;
+        white-space: normal; word-break: break-word; overflow-wrap: anywhere;
+        height: auto; max-width: 100%; box-sizing: border-box;
+      }
+      @media (max-width: 520px) {
+        .qr-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+        .qr-stat { padding: 7px 8px; }
+        .qr-s-val { font-size: 12px; white-space: normal; }
       }
       .qr-pacing.ok { background: rgba(16, 185, 129, 0.13); color: #10b981; }
       .qr-pacing.warn { background: rgba(245, 158, 11, 0.16); color: #d97706; }
@@ -303,7 +313,7 @@
     if (rb) rb.textContent = `🧠 Quy tắc (${rules.length})`;
 
     const now = new Date();
-    const sel = document.getElementById('global-month-filter') || document.getElementById('global-month-select');
+    const sel = document.getElementById('select-month') || document.getElementById('global-month-filter') || document.getElementById('global-month-select');
     const m = sel && Number(sel.value) ? Number(sel.value) : (now.getMonth() + 1);
     const y = (window.appState && window.appState.settings && Number(window.appState.settings.year)) || now.getFullYear();
     const title = document.getElementById('qr-title');

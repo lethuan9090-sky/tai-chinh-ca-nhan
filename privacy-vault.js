@@ -120,14 +120,21 @@
   }
 
   // ---------- FILTERING FOR SIMPLE MODE ----------
-  function getCurrentMonthNum() {
-    const sel = document.getElementById('global-month-select') || document.getElementById('tx-filter-month');
-    if (sel && sel.value && sel.value !== 'ALL') {
-      const m = parseInt(String(sel.value).replace(/\D/g, ''), 10);
-      if (m >= 1 && m <= 12) return m;
+  function getPeriodFilter() {
+    const sel = document.getElementById('select-month') || document.getElementById('global-month-filter') || document.getElementById('global-month-select') || document.getElementById('tx-filter-month');
+    if (sel && sel.value) {
+      const v = String(sel.value).trim();
+      if (v === 'ALL' || v === 'TODAY' || v === 'WEEK') return v;
+      const m = parseInt(v.replace(/\D/g, ''), 10);
+      if (m >= 1 && m <= 12) return String(m);
     }
-    const s = (window.appState && window.appState.settings) || {};
-    if (s.selectedMonth >= 1 && s.selectedMonth <= 12) return Number(s.selectedMonth);
+    return String(new Date().getMonth() + 1);
+  }
+
+  function getCurrentMonthNum() {
+    const p = getPeriodFilter();
+    const m = parseInt(p, 10);
+    if (m >= 1 && m <= 12) return m;
     return new Date().getMonth() + 1;
   }
 
@@ -187,11 +194,24 @@
   }
 
   function getSimpleMonthData() {
+    const p = getPeriodFilter();
     const m = getCurrentMonthNum();
     const all = (window.appState && Array.isArray(window.appState.transactions))
       ? window.appState.transactions
       : [];
-    const monthTxs = all.filter((tx) => getTxMonth(tx) === m);
+    const now = new Date();
+    const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    const monthTxs = all.filter((tx) => {
+      if (p === 'ALL') return true;
+      if (p === 'TODAY') return String(tx.date || '').startsWith(todayStr);
+      if (p === 'WEEK') {
+        const dt = new Date(tx.date);
+        if (isNaN(dt)) return false;
+        const diff = (now - dt) / 86400000;
+        return diff >= -0.5 && diff <= 7;
+      }
+      return getTxMonth(tx) === m;
+    });
     const mainIn = monthTxs.filter(isMainIncomeTx);
     const exp = monthTxs.filter(isExpenseVisibleInSimple);
     const totalIn = mainIn.reduce((s, t) => s + (Number(t.amount) || 0), 0);
@@ -210,7 +230,11 @@
       .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))
       .slice(0, 12);
 
-    return { month: m, totalIn, totalExp, remain: totalIn - totalExp, topCats, recent };
+    const prevM = m === 1 ? 12 : m - 1;
+    const prevExp = all
+      .filter((tx) => getTxMonth(tx) === prevM && isExpenseVisibleInSimple(tx))
+      .reduce((s, t) => s + (Number(t.amount) || 0), 0);
+    return { month: m, prevMonth: prevM, totalIn, totalExp, prevExp, remain: totalIn - totalExp, topCats, recent };
   }
 
   // ---------- STYLES ----------
@@ -236,7 +260,8 @@
       }
 
       /* Fallback hiding for sidebar yearly goal / side income cards via JS class */
-      html.qltc-simple-mode .qltc-vault-sensitive {
+      html.qltc-simple-mode .qltc-vault-sensitive,
+      html.qltc-simple-mode #tx-summary-totals {
         display: none !important;
       }
 
@@ -424,13 +449,19 @@
       });
     }
 
-    // "Danh mục tài sản sở hữu" card inside #view-assets
+    // "Danh mục tài sản sở hữu" card & sensitive target inputs inside #view-assets
     const assetsView = document.getElementById('view-assets');
     if (assetsView) {
       assetsView.querySelectorAll('h3').forEach((h) => {
         if ((h.textContent || '').includes('Danh mục tài sản sở hữu')) {
           const card = h.closest('.rounded-2xl') || h.parentElement.parentElement;
           if (card) card.classList.add('qltc-vault-sensitive');
+        }
+      });
+      assetsView.querySelectorAll('label').forEach((lbl) => {
+        const t = normVi(lbl.textContent || '');
+        if (t.includes('muc tieu nam') || t.includes('muc tieu tay trai')) {
+          if (lbl.parentElement) lbl.parentElement.classList.add('qltc-vault-sensitive');
         }
       });
     }
@@ -440,41 +471,45 @@
   }
 
   function filterTransactionsTableForSimple() {
-    const tbody = document.getElementById('tx-table-body');
-    if (!tbody) return;
     const isSimple = getMode() === 'simple';
+    const period = getPeriodFilter();
     const curMonth = getCurrentMonthNum();
-    const rows = tbody.querySelectorAll('tr');
-    rows.forEach((tr) => {
-      if (!isSimple) {
-        tr.style.removeProperty('display');
-        return;
-      }
-      const txt = normVi(tr.textContent || '');
-      const sensitive =
-        txt.includes('tiet kiem') ||
-        txt.includes('dau tu') ||
-        txt.includes('quy den') ||
-        txt.includes('tay trai') ||
-        txt.includes('co tuc') ||
-        txt.includes('hu 365') ||
-        txt.includes('bitcoin') ||
-        txt.includes('chung khoan');
-      // Hide sensitive rows in simple mode
-      if (sensitive) {
-        tr.style.display = 'none';
-        return;
-      }
-      // Hide other months if row explicitly shows dd/mm or yyyy-mm
-      const mVn = txt.match(/\b\d{1,2}\/(\d{1,2})(?:\/\d{2,4})?\b/);
-      const mIso = txt.match(/\b\d{4}-(\d{1,2})-\d{1,2}\b/);
-      const rm = mIso ? parseInt(mIso[1], 10) : (mVn ? parseInt(mVn[1], 10) : 0);
-      if (rm >= 1 && rm <= 12 && rm !== curMonth) {
-        tr.style.display = 'none';
-      } else {
-        tr.style.removeProperty('display');
-      }
-    });
+    const applyFilter = (nodes) => {
+      nodes.forEach((el) => {
+        if (!isSimple) {
+          el.style.removeProperty('display');
+          return;
+        }
+        const txt = normVi(el.textContent || '');
+        const sensitive =
+          txt.includes('tiet kiem') ||
+          txt.includes('dau tu') ||
+          txt.includes('quy den') ||
+          txt.includes('tay trai') ||
+          txt.includes('co tuc') ||
+          txt.includes('hu 365') ||
+          txt.includes('bitcoin') ||
+          txt.includes('chung khoan');
+        if (sensitive) {
+          el.style.display = 'none';
+          return;
+        }
+        if (period !== 'ALL' && period !== 'TODAY' && period !== 'WEEK') {
+          const mVn = txt.match(/\b\d{1,2}\/(\d{1,2})(?:\/\d{2,4})?\b/);
+          const mIso = txt.match(/\b\d{4}-(\d{1,2})-\d{1,2}\b/);
+          const rm = mIso ? parseInt(mIso[1], 10) : (mVn ? parseInt(mVn[1], 10) : 0);
+          if (rm >= 1 && rm <= 12 && rm !== curMonth) {
+            el.style.display = 'none';
+            return;
+          }
+        }
+        el.style.removeProperty('display');
+      });
+    };
+    const tbody = document.getElementById('tx-tbody') || document.getElementById('tx-table-body');
+    if (tbody) applyFilter(tbody.querySelectorAll('tr'));
+    const mobList = document.getElementById('tx-mobile-list');
+    if (mobList) applyFilter(Array.from(mobList.children));
   }
 
   // ---------- SIMPLE DASHBOARD UI ----------
@@ -543,6 +578,16 @@
         <div class="qltc-sd-kpi">
           <div style="font-size:11.5px;opacity:0.72;font-weight:600;">Chi tiêu tháng ${d.month}</div>
           <div class="money-val" style="font-size:22px;font-weight:800;color:#f43f5e;margin-top:4px;">${fmtMoney(d.totalExp)}</div>
+          <div style="font-size:11px;margin-top:4px;opacity:0.85;">${
+            d.prevExp > 0
+              ? (() => {
+                  const pct = Math.round(((d.totalExp - d.prevExp) / d.prevExp) * 100);
+                  const col = pct > 0 ? '#fb7185' : '#34d399';
+                  const arrow = pct > 0 ? '▲ +' : (pct < 0 ? '▼ ' : '');
+                  return `<span style="color:${col};font-weight:700;">${arrow}${pct}%</span> so với T${d.prevMonth}`;
+                })()
+              : `Chưa có dữ liệu T${d.prevMonth}`
+          }</div>
         </div>
         <div class="qltc-sd-kpi">
           <div style="font-size:11.5px;opacity:0.72;font-weight:600;">Còn lại trong tháng</div>
@@ -570,8 +615,9 @@
       addBtn.addEventListener('click', () => {
         if (typeof window.openTransactionModal === 'function') window.openTransactionModal();
         else {
-          const btn = document.getElementById('btn-add-tx') || document.querySelector('[onclick*="openTransactionModal"]');
+          const btn = document.getElementById('btn-quick-add-top') || document.getElementById('btn-add-tx');
           if (btn) btn.click();
+          else if (typeof window.switchView === 'function') window.switchView('transactions');
         }
       });
     }
@@ -893,7 +939,21 @@
   }
 
   // ---------- HOOK APP RENDERS ----------
+  function bindMonthFilterListener() {
+    const sel = document.getElementById('select-month') || document.getElementById('global-month-filter') || document.getElementById('global-month-select');
+    if (sel && !sel.dataset.qvMonthBound) {
+      sel.dataset.qvMonthBound = '1';
+      sel.addEventListener('change', () => {
+        setTimeout(() => {
+          ensureSimpleDashboard();
+          filterTransactionsTableForSimple();
+        }, 60);
+      });
+    }
+  }
+
   function hookRenders() {
+    bindMonthFilterListener();
     ['renderDashboard', 'renderTransactionsView', 'renderAll'].forEach((fnName) => {
       const orig = window[fnName];
       if (typeof orig === 'function' && !orig.__qvWrapped) {

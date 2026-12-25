@@ -85,13 +85,14 @@
     if (typeof window.switchView === 'function') window.switchView('transactions');
     const sel = document.getElementById('tx-filter-type');
     if (sel) sel.value = 'UNCLASS';
-    const search = document.getElementById('tx-filter-search');
+    const search = document.getElementById('tx-search');
     if (search) search.value = '';
-    const month = document.getElementById('tx-filter-month');
+    const month = document.getElementById('select-month');
     if (month) month.value = 'ALL';
     if (typeof window.renderTransactionsView === 'function') window.renderTransactionsView();
     setTimeout(() => {
-      const target = document.getElementById('tx-table-body') || document.getElementById('tx-filter-type');
+      const isMob = window.innerWidth < 768;
+      const target = (isMob ? document.getElementById('tx-mobile-list') : document.getElementById('tx-tbody')) || document.getElementById('tx-tbody') || document.getElementById('tx-mobile-list') || document.getElementById('tx-filter-type');
       if (target) {
         target.scrollIntoView({ behavior: 'smooth', block: 'start' });
         const card = target.closest('.rounded-2xl') || target;
