@@ -114,6 +114,7 @@
   }
 
   function setMode(mode) {
+    if (mode === 'simple') txAccumOnly = false;
     const next = mode === 'full' ? 'full' : 'simple';
     try { sessionStorage.setItem(SESSION_MODE_KEY, next); } catch (_) {}
     applyModeUI();
@@ -193,21 +194,145 @@
     return true;
   }
 
+  // ---------- VIETNAM REAL-TIME SORTING & DATE FILTER HELPERS ----------
+  let sdDateFilter = ''; // '' = all in period, 'YYYY-MM-DD' = exact date
+  let txDateFilter = ''; // '' = all in period, 'YYYY-MM-DD' = exact date
+  let txAccumOnly = false; // In Full Mode: true = show only Tiết kiệm (tk) & Đầu tư (dtu)
+
+  function getTxBucket(tx) {
+    if (!tx) return 'expense';
+    if (tx.type === 'income') return 'income';
+    const cat = normVi(tx.category);
+    if (
+      cat.includes('tiet kiem') ||
+      cat === 'tk' ||
+      cat.includes('(tk)') ||
+      cat.includes('hu 365')
+    ) return 'saving';
+    if (
+      cat.includes('dau tu') ||
+      cat === 'dtu' ||
+      cat.includes('(dtu)') ||
+      cat.includes('chung khoan') ||
+      cat.includes('crypto') ||
+      cat.includes('bitcoin') ||
+      cat.includes('vang')
+    ) return 'invest';
+    return 'expense';
+  }
+
+  function getVnNowParts(offsetDays = 0) {
+    const ms = Date.now() + offsetDays * 86400000;
+    const fmt = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Ho_Chi_Minh',
+      year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', second: '2-digit',
+      hour12: false,
+    });
+    const parts = {};
+    fmt.formatToParts(new Date(ms)).forEach((p) => { parts[p.type] = p.value; });
+    const h = parts.hour === '24' ? '00' : parts.hour;
+    return {
+      date: `${parts.year}-${parts.month}-${parts.day}`,
+      time: `${h}:${parts.minute}:${parts.second}`,
+      ms,
+    };
+  }
+
+  function getVnTodayStr() { return getVnNowParts(0).date; }
+  function getVnYesterdayStr() { return getVnNowParts(-1).date; }
+
+  function toIsoDate(val) {
+    const s = String(val || '').trim();
+    const mIso = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+    if (mIso) return `${mIso[1]}-${mIso[2].padStart(2, '0')}-${mIso[3].padStart(2, '0')}`;
+    const mVn = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})/);
+    if (mVn) {
+      const y = mVn[3].length === 2 ? '20' + mVn[3] : mVn[3];
+      return `${y}-${mVn[2].padStart(2, '0')}-${mVn[1].padStart(2, '0')}`;
+    }
+    return '';
+  }
+
+  function fmtShortVnDate(iso) {
+    const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+    return m ? `${m[3]}/${m[2]}/${m[1]}` : String(iso || '');
+  }
+
+  function getTxTimestampMs(tx) {
+    if (!tx) return 0;
+    const rawTs = String(tx.timestamp || tx.createdAt || tx.created_at || '').trim();
+    if (rawTs) {
+      // ISO timestamp with timezone or Z
+      const parsed = Date.parse(rawTs);
+      if (!isNaN(parsed)) return parsed;
+      // Vietnamese "dd/MM/yyyy HH:mm:ss" or "HH:mm:ss dd/MM/yyyy"
+      let m = rawTs.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})\s+(\d{1,2}):(\d{2})(?::(\d{2}))?/);
+      if (m) {
+        const iso = `${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}T${m[4].padStart(2,'0')}:${m[5]}:${m[6] || '00'}+07:00`;
+        const p2 = Date.parse(iso);
+        if (!isNaN(p2)) return p2;
+      }
+      m = rawTs.match(/(\d{1,2}):(\d{2})(?::(\d{2}))?\s+(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+      if (m) {
+        const iso = `${m[6]}-${m[5].padStart(2,'0')}-${m[4].padStart(2,'0')}T${m[1].padStart(2,'0')}:${m[2]}:${m[3] || '00'}+07:00`;
+        const p2 = Date.parse(iso);
+        if (!isNaN(p2)) return p2;
+      }
+      m = rawTs.match(/(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?/);
+      if (m) {
+        const iso = `${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6] || '00'}+07:00`;
+        const p2 = Date.parse(iso);
+        if (!isNaN(p2)) return p2;
+      }
+    }
+    const isoD = toIsoDate(tx.date);
+    if (isoD) return Date.parse(`${isoD}T00:00:00+07:00`) || 0;
+    return 0;
+  }
+
+  function compareTxVnDesc(a, b) {
+    const da = toIsoDate(a && a.date);
+    const db = toIsoDate(b && b.date);
+    if (da !== db) return db.localeCompare(da);
+    const ta = getTxTimestampMs(a);
+    const tb = getTxTimestampMs(b);
+    if (ta !== tb) return tb - ta;
+    return String((b && b.id) || '').localeCompare(String((a && a.id) || ''));
+  }
+
+  function formatTxTimeLabel(tx) {
+    const rawTs = String((tx && (tx.timestamp || tx.createdAt || tx.created_at)) || '').trim();
+    const hm = rawTs.match(/\b(\d{1,2}):(\d{2})\b/);
+    const dStr = fmtShortVnDate(toIsoDate(tx && tx.date));
+    if (hm && dStr) return `${dStr} ${hm[1].padStart(2,'0')}:${hm[2]}`;
+    return dStr || String((tx && tx.date) || '');
+  }
+
+  function getTxById(id) {
+    const all = (window.appState && Array.isArray(window.appState.transactions))
+      ? window.appState.transactions
+      : [];
+    return all.find((t) => String(t.id) === String(id)) || null;
+  }
+
   function getSimpleMonthData() {
     const p = getPeriodFilter();
     const m = getCurrentMonthNum();
     const all = (window.appState && Array.isArray(window.appState.transactions))
       ? window.appState.transactions
       : [];
-    const now = new Date();
-    const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    const todayStr = getVnTodayStr();
+    const todayMs = Date.parse(`${todayStr}T23:59:59+07:00`) || Date.now();
     const monthTxs = all.filter((tx) => {
       if (p === 'ALL') return true;
-      if (p === 'TODAY') return String(tx.date || '').startsWith(todayStr);
+      if (p === 'TODAY') return toIsoDate(tx.date) === todayStr;
       if (p === 'WEEK') {
-        const dt = new Date(tx.date);
-        if (isNaN(dt)) return false;
-        const diff = (now - dt) / 86400000;
+        const dIso = toIsoDate(tx.date);
+        if (!dIso) return false;
+        const dtMs = Date.parse(`${dIso}T12:00:00+07:00`);
+        if (isNaN(dtMs)) return false;
+        const diff = (todayMs - dtMs) / 86400000;
         return diff >= -0.5 && diff <= 7;
       }
       return getTxMonth(tx) === m;
@@ -226,18 +351,29 @@
       .sort((a, b) => b[1] - a[1])
       .slice(0, 6);
 
-    const recentIn = [...mainIn]
-      .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))
-      .slice(0, 10);
-    const recentOut = [...exp]
-      .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))
-      .slice(0, 12);
+    // Filter recent lists by sdDateFilter (if set) across ALL user's transactions if date picked, else current period
+    const baseForRecent = sdDateFilter
+      ? all.filter((tx) => toIsoDate(tx.date) === sdDateFilter)
+      : monthTxs;
+
+    const recentInAll = baseForRecent.filter(isMainIncomeTx).sort(compareTxVnDesc);
+    const recentOutAll = baseForRecent.filter(isExpenseVisibleInSimple).sort(compareTxVnDesc);
+
+    const recentInTotal = recentInAll.reduce((s, t) => s + (Number(t.amount) || 0), 0);
+    const recentOutTotal = recentOutAll.reduce((s, t) => s + (Number(t.amount) || 0), 0);
+
+    const recentIn = sdDateFilter ? recentInAll : recentInAll.slice(0, 15);
+    const recentOut = sdDateFilter ? recentOutAll : recentOutAll.slice(0, 20);
 
     const prevM = m === 1 ? 12 : m - 1;
     const prevExp = all
       .filter((tx) => getTxMonth(tx) === prevM && isExpenseVisibleInSimple(tx))
       .reduce((s, t) => s + (Number(t.amount) || 0), 0);
-    return { month: m, prevMonth: prevM, totalIn, totalExp, prevExp, remain: totalIn - totalExp, topCats, recentIn, recentOut };
+    return {
+      month: m, prevMonth: prevM, totalIn, totalExp, prevExp, remain: totalIn - totalExp,
+      topCats, recentIn, recentOut, recentInAllCount: recentInAll.length, recentOutAllCount: recentOutAll.length,
+      recentInTotal, recentOutTotal,
+    };
   }
 
   // ---------- STYLES ----------
@@ -497,46 +633,183 @@
     filterTransactionsTableForSimple();
   }
 
+  function ensureTxDateFilterBar() {
+    const countEl = document.getElementById('tx-summary-count');
+    if (!countEl || !countEl.parentNode) return null;
+    let bar = document.getElementById('qltc-tx-datebar');
+    if (!bar) {
+      bar = document.createElement('div');
+      bar.id = 'qltc-tx-datebar';
+      bar.style.cssText = 'margin:8px 0 6px;display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:12px;';
+      countEl.parentNode.insertBefore(bar, countEl);
+    }
+    const todayStr = getVnTodayStr();
+    const yestStr = getVnYesterdayStr();
+    const chipStyle = (active) =>
+      `padding:5px 10px;border-radius:999px;border:1px solid ${active ? '#10b981' : 'rgba(148,163,184,0.32)'};background:${active ? 'rgba(16,185,129,0.2)' : 'rgba(30,41,59,0.45)'};color:${active ? '#34d399' : 'inherit'};font-size:11.5px;font-weight:700;cursor:pointer;white-space:nowrap;`;
+
+    bar.innerHTML = `
+      <span style="opacity:0.75;font-weight:600;">Lọc ngày:</span>
+      <button type="button" data-qtx-d="" style="${chipStyle(!txDateFilter)}">Tất cả ngày</button>
+      <button type="button" data-qtx-d="${todayStr}" style="${chipStyle(txDateFilter === todayStr)}">Hôm nay (${fmtShortVnDate(todayStr).slice(0,5)})</button>
+      <button type="button" data-qtx-d="${yestStr}" style="${chipStyle(txDateFilter === yestStr)}">Hôm qua (${fmtShortVnDate(yestStr).slice(0,5)})</button>
+      ${getMode() === 'full' ? `<button type="button" id="qltc-tx-accum-chip" style="padding:5px 10px;border-radius:999px;border:1px solid ${txAccumOnly ? '#a855f7' : 'rgba(168,85,247,0.38)'};background:${txAccumOnly ? 'rgba(168,85,247,0.25)' : 'rgba(168,85,247,0.09)'};color:#c084fc;font-size:11.5px;font-weight:700;cursor:pointer;white-space:nowrap;">💎 Tích lũy (TK+ĐT)</button>` : ''}
+      <input id="qltc-tx-date-input" type="date" value="${esc(txDateFilter)}" style="padding:4px 8px;border-radius:9px;border:1px solid rgba(148,163,184,0.35);background:rgba(15,23,42,0.85);color:#f8fafc;font-size:11.5px;font-weight:600;" />
+      ${txDateFilter ? `<button type="button" data-qtx-d="" title="Xóa lọc ngày" style="padding:4px 8px;border-radius:9px;border:1px solid rgba(244,63,94,0.35);background:rgba(244,63,94,0.14);color:#fb7185;font-size:11.5px;font-weight:700;cursor:pointer;">× Xóa</button>` : ''}
+      <span id="qltc-tx-day-summary" style="margin-left:auto;font-size:11.5px;font-weight:700;display:inline-flex;flex-wrap:wrap;gap:8px;align-items:center;"></span>
+    `;
+
+    bar.querySelectorAll('[data-qtx-d]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        txDateFilter = btn.getAttribute('data-qtx-d') || '';
+        filterTransactionsTableForSimple();
+      });
+    });
+    const inp = bar.querySelector('#qltc-tx-date-input');
+    if (inp) {
+      inp.addEventListener('change', (e) => {
+        txDateFilter = e.target.value || '';
+        filterTransactionsTableForSimple();
+      });
+    }
+    const accumBtn = bar.querySelector('#qltc-tx-accum-chip');
+    if (accumBtn) {
+      accumBtn.addEventListener('click', () => {
+        txAccumOnly = !txAccumOnly;
+        filterTransactionsTableForSimple();
+      });
+    }
+    return bar;
+  }
+
   function filterTransactionsTableForSimple() {
     const isSimple = getMode() === 'simple';
-    const period = getPeriodFilter();
-    const curMonth = getCurrentMonthNum();
+    const bar = ensureTxDateFilterBar();
+    const sortContainer = (container) => {
+      if (!container) return;
+      const items = Array.from(container.children).filter((el) => el.querySelector('select[data-inline-cat]'));
+      if (items.length < 2) return;
+      items.sort((a, b) => {
+        const ida = a.querySelector('select[data-inline-cat]')?.getAttribute('data-inline-cat') || '';
+        const idb = b.querySelector('select[data-inline-cat]')?.getAttribute('data-inline-cat') || '';
+        return compareTxVnDesc(getTxById(ida), getTxById(idb));
+      });
+      items.forEach((el) => container.appendChild(el));
+    };
+
+    const tbody = document.getElementById('tx-tbody') || document.getElementById('tx-table-body');
+    const mobList = document.getElementById('tx-mobile-list');
+
+    // Sort BOTH desktop and mobile lists newest-first (Vietnam real-time)
+    sortContainer(tbody);
+    sortContainer(mobList);
+
+    let visCount = 0;
+    let visInc = 0;
+    let visExp = 0;
+    let visSave = 0;
+    let visInvest = 0;
+    const countedIds = new Set();
+
+    const styleRowBadge = (el, tx) => {
+      if (!tx || isSimple) return;
+      const bucket = getTxBucket(tx);
+      const badge = el.querySelector('span.rounded-full');
+      if (!badge) return;
+      if (bucket === 'saving') {
+        const datePart = badge.textContent.includes('•') ? ' • ' + badge.textContent.split('•').slice(1).join('•').trim() : '';
+        badge.textContent = 'Tích lũy' + datePart;
+        badge.style.background = 'rgba(56,189,248,0.18)';
+        badge.style.color = '#38bdf8';
+        const amtInp = el.querySelector('input[data-inline-amount]');
+        if (amtInp) amtInp.style.color = '#38bdf8';
+      } else if (bucket === 'invest') {
+        const datePart = badge.textContent.includes('•') ? ' • ' + badge.textContent.split('•').slice(1).join('•').trim() : '';
+        badge.textContent = 'Đầu tư' + datePart;
+        badge.style.background = 'rgba(168,85,247,0.20)';
+        badge.style.color = '#c084fc';
+        const amtInp = el.querySelector('input[data-inline-amount]');
+        if (amtInp) amtInp.style.color = '#c084fc';
+      }
+    };
+
     const applyFilter = (nodes) => {
       nodes.forEach((el) => {
-        if (!isSimple) {
+        const sel = el.querySelector('select[data-inline-cat]');
+        if (!sel) {
           el.style.removeProperty('display');
           return;
         }
-        const txt = normVi(el.textContent || '');
-        const sensitive =
-          txt.includes('tiet kiem') ||
-          txt.includes('dau tu') ||
-          txt.includes('quy den') ||
-          txt.includes('tay trai') ||
-          txt.includes('co tuc') ||
-          txt.includes('hu 365') ||
-          txt.includes('bitcoin') ||
-          txt.includes('chung khoan');
-        if (sensitive) {
+        const id = String(sel.getAttribute('data-inline-cat') || '');
+        const tx = getTxById(id);
+
+        // Date filter applies in BOTH simple and full mode!
+        if (txDateFilter && tx && toIsoDate(tx.date) !== txDateFilter) {
           el.style.display = 'none';
           return;
         }
-        if (period !== 'ALL' && period !== 'TODAY' && period !== 'WEEK') {
-          const mVn = txt.match(/\b\d{1,2}\/(\d{1,2})(?:\/\d{2,4})?\b/);
-          const mIso = txt.match(/\b\d{4}-(\d{1,2})-\d{1,2}\b/);
-          const rm = mIso ? parseInt(mIso[1], 10) : (mVn ? parseInt(mVn[1], 10) : 0);
-          if (rm >= 1 && rm <= 12 && rm !== curMonth) {
+
+        // In Simple mode, check the ACTUAL tx category/type — NEVER el.textContent (which contains <option>Tiết kiệm</option>!)
+        if (isSimple && tx) {
+          if (tx.type === 'expense' && !isExpenseVisibleInSimple(tx)) {
+            el.style.display = 'none';
+            return;
+          }
+          if (tx.type === 'income' && !isMainIncomeTx(tx)) {
             el.style.display = 'none';
             return;
           }
         }
+
+        const bucket = tx ? getTxBucket(tx) : 'expense';
+        if (!isSimple && txAccumOnly && bucket !== 'saving' && bucket !== 'invest') {
+          el.style.display = 'none';
+          return;
+        }
+
         el.style.removeProperty('display');
+        styleRowBadge(el, tx);
+        if (tx && !countedIds.has(id)) {
+          countedIds.add(id);
+          visCount++;
+          const amt = Number(tx.amount) || 0;
+          if (bucket === 'income') visInc += amt;
+          else if (bucket === 'saving') visSave += amt;
+          else if (bucket === 'invest') visInvest += amt;
+          else visExp += amt;
+        }
       });
     };
-    const tbody = document.getElementById('tx-tbody') || document.getElementById('tx-table-body');
+
     if (tbody) applyFilter(tbody.querySelectorAll('tr'));
-    const mobList = document.getElementById('tx-mobile-list');
     if (mobList) applyFilter(Array.from(mobList.children));
+
+    // Update visible count & live total summary line (in BOTH Simple and Full mode)
+    const countEl = document.getElementById('tx-summary-count');
+    if (countEl) {
+      const label = txDateFilter ? `Ngày ${fmtShortVnDate(txDateFilter)}` : 'Kỳ hiện tại';
+      countEl.textContent = `Hiển thị ${visCount} giao dịch (${label})`;
+    }
+    const daySum = (bar || document).querySelector('#qltc-tx-day-summary');
+    if (daySum) {
+      const visAccum = visSave + visInvest;
+      const net = visInc - visExp - visAccum;
+      const netCol = net >= 0 ? '#38bdf8' : '#f59e0b';
+      const showPrefix = txDateFilter ? `Tổng ngày ${fmtShortVnDate(txDateFilter)}:` : 'Tổng:';
+      const accumPart = !isSimple && (visAccum > 0 || txAccumOnly)
+        ? `<span style="opacity:0.45;">•</span>
+           <span class="money-val" style="color:#c084fc;" title="Tiết kiệm: ${fmtMoney(visSave)} • Đầu tư: ${fmtMoney(visInvest)}">Tích lũy ${fmtMoney(visAccum)}</span>`
+        : '';
+      daySum.innerHTML = `
+        <span style="opacity:0.78;">${showPrefix}</span>
+        <span class="money-val" style="color:#10b981;">Thu +${fmtMoney(visInc)}</span>
+        <span style="opacity:0.45;">•</span>
+        <span class="money-val" style="color:#fb7185;">Chi tiêu -${fmtMoney(visExp)}</span>
+        ${accumPart}
+        <span style="opacity:0.45;">•</span>
+        <span class="money-val" style="color:${netCol};">Còn ${net >= 0 ? '+' : ''}${fmtMoney(net)}</span>
+      `;
+    }
   }
 
   // ---------- SIMPLE DASHBOARD UI ----------
@@ -571,17 +844,18 @@
 
     const renderMiniList = (arr, isInc) => {
       if (!arr.length) {
-        return `<div style="font-size:12px;opacity:0.68;padding:6px 0;">${isInc ? 'Chưa có khoản thu chính.' : 'Chưa có khoản chi tiêu.'}</div>`;
+        return `<div style="font-size:12px;opacity:0.68;padding:6px 0;">${isInc ? 'Chưa có khoản thu phù hợp.' : 'Chưa có khoản chi phù hợp.'}</div>`;
       }
       const sign = isInc ? '+' : '-';
       const color = isInc ? '#10b981' : '#f43f5e';
       return arr.map((t) => {
         const label = t.note || t.description || t.category || (isInc ? 'Thu nhập chính' : 'Chi tiêu');
+        const tsLabel = formatTxTimeLabel(t);
         return `
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid rgba(148,163,184,0.12);font-size:12px;">
             <div style="min-width:0;">
               <div style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(label)}</div>
-              <div style="font-size:10.5px;opacity:0.65;">${esc(t.category || '')} ${t.date ? '• ' + esc(t.date) : ''}</div>
+              <div style="font-size:10.5px;opacity:0.65;">${esc(t.category || '')} ${tsLabel ? '• ' + esc(tsLabel) : ''}</div>
             </div>
             <strong class="money-val" style="color:${color};white-space:nowrap;">${sign}${fmtMoney(t.amount)}</strong>
           </div>`;
@@ -589,6 +863,11 @@
     };
     const inListHtml = renderMiniList(d.recentIn, true);
     const outListHtml = renderMiniList(d.recentOut, false);
+    const sdToday = getVnTodayStr();
+    const sdYest = getVnYesterdayStr();
+    const sdChip = (active) =>
+      `padding:4px 9px;border-radius:999px;border:1px solid ${active ? '#10b981' : 'rgba(148,163,184,0.3)'};background:${active ? 'rgba(16,185,129,0.2)' : 'rgba(30,41,59,0.45)'};color:${active ? '#34d399' : 'inherit'};font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap;`;
+    const sdNet = d.recentInTotal - d.recentOutTotal;
 
     box.innerHTML = `
       <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
@@ -630,17 +909,37 @@
           ${catHtml}
         </div>
         <div class="qltc-sd-panel">
-          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
-            <div style="font-size:13px;font-weight:800;">Ghi chép gần đây (tách riêng)</div>
+          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
+            <div style="font-size:13px;font-weight:800;">Ghi chép gần đây (mới nhất → cũ nhất)</div>
             <button id="qltc-sd-more-btn" type="button" style="background:none;border:none;color:#38bdf8;font-size:11.5px;font-weight:700;cursor:pointer;">Xem tất cả →</button>
           </div>
+          <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:8px;font-size:11px;">
+            <button type="button" data-qsd-d="" style="${sdChip(!sdDateFilter)}">Tất cả</button>
+            <button type="button" data-qsd-d="${sdToday}" style="${sdChip(sdDateFilter === sdToday)}">Hôm nay</button>
+            <button type="button" data-qsd-d="${sdYest}" style="${sdChip(sdDateFilter === sdYest)}">Hôm qua</button>
+            <input id="qltc-sd-date-input" type="date" value="${esc(sdDateFilter)}" style="padding:3px 7px;border-radius:8px;border:1px solid rgba(148,163,184,0.35);background:rgba(15,23,42,0.85);color:#f8fafc;font-size:11px;font-weight:600;" />
+          </div>
+          ${sdDateFilter ? `
+            <div style="padding:7px 10px;border-radius:10px;background:rgba(56,189,248,0.1);border:1px solid rgba(56,189,248,0.28);margin-bottom:8px;font-size:11.5px;font-weight:700;display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+              <span>Tổng ngày ${fmtShortVnDate(sdDateFilter)}:</span>
+              <span class="money-val" style="color:#10b981;">Thu +${fmtMoney(d.recentInTotal)}</span>
+              <span class="money-val" style="color:#fb7185;">Chi -${fmtMoney(d.recentOutTotal)}</span>
+              <span class="money-val" style="color:${sdNet >= 0 ? '#38bdf8' : '#f59e0b'};">Còn ${sdNet >= 0 ? '+' : ''}${fmtMoney(sdNet)}</span>
+            </div>
+          ` : ''}
           <div class="qltc-sd-split">
             <div style="padding:8px 10px;border-radius:12px;background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.22);">
-              <div style="font-size:11.5px;font-weight:800;color:#10b981;margin-bottom:4px;">➕ Thêm tiền vào (${d.recentIn.length})</div>
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px;">
+                <span style="font-size:11.5px;font-weight:800;color:#10b981;">➕ Thêm tiền vào (${d.recentInAllCount})</span>
+                <span class="money-val" style="font-size:11px;font-weight:800;color:#10b981;">+${fmtMoney(d.recentInTotal)}</span>
+              </div>
               ${inListHtml}
             </div>
             <div style="padding:8px 10px;border-radius:12px;background:rgba(244,63,94,0.08);border:1px solid rgba(244,63,94,0.22);">
-              <div style="font-size:11.5px;font-weight:800;color:#f43f5e;margin-bottom:4px;">➖ Bớt tiền ra (${d.recentOut.length})</div>
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px;">
+                <span style="font-size:11.5px;font-weight:800;color:#f43f5e;">➖ Bớt tiền ra (${d.recentOutAllCount})</span>
+                <span class="money-val" style="font-size:11px;font-weight:800;color:#f43f5e;">-${fmtMoney(d.recentOutTotal)}</span>
+              </div>
               ${outListHtml}
             </div>
           </div>
@@ -663,6 +962,19 @@
     if (moreBtn) {
       moreBtn.addEventListener('click', () => {
         if (typeof window.switchView === 'function') window.switchView('transactions');
+      });
+    }
+    box.querySelectorAll('[data-qsd-d]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        sdDateFilter = btn.getAttribute('data-qsd-d') || '';
+        ensureSimpleDashboard();
+      });
+    });
+    const sdInp = box.querySelector('#qltc-sd-date-input');
+    if (sdInp) {
+      sdInp.addEventListener('change', (e) => {
+        sdDateFilter = e.target.value || '';
+        ensureSimpleDashboard();
       });
     }
   }
