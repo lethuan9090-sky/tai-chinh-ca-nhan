@@ -929,16 +929,16 @@
           ` : ''}
           <div class="qltc-sd-split">
             <div style="padding:8px 10px;border-radius:12px;background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.22);">
-              <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px;">
-                <span style="font-size:11.5px;font-weight:800;color:#10b981;">➕ Thêm tiền vào (${d.recentInAllCount})</span>
-                <span class="money-val" style="font-size:11px;font-weight:800;color:#10b981;">+${fmtMoney(d.recentInTotal)}</span>
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin:-8px -10px 8px;padding:9px 11px;border-radius:11px 11px 0 0;background:rgba(16,185,129,0.24);border-bottom:1.5px solid rgba(110,231,183,0.48);">
+                <span style="font-size:13px;font-weight:800;color:#ecfdf5;">➕ Thêm tiền vào (${d.recentInAllCount})</span>
+                <span class="money-val" style="font-size:15.5px;font-weight:900;color:#fde047;letter-spacing:0.2px;font-variant-numeric:tabular-nums;white-space:nowrap;">+${fmtMoney(d.recentInTotal)}</span>
               </div>
               ${inListHtml}
             </div>
             <div style="padding:8px 10px;border-radius:12px;background:rgba(244,63,94,0.08);border:1px solid rgba(244,63,94,0.22);">
-              <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px;">
-                <span style="font-size:11.5px;font-weight:800;color:#f43f5e;">➖ Bớt tiền ra (${d.recentOutAllCount})</span>
-                <span class="money-val" style="font-size:11px;font-weight:800;color:#f43f5e;">-${fmtMoney(d.recentOutTotal)}</span>
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin:-8px -10px 8px;padding:9px 11px;border-radius:11px 11px 0 0;background:rgba(244,63,94,0.24);border-bottom:1.5px solid rgba(253,164,175,0.48);">
+                <span style="font-size:13px;font-weight:800;color:#fff1f2;">➖ Bớt tiền ra (${d.recentOutAllCount})</span>
+                <span class="money-val" style="font-size:15.5px;font-weight:900;color:#fde047;letter-spacing:0.2px;font-variant-numeric:tabular-nums;white-space:nowrap;">-${fmtMoney(d.recentOutTotal)}</span>
               </div>
               ${outListHtml}
             </div>
