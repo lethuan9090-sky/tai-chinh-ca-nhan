@@ -1,0 +1,948 @@
+(function () {
+  const VAULT_KEY = 'qltc_vault_cfg_v1';
+  const SESSION_MODE_KEY = 'qltc_display_mode_session_v1'; // 'simple' | 'full'
+  const AUTO_LOCK_MS = 2 * 60 * 1000; // 2 minutes in background
+
+  let bgHiddenAt = 0;
+
+  function esc(s) {
+    return String(s || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function normVi(s) {
+    return String(s || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/đ/g, 'd')
+      .replace(/Đ/g, 'D')
+      .toLowerCase()
+      .trim();
+  }
+
+  function fmtMoney(n) {
+    const num = Math.round(Number(n) || 0);
+    if (typeof window.formatVND === 'function') return window.formatVND(num);
+    return num.toLocaleString('vi-VN') + ' ₫';
+  }
+
+  function notify(msg, type = 'info') {
+    if (typeof window.showToast === 'function') window.showToast(msg, type);
+    else alert(msg);
+  }
+
+  // ---------- PASSWORD HASHING (CLIENT-SIDE) ----------
+  function loadCfg() {
+    try {
+      const raw = localStorage.getItem(VAULT_KEY);
+      if (!raw) return null;
+      const obj = JSON.parse(raw);
+      return obj && typeof obj === 'object' ? obj : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function saveCfg(cfg) {
+    try {
+      if (!cfg) localStorage.removeItem(VAULT_KEY);
+      else localStorage.setItem(VAULT_KEY, JSON.stringify(cfg));
+    } catch (_) {}
+  }
+
+  function hasPassword() {
+    const c = loadCfg();
+    return Boolean(c && c.hash && c.salt);
+  }
+
+  function isAutoLockEnabled() {
+    const c = loadCfg();
+    return !c || c.autoLock !== false;
+  }
+
+  function randomSalt() {
+    const chars = 'abcdef0123456789';
+    let s = '';
+    for (let i = 0; i < 16; i++) s += chars[Math.floor(Math.random() * chars.length)];
+    return s;
+  }
+
+  function fallbackHash(str) {
+    let h1 = 0xdeadbeef ^ str.length;
+    let h2 = 0x41c6ce57 ^ str.length;
+    for (let i = 0; i < str.length; i++) {
+      const ch = str.charCodeAt(i);
+      h1 = Math.imul(h1 ^ ch, 2654435761);
+      h2 = Math.imul(h2 ^ ch, 1597334677);
+    }
+    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+    h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+    return (h2 >>> 0).toString(16).padStart(8, '0') + (h1 >>> 0).toString(16).padStart(8, '0');
+  }
+
+  async function hashPin(pin, salt) {
+    const input = `${salt}::qltc2026::${pin}`;
+    try {
+      if (window.crypto && window.crypto.subtle) {
+        const buf = new TextEncoder().encode(input);
+        const digest = await window.crypto.subtle.digest('SHA-256', buf);
+        return Array.from(new Uint8Array(digest))
+          .map((b) => b.toString(16).padStart(2, '0'))
+          .join('');
+      }
+    } catch (_) {}
+    return fallbackHash(input);
+  }
+
+  async function verifyPin(pin) {
+    const c = loadCfg();
+    if (!c || !c.hash || !c.salt) return false;
+    const h = await hashPin(String(pin || ''), c.salt);
+    return h === c.hash;
+  }
+
+  // ---------- MODE STATE (DEFAULT: SIMPLE) ----------
+  function getMode() {
+    try {
+      const m = sessionStorage.getItem(SESSION_MODE_KEY);
+      if (m === 'full') return 'full';
+    } catch (_) {}
+    return 'simple';
+  }
+
+  function setMode(mode) {
+    const next = mode === 'full' ? 'full' : 'simple';
+    try { sessionStorage.setItem(SESSION_MODE_KEY, next); } catch (_) {}
+    applyModeUI();
+  }
+
+  // ---------- FILTERING FOR SIMPLE MODE ----------
+  function getCurrentMonthNum() {
+    const sel = document.getElementById('global-month-select') || document.getElementById('tx-filter-month');
+    if (sel && sel.value && sel.value !== 'ALL') {
+      const m = parseInt(String(sel.value).replace(/\D/g, ''), 10);
+      if (m >= 1 && m <= 12) return m;
+    }
+    const s = (window.appState && window.appState.settings) || {};
+    if (s.selectedMonth >= 1 && s.selectedMonth <= 12) return Number(s.selectedMonth);
+    return new Date().getMonth() + 1;
+  }
+
+  function getTxMonth(tx) {
+    if (!tx) return 0;
+    if (tx.month) {
+      const m = parseInt(String(tx.month).replace(/\D/g, ''), 10);
+      if (m >= 1 && m <= 12) return m;
+    }
+    const d = String(tx.date || '');
+    const mIso = d.match(/^\d{4}-(\d{1,2})-/);
+    if (mIso) return parseInt(mIso[1], 10);
+    const mVn = d.match(/^\d{1,2}\/(\d{1,2})\//);
+    if (mVn) return parseInt(mVn[1], 10);
+    return 0;
+  }
+
+  function isMainIncomeTx(tx) {
+    if (!tx || tx.type !== 'income') return false;
+    const cat = normVi(tx.category);
+    const note = normVi(tx.note || tx.description || tx.title || '');
+    // Exclude clearly hidden/private income labels
+    if (
+      cat.includes('quy den') ||
+      cat.includes('tay trai') ||
+      cat.includes('dau tu') ||
+      cat.includes('co tuc') ||
+      cat.includes('lai tiet kiem') ||
+      cat.includes('tiet kiem')
+    ) return false;
+    // Allow main income: Lương, Bán hàng
+    return (
+      cat.includes('luong') ||
+      cat.includes('ban hang') ||
+      cat === 'l' ||
+      cat === 'bh' ||
+      cat.includes('salary') ||
+      note.includes('luong')
+    );
+  }
+
+  function isExpenseVisibleInSimple(tx) {
+    if (!tx || tx.type !== 'expense') return false;
+    const cat = normVi(tx.category);
+    // Hide saving/investment/secret stash transfers
+    if (
+      cat.includes('tiet kiem') ||
+      cat.includes('dau tu') ||
+      cat.includes('quy den') ||
+      cat.includes('hu 365') ||
+      cat.includes('chung khoan') ||
+      cat.includes('vang') ||
+      cat.includes('crypto') ||
+      cat.includes('bitcoin')
+    ) return false;
+    return true;
+  }
+
+  function getSimpleMonthData() {
+    const m = getCurrentMonthNum();
+    const all = (window.appState && Array.isArray(window.appState.transactions))
+      ? window.appState.transactions
+      : [];
+    const monthTxs = all.filter((tx) => getTxMonth(tx) === m);
+    const mainIn = monthTxs.filter(isMainIncomeTx);
+    const exp = monthTxs.filter(isExpenseVisibleInSimple);
+    const totalIn = mainIn.reduce((s, t) => s + (Number(t.amount) || 0), 0);
+    const totalExp = exp.reduce((s, t) => s + (Number(t.amount) || 0), 0);
+
+    const catMap = {};
+    exp.forEach((t) => {
+      const k = String(t.category || 'Chi tiêu khác').trim();
+      catMap[k] = (catMap[k] || 0) + (Number(t.amount) || 0);
+    });
+    const topCats = Object.entries(catMap)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 6);
+
+    const recent = [...mainIn, ...exp]
+      .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))
+      .slice(0, 12);
+
+    return { month: m, totalIn, totalExp, remain: totalIn - totalExp, topCats, recent };
+  }
+
+  // ---------- STYLES ----------
+  function injectStyles() {
+    if (document.getElementById('qltc-vault-css')) return;
+    const st = document.createElement('style');
+    st.id = 'qltc-vault-css';
+    st.textContent = `
+      /* Prevent hover-to-peek leak on blurred numbers */
+      body.privacy-on .money-val:hover {
+        filter: blur(6px) !important;
+      }
+
+      /* SIMPLE MODE: Hide sensitive sections cleanly */
+      html.qltc-simple-mode #view-dashboard > :not(#qltc-simple-dashboard),
+      html.qltc-simple-mode .side-nav-item[data-nav="jar365"],
+      html.qltc-simple-mode .side-nav-item[data-nav="budget"],
+      html.qltc-simple-mode .side-nav-item[data-nav="gmail"],
+      html.qltc-simple-mode .mob-nav-item[data-nav="budget"],
+      html.qltc-simple-mode #view-assets > .rounded-2xl:has(h3 [data-lucide="landmark"]),
+      html.qltc-simple-mode #qltc-assets-card-hide-flag {
+        display: none !important;
+      }
+
+      /* Fallback hiding for sidebar yearly goal / side income cards via JS class */
+      html.qltc-simple-mode .qltc-vault-sensitive {
+        display: none !important;
+      }
+
+      /* Show simple dashboard only in simple mode */
+      #qltc-simple-dashboard {
+        display: none;
+      }
+      html.qltc-simple-mode #qltc-simple-dashboard {
+        display: block;
+      }
+
+      .qltc-sd-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 12px;
+      }
+      @media (max-width: 720px) {
+        .qltc-sd-grid {
+          grid-template-columns: 1fr;
+        }
+      }
+      .qltc-sd-kpi {
+        border-radius: 18px;
+        padding: 16px 18px;
+        border: 1px solid rgba(148,163,184,0.22);
+        background: rgba(15,23,42,0.72);
+        color: #f8fafc;
+      }
+      html[data-qltc-theme="light"] .qltc-sd-kpi,
+      html[data-qltc-theme="rose"] .qltc-sd-kpi {
+        background: #ffffff;
+        color: #0f172a;
+        border-color: #e2e8f0;
+      }
+      .qltc-sd-panel {
+        border-radius: 18px;
+        padding: 16px 18px;
+        border: 1px solid rgba(148,163,184,0.22);
+        background: rgba(15,23,42,0.68);
+        color: #f8fafc;
+      }
+      html[data-qltc-theme="light"] .qltc-sd-panel,
+      html[data-qltc-theme="rose"] .qltc-sd-panel {
+        background: #ffffff;
+        color: #0f172a;
+        border-color: #e2e8f0;
+      }
+      .qltc-sd-cols {
+        display: grid;
+        grid-template-columns: 1.1fr 1.4fr;
+        gap: 12px;
+        margin-top: 12px;
+      }
+      @media (max-width: 820px) {
+        .qltc-sd-cols {
+          grid-template-columns: 1fr;
+        }
+      }
+      .qltc-sd-bar-bg {
+        height: 7px;
+        border-radius: 999px;
+        background: rgba(148,163,184,0.2);
+        overflow: hidden;
+        margin-top: 4px;
+      }
+      .qltc-sd-bar-fill {
+        height: 100%;
+        border-radius: 999px;
+        background: linear-gradient(90deg, #10b981, #06b6d4);
+      }
+      .qltc-vault-discreet-link {
+        margin-top: 18px;
+        padding: 12px 14px;
+        border-radius: 12px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        font-size: 12px;
+        color: rgba(148,163,184,0.78);
+        background: transparent;
+        border: 1px dashed rgba(148,163,184,0.22);
+        cursor: pointer;
+        width: 100%;
+        text-align: left;
+        transition: opacity .15s ease, border-color .15s ease;
+      }
+      .qltc-vault-discreet-link:hover {
+        border-color: rgba(148,163,184,0.45);
+        color: rgba(203,213,225,0.95);
+      }
+      html[data-qltc-theme="light"] .qltc-vault-discreet-link,
+      html[data-qltc-theme="rose"] .qltc-vault-discreet-link {
+        color: #64748b;
+        border-color: #cbd5e1;
+      }
+      #qltc-vault-modal-backdrop {
+        position: fixed;
+        inset: 0;
+        background: rgba(2,6,23,0.72);
+        backdrop-filter: blur(6px);
+        display: none;
+        align-items: center;
+        justify-content: center;
+        z-index: 99999;
+        padding: 16px;
+      }
+      #qltc-vault-modal-backdrop.open {
+        display: flex;
+      }
+      .qltc-vault-modal {
+        width: 100%;
+        max-width: 390px;
+        border-radius: 20px;
+        padding: 20px;
+        background: #0f172a;
+        color: #f8fafc;
+        border: 1px solid rgba(148,163,184,0.28);
+        box-shadow: 0 24px 60px rgba(0,0,0,0.55);
+      }
+      html[data-qltc-theme="light"] .qltc-vault-modal,
+      html[data-qltc-theme="rose"] .qltc-vault-modal {
+        background: #ffffff;
+        color: #0f172a;
+        border-color: #cbd5e1;
+      }
+      .qltc-vault-input {
+        width: 100%;
+        padding: 10px 12px;
+        border-radius: 12px;
+        border: 1px solid rgba(148,163,184,0.35);
+        background: rgba(30,41,59,0.55);
+        color: inherit;
+        font-size: 14px;
+        outline: none;
+        margin-top: 6px;
+      }
+      html[data-qltc-theme="light"] .qltc-vault-input,
+      html[data-qltc-theme="rose"] .qltc-vault-input {
+        background: #f8fafc;
+      }
+      .qltc-vault-btn {
+        padding: 10px 14px;
+        border-radius: 12px;
+        border: none;
+        font-size: 13px;
+        font-weight: 700;
+        cursor: pointer;
+        transition: transform .12s ease, opacity .15s ease;
+      }
+      .qltc-vault-btn:active { transform: scale(0.96); }
+      .qltc-vault-full-bar {
+        display: none;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 8px 12px;
+        border-radius: 12px;
+        background: rgba(16,185,129,0.12);
+        border: 1px solid rgba(16,185,129,0.32);
+        font-size: 12px;
+        margin-bottom: 10px;
+      }
+      html:not(.qltc-simple-mode) .qltc-vault-full-bar {
+        display: flex;
+      }
+    `;
+    document.head.appendChild(st);
+  }
+
+  // ---------- MARK SENSITIVE SIDEBAR/ASSET BLOCKS ----------
+  function markSensitiveBlocks() {
+    // Sidebar yearly goal & side income cards
+    const side = document.getElementById('sidebar');
+    if (side) {
+      side.querySelectorAll('div, section').forEach((el) => {
+        if (el.children.length > 6) return;
+        const txt = (el.textContent || '').trim();
+        if (
+          (txt.includes('Mục tiêu năm') && txt.includes('TK+ĐT') && el.offsetHeight > 28 && el.offsetHeight < 180) ||
+          (txt.includes('Thu nhập tay trái') && el.offsetHeight > 28 && el.offsetHeight < 180)
+        ) {
+          el.classList.add('qltc-vault-sensitive');
+        }
+      });
+    }
+
+    // "Danh mục tài sản sở hữu" card inside #view-assets
+    const assetsView = document.getElementById('view-assets');
+    if (assetsView) {
+      assetsView.querySelectorAll('h3').forEach((h) => {
+        if ((h.textContent || '').includes('Danh mục tài sản sở hữu')) {
+          const card = h.closest('.rounded-2xl') || h.parentElement.parentElement;
+          if (card) card.classList.add('qltc-vault-sensitive');
+        }
+      });
+    }
+
+    // Top-right quick-add / "Tài sản" references inside #view-transactions stay clean by filtering rows
+    filterTransactionsTableForSimple();
+  }
+
+  function filterTransactionsTableForSimple() {
+    const tbody = document.getElementById('tx-table-body');
+    if (!tbody) return;
+    const isSimple = getMode() === 'simple';
+    const curMonth = getCurrentMonthNum();
+    const rows = tbody.querySelectorAll('tr');
+    rows.forEach((tr) => {
+      if (!isSimple) {
+        tr.style.removeProperty('display');
+        return;
+      }
+      const txt = normVi(tr.textContent || '');
+      const sensitive =
+        txt.includes('tiet kiem') ||
+        txt.includes('dau tu') ||
+        txt.includes('quy den') ||
+        txt.includes('tay trai') ||
+        txt.includes('co tuc') ||
+        txt.includes('hu 365') ||
+        txt.includes('bitcoin') ||
+        txt.includes('chung khoan');
+      // Hide sensitive rows in simple mode
+      if (sensitive) {
+        tr.style.display = 'none';
+        return;
+      }
+      // Hide other months if row explicitly shows dd/mm or yyyy-mm
+      const mVn = txt.match(/\b\d{1,2}\/(\d{1,2})(?:\/\d{2,4})?\b/);
+      const mIso = txt.match(/\b\d{4}-(\d{1,2})-\d{1,2}\b/);
+      const rm = mIso ? parseInt(mIso[1], 10) : (mVn ? parseInt(mVn[1], 10) : 0);
+      if (rm >= 1 && rm <= 12 && rm !== curMonth) {
+        tr.style.display = 'none';
+      } else {
+        tr.style.removeProperty('display');
+      }
+    });
+  }
+
+  // ---------- SIMPLE DASHBOARD UI ----------
+  function ensureSimpleDashboard() {
+    const dash = document.getElementById('view-dashboard');
+    if (!dash) return;
+    let box = document.getElementById('qltc-simple-dashboard');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'qltc-simple-dashboard';
+      dash.insertBefore(box, dash.firstChild);
+    }
+
+    const d = getSimpleMonthData();
+    const maxCat = d.topCats.length ? d.topCats[0][1] : 1;
+
+    const catHtml = d.topCats.length
+      ? d.topCats
+          .map(([name, val]) => {
+            const pct = Math.min(100, Math.round((val / maxCat) * 100));
+            return `
+              <div style="margin-bottom:10px;">
+                <div style="display:flex;justify-content:space-between;font-size:12.5px;gap:8px;">
+                  <span>${esc(name)}</span>
+                  <strong class="money-val">${fmtMoney(val)}</strong>
+                </div>
+                <div class="qltc-sd-bar-bg"><div class="qltc-sd-bar-fill" style="width:${pct}%;"></div></div>
+              </div>`;
+          })
+          .join('')
+      : '<div style="font-size:12.5px;opacity:0.7;">Chưa có chi tiêu nào trong tháng này.</div>';
+
+    const txHtml = d.recent.length
+      ? d.recent
+          .map((t) => {
+            const isInc = t.type === 'income';
+            const sign = isInc ? '+' : '-';
+            const color = isInc ? '#10b981' : '#f43f5e';
+            const label = t.note || t.description || t.category || (isInc ? 'Thu nhập chính' : 'Chi tiêu');
+            return `
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid rgba(148,163,184,0.14);font-size:12.5px;">
+                <div style="min-width:0;">
+                  <div style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(label)}</div>
+                  <div style="font-size:11px;opacity:0.65;">${esc(t.category || '')} ${t.date ? '• ' + esc(t.date) : ''}</div>
+                </div>
+                <strong class="money-val" style="color:${color};white-space:nowrap;">${sign}${fmtMoney(t.amount)}</strong>
+              </div>`;
+          })
+          .join('')
+      : '<div style="font-size:12.5px;opacity:0.7;">Chưa có giao dịch Thu chính / Chi tiêu trong tháng.</div>';
+
+    box.innerHTML = `
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
+        <div>
+          <div style="font-size:18px;font-weight:800;">Thu &amp; Chi Tháng ${d.month}</div>
+          <div style="font-size:12px;opacity:0.72;">Chế độ rút gọn — chỉ hiển thị thu nhập chính và chi tiêu trong tháng.</div>
+        </div>
+        <button id="qltc-sd-add-btn" type="button" class="qltc-vault-btn" style="background:#10b981;color:#fff;">+ Thêm Thu / Chi</button>
+      </div>
+
+      <div class="qltc-sd-grid">
+        <div class="qltc-sd-kpi">
+          <div style="font-size:11.5px;opacity:0.72;font-weight:600;">Thu nhập chính (Lương / Bán hàng)</div>
+          <div class="money-val" style="font-size:22px;font-weight:800;color:#10b981;margin-top:4px;">${fmtMoney(d.totalIn)}</div>
+        </div>
+        <div class="qltc-sd-kpi">
+          <div style="font-size:11.5px;opacity:0.72;font-weight:600;">Chi tiêu tháng ${d.month}</div>
+          <div class="money-val" style="font-size:22px;font-weight:800;color:#f43f5e;margin-top:4px;">${fmtMoney(d.totalExp)}</div>
+        </div>
+        <div class="qltc-sd-kpi">
+          <div style="font-size:11.5px;opacity:0.72;font-weight:600;">Còn lại trong tháng</div>
+          <div class="money-val" style="font-size:22px;font-weight:800;color:${d.remain >= 0 ? '#38bdf8' : '#f59e0b'};margin-top:4px;">${fmtMoney(d.remain)}</div>
+        </div>
+      </div>
+
+      <div class="qltc-sd-cols">
+        <div class="qltc-sd-panel">
+          <div style="font-size:13.5px;font-weight:800;margin-bottom:10px;">Chi tiêu chính tháng ${d.month}</div>
+          ${catHtml}
+        </div>
+        <div class="qltc-sd-panel">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
+            <div style="font-size:13.5px;font-weight:800;">Ghi chép gần đây</div>
+            <button id="qltc-sd-more-btn" type="button" style="background:none;border:none;color:#38bdf8;font-size:12px;font-weight:700;cursor:pointer;">Xem tất cả →</button>
+          </div>
+          ${txHtml}
+        </div>
+      </div>
+    `;
+
+    const addBtn = box.querySelector('#qltc-sd-add-btn');
+    if (addBtn) {
+      addBtn.addEventListener('click', () => {
+        if (typeof window.openTransactionModal === 'function') window.openTransactionModal();
+        else {
+          const btn = document.getElementById('btn-add-tx') || document.querySelector('[onclick*="openTransactionModal"]');
+          if (btn) btn.click();
+        }
+      });
+    }
+    const moreBtn = box.querySelector('#qltc-sd-more-btn');
+    if (moreBtn) {
+      moreBtn.addEventListener('click', () => {
+        if (typeof window.switchView === 'function') window.switchView('transactions');
+      });
+    }
+  }
+
+  // ---------- QUICK-LOCK BAR IN FULL MODE ----------
+  function ensureFullModeBar() {
+    const dash = document.getElementById('view-dashboard');
+    if (!dash || document.getElementById('qltc-vault-full-bar')) return;
+    const bar = document.createElement('div');
+    bar.id = 'qltc-vault-full-bar';
+    bar.className = 'qltc-vault-full-bar';
+    bar.innerHTML = `
+      <span>Đang mở <strong>Chế độ đầy đủ</strong> (hiển thị tài sản, tiết kiệm &amp; đầu tư)</span>
+      <button id="qltc-vault-quick-lock" type="button" class="qltc-vault-btn" style="padding:5px 10px;font-size:11.5px;background:#0f172a;color:#f8fafc;border:1px solid rgba(148,163,184,0.35);">Thu gọn lại</button>
+    `;
+    dash.insertBefore(bar, dash.firstChild);
+    bar.querySelector('#qltc-vault-quick-lock').addEventListener('click', () => {
+      setMode('simple');
+      notify('Đã quay về Chế độ rút gọn.', 'info');
+    });
+  }
+
+  // ---------- DISCREET ENTRY IN SETTINGS (#view-assets) ----------
+  function ensureDiscreetEntry() {
+    const viewAssets = document.getElementById('view-assets');
+    if (!viewAssets || document.getElementById('qltc-vault-entry-btn')) return;
+    const btn = document.createElement('button');
+    btn.id = 'qltc-vault-entry-btn';
+    btn.type = 'button';
+    btn.className = 'qltc-vault-discreet-link';
+    btn.innerHTML = `
+      <span>Tùy chọn hiển thị nâng cao</span>
+      <span id="qltc-vault-entry-state" style="font-size:11px;opacity:0.75;">Rút gọn</span>
+    `;
+    btn.addEventListener('click', () => openVaultModal('mode'));
+    viewAssets.appendChild(btn);
+  }
+
+  function applyModeUI() {
+    const mode = getMode();
+    document.documentElement.classList.toggle('qltc-simple-mode', mode === 'simple');
+    const st = document.getElementById('qltc-vault-entry-state');
+    if (st) st.textContent = mode === 'full' ? 'Đầy đủ' : 'Rút gọn';
+    ensureSimpleDashboard();
+    markSensitiveBlocks();
+  }
+
+  // ---------- MODAL ----------
+  function ensureModal() {
+    let bd = document.getElementById('qltc-vault-modal-backdrop');
+    if (bd) return bd;
+    bd = document.createElement('div');
+    bd.id = 'qltc-vault-modal-backdrop';
+    bd.innerHTML = `<div class="qltc-vault-modal" id="qltc-vault-modal-body"></div>`;
+    bd.addEventListener('click', (e) => {
+      if (e.target === bd) closeVaultModal();
+    });
+    document.body.appendChild(bd);
+    return bd;
+  }
+
+  function closeVaultModal() {
+    const bd = document.getElementById('qltc-vault-modal-backdrop');
+    if (bd) bd.classList.remove('open');
+  }
+
+  // purpose: 'mode' | 'unhide-eye'
+  function openVaultModal(purpose) {
+    const bd = ensureModal();
+    const body = document.getElementById('qltc-vault-modal-body');
+    const configured = hasPassword();
+    const mode = getMode();
+
+    if (!configured) {
+      // First-time setup
+      body.innerHTML = `
+        <div style="font-size:16px;font-weight:800;">Thiết lập mật khẩu hiển thị</div>
+        <div style="font-size:12px;opacity:0.78;margin-top:4px;line-height:1.5;">
+          Dùng để mở <strong>Chế độ đầy đủ</strong> (tài sản, tiết kiệm, đầu tư) và mở lại số tiền khi bấm biểu tượng con mắt. Ẩn số tiền thì không cần mật khẩu.
+        </div>
+        <label style="display:block;font-size:12px;font-weight:600;margin-top:12px;">Tạo mật khẩu / mã PIN (tối thiểu 4 ký tự)</label>
+        <input id="qv-pin1" type="password" class="qltc-vault-input" placeholder="Nhập mã mới..." autocomplete="new-password" />
+        <label style="display:block;font-size:12px;font-weight:600;margin-top:10px;">Nhập lại mật khẩu</label>
+        <input id="qv-pin2" type="password" class="qltc-vault-input" placeholder="Xác nhận lại..." autocomplete="new-password" />
+        <div style="display:flex;gap:8px;margin-top:14px;">
+          <button id="qv-cancel" type="button" class="qltc-vault-btn" style="flex:1;background:rgba(148,163,184,0.2);color:inherit;">Hủy</button>
+          <button id="qv-save" type="button" class="qltc-vault-btn" style="flex:1.4;background:#10b981;color:#fff;">Lưu &amp; Mở đầy đủ</button>
+        </div>
+      `;
+      body.querySelector('#qv-cancel').addEventListener('click', closeVaultModal);
+      body.querySelector('#qv-save').addEventListener('click', async () => {
+        const p1 = (body.querySelector('#qv-pin1').value || '').trim();
+        const p2 = (body.querySelector('#qv-pin2').value || '').trim();
+        if (p1.length < 4) return notify('Mật khẩu cần tối thiểu 4 ký tự.', 'warn');
+        if (p1 !== p2) return notify('Hai lần nhập chưa khớp.', 'warn');
+        const salt = randomSalt();
+        const hash = await hashPin(p1, salt);
+        saveCfg({ salt, hash, autoLock: true });
+        closeVaultModal();
+        if (purpose === 'unhide-eye') {
+          revealMoneyNow();
+        } else {
+          setMode('full');
+          notify('Đã tạo mật khẩu và mở Chế độ đầy đủ.', 'success');
+        }
+      });
+      bd.classList.add('open');
+      setTimeout(() => body.querySelector('#qv-pin1')?.focus(), 60);
+      return;
+    }
+
+    if (purpose === 'mode' && mode === 'full') {
+      // Already in full mode: manage settings
+      const autoOn = isAutoLockEnabled();
+      body.innerHTML = `
+        <div style="font-size:16px;font-weight:800;">Tùy chọn hiển thị nâng cao</div>
+        <div style="font-size:12px;opacity:0.78;margin-top:4px;">Bạn đang ở <strong>Chế độ đầy đủ</strong>.</div>
+        <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;margin-top:12px;cursor:pointer;">
+          <input id="qv-autolock" type="checkbox" ${autoOn ? 'checked' : ''} />
+          <span>Tự về Rút gọn sau 2 phút thoát app / đổi tab</span>
+        </label>
+        <div style="display:flex;flex-direction:column;gap:8px;margin-top:14px;">
+          <button id="qv-lock-now" type="button" class="qltc-vault-btn" style="background:#10b981;color:#fff;">Thu gọn ngay (về Chế độ rút gọn)</button>
+          <button id="qv-change-pin" type="button" class="qltc-vault-btn" style="background:rgba(56,189,248,0.18);color:#38bdf8;border:1px solid rgba(56,189,248,0.4);">Đổi mật khẩu hiển thị</button>
+          <button id="qv-reset-pin" type="button" class="qltc-vault-btn" style="background:rgba(244,63,94,0.14);color:#fb7185;border:1px solid rgba(244,63,94,0.35);">Tắt bảo vệ bằng mật khẩu</button>
+          <button id="qv-cancel" type="button" class="qltc-vault-btn" style="background:rgba(148,163,184,0.18);color:inherit;">Đóng</button>
+        </div>
+      `;
+      body.querySelector('#qv-autolock').addEventListener('change', (e) => {
+        const c = loadCfg() || {};
+        c.autoLock = Boolean(e.target.checked);
+        saveCfg(c);
+        notify(c.autoLock ? 'Đã bật tự thu gọn sau 2 phút.' : 'Đã tắt tự thu gọn.', 'info');
+      });
+      body.querySelector('#qv-lock-now').addEventListener('click', () => {
+        closeVaultModal();
+        setMode('simple');
+        notify('Đã quay về Chế độ rút gọn.', 'info');
+      });
+      body.querySelector('#qv-change-pin').addEventListener('click', () => openChangePinModal());
+      body.querySelector('#qv-reset-pin').addEventListener('click', () => openResetPinModal());
+      body.querySelector('#qv-cancel').addEventListener('click', closeVaultModal);
+      bd.classList.add('open');
+      return;
+    }
+
+    // Verify password to unlock Full Mode or unhide Eye Icon
+    const title = purpose === 'unhide-eye' ? 'Nhập mật khẩu để hiện số tiền' : 'Nhập mật khẩu mở Chế độ đầy đủ';
+    const sub = purpose === 'unhide-eye'
+      ? 'Số tiền đang bị làm mờ. Bấm con mắt lần nữa để ẩn thì không cần mật khẩu.'
+      : 'Vui lòng xác nhận mật khẩu để xem tài sản, tiết kiệm và đầu tư.';
+
+    body.innerHTML = `
+      <div style="font-size:16px;font-weight:800;">${title}</div>
+      <div style="font-size:12px;opacity:0.78;margin-top:4px;line-height:1.45;">${sub}</div>
+      <input id="qv-pin-check" type="password" class="qltc-vault-input" placeholder="Nhập mật khẩu..." autocomplete="current-password" style="margin-top:12px;" />
+      <div id="qv-err" style="font-size:12px;color:#fb7185;margin-top:6px;min-height:16px;"></div>
+      <div style="display:flex;gap:8px;margin-top:10px;">
+        <button id="qv-cancel" type="button" class="qltc-vault-btn" style="flex:1;background:rgba(148,163,184,0.2);color:inherit;">Hủy</button>
+        <button id="qv-ok" type="button" class="qltc-vault-btn" style="flex:1.4;background:#10b981;color:#fff;">Xác nhận</button>
+      </div>
+    `;
+    const inp = body.querySelector('#qv-pin-check');
+    const errEl = body.querySelector('#qv-err');
+    const submit = async () => {
+      const val = (inp.value || '').trim();
+      const ok = await verifyPin(val);
+      if (!ok) {
+        errEl.textContent = 'Mật khẩu chưa đúng.';
+        inp.focus();
+        inp.select();
+        return;
+      }
+      closeVaultModal();
+      if (purpose === 'unhide-eye') {
+        revealMoneyNow();
+      } else {
+        setMode('full');
+        notify('Đã mở Chế độ đầy đủ.', 'success');
+      }
+    };
+    body.querySelector('#qv-cancel').addEventListener('click', closeVaultModal);
+    body.querySelector('#qv-ok').addEventListener('click', submit);
+    inp.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') submit();
+    });
+    bd.classList.add('open');
+    setTimeout(() => inp.focus(), 60);
+  }
+
+  function openChangePinModal() {
+    const body = document.getElementById('qltc-vault-modal-body');
+    body.innerHTML = `
+      <div style="font-size:16px;font-weight:800;">Đổi mật khẩu hiển thị</div>
+      <input id="qv-old" type="password" class="qltc-vault-input" placeholder="Mật khẩu hiện tại" style="margin-top:12px;" />
+      <input id="qv-new1" type="password" class="qltc-vault-input" placeholder="Mật khẩu mới (tối thiểu 4 ký tự)" />
+      <input id="qv-new2" type="password" class="qltc-vault-input" placeholder="Nhập lại mật khẩu mới" />
+      <div id="qv-err" style="font-size:12px;color:#fb7185;margin-top:6px;min-height:16px;"></div>
+      <div style="display:flex;gap:8px;margin-top:10px;">
+        <button id="qv-cancel" type="button" class="qltc-vault-btn" style="flex:1;background:rgba(148,163,184,0.2);color:inherit;">Hủy</button>
+        <button id="qv-save" type="button" class="qltc-vault-btn" style="flex:1.4;background:#10b981;color:#fff;">Cập nhật</button>
+      </div>
+    `;
+    body.querySelector('#qv-cancel').addEventListener('click', closeVaultModal);
+    body.querySelector('#qv-save').addEventListener('click', async () => {
+      const err = body.querySelector('#qv-err');
+      if (!(await verifyPin((body.querySelector('#qv-old').value || '').trim()))) {
+        err.textContent = 'Mật khẩu hiện tại chưa đúng.';
+        return;
+      }
+      const n1 = (body.querySelector('#qv-new1').value || '').trim();
+      const n2 = (body.querySelector('#qv-new2').value || '').trim();
+      if (n1.length < 4) { err.textContent = 'Mật khẩu mới cần tối thiểu 4 ký tự.'; return; }
+      if (n1 !== n2) { err.textContent = 'Hai lần nhập chưa khớp.'; return; }
+      const c = loadCfg() || {};
+      const salt = randomSalt();
+      saveCfg({ salt, hash: await hashPin(n1, salt), autoLock: c.autoLock !== false });
+      closeVaultModal();
+      notify('Đã đổi mật khẩu hiển thị.', 'success');
+    });
+  }
+
+  function openResetPinModal() {
+    const body = document.getElementById('qltc-vault-modal-body');
+    body.innerHTML = `
+      <div style="font-size:16px;font-weight:800;">Tắt bảo vệ mật khẩu</div>
+      <div style="font-size:12px;opacity:0.78;margin-top:4px;">Nhập mật khẩu hiện tại để tắt yêu cầu mật khẩu khi mở Chế độ đầy đủ hoặc bấm con mắt.</div>
+      <input id="qv-old" type="password" class="qltc-vault-input" placeholder="Mật khẩu hiện tại" style="margin-top:12px;" />
+      <div id="qv-err" style="font-size:12px;color:#fb7185;margin-top:6px;min-height:16px;"></div>
+      <div style="display:flex;gap:8px;margin-top:10px;">
+        <button id="qv-cancel" type="button" class="qltc-vault-btn" style="flex:1;background:rgba(148,163,184,0.2);color:inherit;">Hủy</button>
+        <button id="qv-off" type="button" class="qltc-vault-btn" style="flex:1.4;background:#f43f5e;color:#fff;">Tắt bảo vệ</button>
+      </div>
+    `;
+    body.querySelector('#qv-cancel').addEventListener('click', closeVaultModal);
+    body.querySelector('#qv-off').addEventListener('click', async () => {
+      if (!(await verifyPin((body.querySelector('#qv-old').value || '').trim()))) {
+        body.querySelector('#qv-err').textContent = 'Mật khẩu hiện tại chưa đúng.';
+        return;
+      }
+      saveCfg(null);
+      closeVaultModal();
+      notify('Đã tắt bảo vệ bằng mật khẩu.', 'info');
+    });
+  }
+
+  // ---------- INTERCEPT EYE ICON (UNHIDE REQUIRES PASSWORD) ----------
+  function isPrivacyOn() {
+    return document.body.classList.contains('privacy-on') || Boolean(window.appState && window.appState.settings && window.appState.settings.privacyMode);
+  }
+
+  function revealMoneyNow() {
+    if (window.appState && window.appState.settings) {
+      window.appState.settings.privacyMode = false;
+    }
+    document.body.classList.remove('privacy-on');
+    const ico = document.getElementById('privacy-icon-desktop');
+    if (ico) ico.setAttribute('data-lucide', 'eye');
+    if (window.lucide && typeof window.lucide.createIcons === 'function') window.lucide.createIcons();
+    if (typeof window.saveAppState === 'function') {
+      try { window.saveAppState(); } catch (_) {}
+    }
+    notify('Đã hiện số tiền.', 'success');
+  }
+
+  function interceptPrivacyControls() {
+    ['btn-privacy-desktop', 'btn-privacy-mobile'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (!el || el.dataset.qvBound) return;
+      el.dataset.qvBound = '1';
+      el.addEventListener('click', (e) => {
+        // Only require password when currently HIDDEN and trying to SHOW
+        if (isPrivacyOn() && hasPassword()) {
+          e.preventDefault();
+          e.stopPropagation();
+          e.stopImmediatePropagation();
+          openVaultModal('unhide-eye');
+        }
+      }, true);
+    });
+
+    if (!window.__qltcVaultKeyBound) {
+      window.__qltcVaultKeyBound = true;
+      document.addEventListener('keydown', (e) => {
+        const tag = (e.target && e.target.tagName) || '';
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+        if ((e.key === 'p' || e.key === 'P') && !e.ctrlKey && !e.metaKey && !e.altKey) {
+          if (isPrivacyOn() && hasPassword()) {
+            e.preventDefault();
+            e.stopPropagation();
+            e.stopImmediatePropagation();
+            openVaultModal('unhide-eye');
+          }
+        }
+      }, true);
+    }
+  }
+
+  // ---------- AUTO-LOCK WHEN APP GOES TO BACKGROUND ----------
+  function setupAutoLock() {
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        bgHiddenAt = Date.now();
+      } else if (bgHiddenAt && getMode() === 'full' && hasPassword() && isAutoLockEnabled()) {
+        if (Date.now() - bgHiddenAt >= AUTO_LOCK_MS) {
+          setMode('simple');
+          notify('Đã tự thu gọn về Chế độ rút gọn để bảo mật.', 'info');
+        }
+        bgHiddenAt = 0;
+      }
+    });
+  }
+
+  // ---------- HOOK APP RENDERS ----------
+  function hookRenders() {
+    ['renderDashboard', 'renderTransactionsView', 'renderAll'].forEach((fnName) => {
+      const orig = window[fnName];
+      if (typeof orig === 'function' && !orig.__qvWrapped) {
+        const wrapped = function (...args) {
+          const r = orig.apply(this, args);
+          try {
+            ensureSimpleDashboard();
+            markSensitiveBlocks();
+            interceptPrivacyControls();
+          } catch (_) {}
+          return r;
+        };
+        wrapped.__qvWrapped = true;
+        window[fnName] = wrapped;
+      }
+    });
+  }
+
+  function init() {
+    injectStyles();
+    ensureFullModeBar();
+    ensureDiscreetEntry();
+    applyModeUI();
+    interceptPrivacyControls();
+    setupAutoLock();
+    hookRenders();
+
+    // Refresh after async Supabase load
+    setTimeout(() => {
+      ensureFullModeBar();
+      ensureDiscreetEntry();
+      applyModeUI();
+      interceptPrivacyControls();
+      hookRenders();
+    }, 800);
+    setTimeout(() => {
+      applyModeUI();
+      interceptPrivacyControls();
+    }, 2000);
+  }
+
+  window.QLTC_VAULT = {
+    getMode,
+    setMode,
+    hasPassword,
+    openModal: openVaultModal,
+    refresh: applyModeUI,
+  };
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
