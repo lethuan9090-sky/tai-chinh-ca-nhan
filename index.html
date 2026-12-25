@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Quản Lý Tài Chính Cá Nhân 2026 — Đồng Bộ Bền Vững &amp; Quét Gmail</title>
+  <title>TC</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -41,7 +41,7 @@
     .overflow-x-auto { -webkit-overflow-scrolling: touch; }
     .safe-bottom { padding-bottom: max(0.5rem, env(safe-area-inset-bottom)); }
     body.privacy-on .money-val { filter: blur(6px); user-select: none; transition: filter 0.15s ease; }
-    body.privacy-on .money-val:hover { filter: blur(0px); }
+    body.privacy-on .money-val:hover { filter: blur(6px); }
     @media (max-width: 639px) {
       input[type="text"], input[type="number"], input[type="email"], input[type="url"],
       input[type="password"], input[type="date"], textarea, select { font-size: 16px !important; }
@@ -214,7 +214,7 @@
   <meta name="theme-color" content="#04131c" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="Tài Chính 2026" />
+  <meta name="apple-mobile-web-app-title" content="TC" />
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <link rel="apple-touch-icon" href="./icon.svg" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -228,6 +228,7 @@
   <script src="./pro-upgrades.js"></script>
   <script src="./admin-approval.js"></script>
   <script src="./auto-sync-notify.js"></script>
+  <script src="./privacy-vault.js"></script>
 <style id="qltc-sidebar-scroll-fix">
   aside, #sidebar {
     overflow-y: auto !important;
@@ -478,10 +479,9 @@
               <p class="text-slate-600 dark:text-slate-300">Dùng cho ngân hàng có gửi email báo biến động số dư (như <strong>Timo</strong>). Vào <strong>Menu ☰ → ⚙️</strong> cạnh nút <strong>Quét Gmail</strong> để dán URL <code class="font-mono text-[10.5px]">/exec</code> và <code class="font-mono text-[10.5px]">TRIGGER_TOKEN</code>.</p>
             </div>
             <div class="p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/25 space-y-1">
-              <div class="font-bold text-emerald-700 dark:text-emerald-300">Cách B: Thông báo ĐT (18 ngân hàng &amp; ví)</div>
-              <p class="text-slate-600 dark:text-slate-300">Hợp người bán hàng ăn, hàng nước dùng <strong>VCB, MB, TCB, BIDV, VietinBank, ACB, MoMo, ZaloPay...</strong></p>
-              <p data-guide-for="android" class="text-slate-600 dark:text-slate-300 mt-1"><strong>🤖 Android:</strong> Cài app <strong>MacroDroid</strong> (miễn phí) để tự động bắt <strong>SMS Banking</strong> và thông báo app ngân hàng 24/7.</p>
-              <p data-guide-for="iphone" class="text-slate-600 dark:text-slate-300 mt-1"><strong>🍎 iPhone:</strong> Dùng app <strong>Phím tắt (Shortcuts) → Tự động hóa → Tin nhắn</strong> để tự động gửi biến động từ <strong>SMS Banking</strong> 24/7 (<em>khuyên đăng ký SMS Banking để hệ thống hoạt động nhanh và chính xác nhất trên iOS</em>).</p>
+              <div class="font-bold text-emerald-700 dark:text-emerald-300">Cách B: Android Thông báo OTT miễn phí</div>
+              <p data-guide-for="android" class="text-slate-600 dark:text-slate-300 mt-1"><strong>🤖 Android (0đ phí):</strong> Tắt SMS Banking (đỡ tốn 700đ/tin). Chỉ bật <strong>Thông báo OTT</strong> trên app NH + cài <strong>MacroDroid</strong> (3 bước có sẵn trong <em>Tài Sản &amp; Cài Đặt</em>).</p>
+              <p data-guide-for="iphone" class="text-slate-600 dark:text-slate-300 mt-1"><strong>🍎 iPhone:</strong> Apple khóa đọc thông báo app ngoài. Vui lòng chọn <strong>Cách A (Gmail miễn phí)</strong> kết hợp <strong>Nói giọng Việt 2s / Quét hóa đơn</strong>.</p>
             </div>
           </div>
         </div>
@@ -493,7 +493,7 @@
       </div>
 
       <div class="text-[11px] sm:text-xs text-amber-800 dark:text-amber-200 bg-amber-500/10 border border-amber-500/30 rounded-xl px-3 py-2 leading-relaxed">
-        <strong>Khuyên dùng &amp; An toàn:</strong> Nên đăng ký <strong>SMS thông báo (SMS Banking)</strong> tại ngân hàng để tự động hóa nhanh và chính xác nhất (đặc biệt trên iPhone). Trong <strong>Tài Sản &amp; Cài Đặt</strong>, chỉ bật <strong>1 phương pháp</strong> (Gmail <em>hoặc</em> Tự động ĐT/SMS) để tránh ghi trùng lặp. Không chia sẻ mật khẩu hoặc <code class="font-mono">service_role key</code> cho bất kỳ ai; thỉnh thoảng bấm <strong>Sao lưu JSON</strong> và <strong>Cân đối số dư thực tế</strong> để số liệu luôn khớp ví.
+        <strong>Khuyên dùng &amp; An toàn:</strong> <strong>Gmail (Cách A)</strong> là phương pháp tối ưu &amp; miễn phí 100% cho cả iPhone và Android. Riêng Android có thể chọn <strong>Thông báo OTT (Cách B)</strong> và tắt SMS để khỏi tốn phí 700đ/tin. Chỉ bật <strong>1 phương pháp</strong> trong <strong>Tài Sản &amp; Cài Đặt</strong> để tránh trùng lặp. Không chia sẻ mật khẩu hoặc <code class="font-mono">service_role key</code> cho bất kỳ ai; thỉnh thoảng bấm <strong>Sao lưu JSON</strong> và <strong>Cân đối số dư thực tế</strong> để số liệu luôn khớp ví.
       </div>
 
       <div class="flex justify-end pt-1">
@@ -531,7 +531,7 @@
           <i data-lucide="wallet" class="w-5 h-5"></i>
         </div>
         <div class="min-w-0">
-          <div class="font-extrabold text-sm tracking-tight truncate">Tài Chính 2026</div>
+          <div class="font-extrabold text-sm tracking-tight truncate">TC</div>
           <div id="mobile-sync-status" class="text-[11px] font-medium text-emerald-600 dark:text-emerald-400 truncate">Sẵn sàng</div>
         </div>
       </div>
@@ -563,7 +563,7 @@
               <i data-lucide="trending-up" class="w-5 h-5"></i>
             </div>
             <div class="min-w-0">
-              <h1 class="font-extrabold text-base tracking-tight truncate">Tài Chính <span class="text-emerald-500">2026</span></h1>
+              <h1 class="font-extrabold text-base tracking-tight truncate">TC</h1>
               <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">Đồng bộ đám mây Supabase</p>
             </div>
           </div>
@@ -658,7 +658,7 @@
         <div class="max-w-7xl mx-auto flex flex-col xl:flex-row xl:items-center xl:justify-between gap-2 md:gap-3">
           <div class="hidden md:block min-w-0">
             <div class="flex flex-wrap items-center gap-2">
-              <h2 id="top-view-title" class="text-lg sm:text-2xl font-extrabold tracking-tight">Bảng Điều Khiển &amp; Tổng Tài Sản Ròng 2026</h2>
+              <h2 id="top-view-title" class="text-lg sm:text-2xl font-extrabold tracking-tight">Tổng quan</h2>
               <span id="sync-badge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-400">
                 <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
                 <span id="sync-badge-text">Đang khởi tạo...</span>

@@ -393,15 +393,35 @@
       </div>
 
       <div id="qltc-gmail-guide-box" style="margin-top:12px;padding:12px 14px;border-radius:12px;background:rgba(99,102,241,0.08);border:1px solid rgba(99,102,241,0.3);font-size:12px;line-height:1.55;display:none;">
-        <div style="font-weight:800;margin-bottom:6px;color:#818cf8;">🏦 Cách bật trong app ngân hàng (cho phương pháp Gmail)</div>
-        <details open style="margin-bottom:4px;">
-          <summary style="cursor:pointer;font-weight:700;">Xem hướng dẫn từng ngân hàng hỗ trợ Email</summary>
-          <div style="padding:6px 0 0 10px;opacity:0.92;">
-            • <strong>Timo (khuyên dùng cho Gmail):</strong> Mở app → <em>Hồ sơ / Cài đặt</em> → <em>Thông báo</em> → bật <strong>Email biến động số dư</strong> (miễn phí).<br>
-            • <strong>TPBank / ACB / VPBank / Techcombank / MB Bank:</strong> Vào <em>Cài đặt → Thông báo / Dịch vụ khách hàng</em> → bật gửi <strong>Email thông báo giao dịch</strong> (nếu gói tài khoản có hỗ trợ) và điền đúng Gmail đã nối <code>gmail-to-supabase.gs</code>.<br>
-            • <strong>Mẹo gọn sạch:</strong> Chỉ dùng <strong>1 Gmail duy nhất</strong> cho bộ quét và tắt bớt email quảng cáo ngân hàng để đọc nhanh, chính xác.
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+          <div style="font-weight:800;color:#818cf8;">📧 Hướng dẫn cài Gmail tự động (cho người mới — làm 1 lần)</div>
+          <a href="./gmail-to-supabase.gs" download="gmail-to-supabase.gs" style="display:inline-flex;align-items:center;gap:5px;padding:6px 12px;border-radius:10px;background:#6366f1;color:#fff;font-size:11.5px;font-weight:700;text-decoration:none;cursor:pointer;">⬇️ Tải code gmail-to-supabase.gs</a>
+        </div>
+
+        <details open style="margin-bottom:8px;">
+          <summary style="cursor:pointer;font-weight:700;color:#a5b4fc;">🚀 4 bước cài nhanh (chỉ mất ~2 phút)</summary>
+          <div style="padding:6px 0 0 10px;opacity:0.94;line-height:1.65;">
+            <strong>Bước 1 — Bật email biến động số dư trong app NH:</strong><br>
+            &nbsp;&nbsp;• <strong>Timo (khuyên dùng):</strong> <em>Hồ sơ / Cài đặt → Thông báo</em> → bật <strong>Email biến động số dư</strong> (miễn phí).<br>
+            &nbsp;&nbsp;• <strong>TPBank / ACB / VPBank / Techcombank / MB Bank:</strong> <em>Cài đặt → Thông báo</em> → bật gửi <strong>Email thông báo giao dịch</strong> (nếu gói tài khoản có hỗ trợ).<br>
+            <strong>Bước 2 — Dán code vào Google Apps Script:</strong> Bấm nút <strong>⬇️ Tải code gmail-to-supabase.gs</strong> ở trên → mở <a href="https://script.google.com" target="_blank" rel="noopener" style="color:#818cf8;text-decoration:underline;">script.google.com</a> → <strong>Dự án mới (New project)</strong> → xóa code cũ, dán toàn bộ file vừa tải → nhấn <strong>Ctrl + S</strong> lưu.<br>
+            <strong>Bước 3 — Điền 5 dòng trong <em>Project Settings → Script Properties</em>:</strong><br>
+            &nbsp;&nbsp;• <code>SUPABASE_URL</code> → bấm nút <em>Copy URL Supabase</em> bên dưới<br>
+            &nbsp;&nbsp;• <code>SUPABASE_ANON_KEY</code> → bấm nút <em>Copy SUPABASE_ANON_KEY</em> bên dưới<br>
+            &nbsp;&nbsp;• <code>SUPABASE_EMAIL</code> → Gmail bạn dùng đăng nhập web app<br>
+            &nbsp;&nbsp;• <code>SUPABASE_PASSWORD</code> → Mật khẩu đăng nhập web app<br>
+            &nbsp;&nbsp;• <code>BANK_EMAILS</code> → VD: <code>support@timo.vn</code> (nhiều NH cách nhau dấu phẩy)<br>
+            <strong>Bước 4 — Bật lịch chạy tự động:</strong> Chọn hàm <strong><code>setupTrigger15Phut</code></strong> → bấm <strong>Run</strong> đúng 1 lần (chọn <em>Review Permissions → Advanced → Allow</em>).<br>
+            &nbsp;&nbsp;• <em>Tùy chọn giữ Gmail sạch:</em> Chọn thêm hàm <strong><code>setupTriggerDonDepHangThang</code></strong> → bấm <strong>Run</strong> để tự đưa email đã quét (&gt;30 ngày) vào Thùng rác vào mùng 1 hàng tháng.
           </div>
         </details>
+
+        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:6px;">
+          <button id="qltc-gm-copy-url" type="button" style="padding:5px 10px;border-radius:8px;border:1px solid rgba(99,102,241,0.45);background:rgba(99,102,241,0.16);color:#a5b4fc;font-size:11px;font-weight:700;cursor:pointer;">Copy SUPABASE_URL</button>
+          <button id="qltc-gm-copy-anon" type="button" style="padding:5px 10px;border-radius:8px;border:1px solid rgba(99,102,241,0.45);background:rgba(99,102,241,0.16);color:#a5b4fc;font-size:11px;font-weight:700;cursor:pointer;">Copy SUPABASE_ANON_KEY</button>
+          <button id="qltc-gm-copy-banks" type="button" style="padding:5px 10px;border-radius:8px;border:1px solid rgba(148,163,184,0.35);background:rgba(30,41,59,0.5);color:inherit;font-size:11px;font-weight:700;cursor:pointer;">Copy mẫu BANK_EMAILS</button>
+        </div>
+        <div style="font-size:11px;opacity:0.78;margin-top:6px;">💡 Mẹo gọn sạch: Chỉ dùng <strong>1 Gmail duy nhất</strong> cho bộ quét và tắt bớt email quảng cáo ngân hàng để đọc nhanh, chính xác.</div>
       </div>
 
       <div id="qltc-notify-guide-box" style="margin-top:12px;padding:12px 14px;border-radius:12px;background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.3);font-size:12px;line-height:1.55;display:none;">
@@ -510,6 +530,27 @@
       const txt = (document.getElementById('qltc-sample-json').textContent || '').trim();
       copyText(txt, 'Đã copy JSON mẫu điền sẵn mã!');
     });
+    const gmUrlBtn = card.querySelector('#qltc-gm-copy-url');
+    if (gmUrlBtn) {
+      gmUrlBtn.addEventListener('click', () => {
+        const u = (window.SUPABASE_CONFIG && (window.SUPABASE_CONFIG.url || window.SUPABASE_CONFIG.SUPABASE_URL)) || RPC_URL.split('/rest/')[0];
+        copyText(u, 'Đã copy SUPABASE_URL!');
+      });
+    }
+    const gmAnonBtn = card.querySelector('#qltc-gm-copy-anon');
+    if (gmAnonBtn) {
+      gmAnonBtn.addEventListener('click', () => {
+        const key = (window.SUPABASE_CONFIG && (window.SUPABASE_CONFIG.anonKey || window.SUPABASE_CONFIG.SUPABASE_ANON_KEY)) || '';
+        if (!key) return notify('Không tìm thấy SUPABASE_ANON_KEY trong supabase-config.js.', 'warn');
+        copyText(key, 'Đã copy SUPABASE_ANON_KEY!');
+      });
+    }
+    const gmBanksBtn = card.querySelector('#qltc-gm-copy-banks');
+    if (gmBanksBtn) {
+      gmBanksBtn.addEventListener('click', () => {
+        copyText('support@timo.vn', 'Đã copy mẫu BANK_EMAILS (support@timo.vn)!');
+      });
+    }
     setTimeout(loadMyToken, 500);
     syncModeUI();
   }
