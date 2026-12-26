@@ -398,6 +398,29 @@
           <div style="font-weight:800;color:#818cf8;">📧 Hướng dẫn cài Gmail tự động (cho người mới — làm 1 lần)</div>
           <a href="./gmail-to-supabase.gs" download="gmail-to-supabase.gs" style="display:inline-flex;align-items:center;gap:5px;padding:6px 12px;border-radius:10px;background:#6366f1;color:#fff;font-size:11.5px;font-weight:700;text-decoration:none;cursor:pointer;">⬇️ Tải code gmail-to-supabase.gs</a>
         </div>
+        <details id="qltc-supported-banks-list" style="margin-top:8px;padding:8px 10px;border-radius:10px;background:rgba(15,23,42,0.55);border:1px solid rgba(99,102,241,0.32);font-size:11.5px;">
+          <summary style="cursor:pointer;font-weight:800;color:#a5b4fc;">🏦 Danh sách 17 ngân hàng tự động quét (không cần điền BANK_EMAILS)</summary>
+          <div style="margin-top:6px;line-height:1.55;opacity:0.9;">
+            <strong>1. Timo:</strong> support@timo.vn, care@timo.vn, no-reply@timo.vn<br>
+            <strong>2. Vietcombank:</strong> vcbdigibank@info.vietcombank.com.vn, info@vietcombank.com.vn, digibank@info.vietcombank.com.vn<br>
+            <strong>3. Techcombank:</strong> no-reply@techcombank.com.vn, hotrodoanhnghiep@techcombank.com.vn<br>
+            <strong>4. BIDV:</strong> bidvsmartbanking@bidv.com.vn, info@bidv.com.vn<br>
+            <strong>5. MB Bank:</strong> mbebanking@mbbank.com.vn, no-reply@mbbank.com.vn<br>
+            <strong>6. VietinBank:</strong> ebanking@vietinbank.vn, no-reply@vietinbank.vn<br>
+            <strong>7. ACB:</strong> mailalert@acb.com.vn<br>
+            <strong>8. VPBank:</strong> no-reply@vpbank.com.vn, vpbankonline@vpbank.com.vn, customercare@vpbank.com.vn, customercare@care.vpb.com.vn<br>
+            <strong>9. TPBank:</strong> noreply@tpb.com.vn, dichvu_khachhang@tpb.com.vn<br>
+            <strong>10. Sacombank:</strong> no-reply@sacombank.com, ask@sacombank.com<br>
+            <strong>11. Cake:</strong> no-reply@cake.vn, noreply@cake.vn, chat@cake.vn<br>
+            <strong>12. Agribank:</strong> no-reply@agribank.com.vn, agribankemobilebanking@agribank.com.vn<br>
+            <strong>13. SHB:</strong> no-reply@shb.com.vn, cskh@shb.com.vn<br>
+            <strong>14. MSB:</strong> no-reply@msb.com.vn, noreply@msb.com.vn<br>
+            <strong>15. HDBank:</strong> no-reply@hdbank.com.vn, info@hdbank.com.vn<br>
+            <strong>16. OCB:</strong> no-reply@ocb.com.vn, noreply@ocb.com.vn<br>
+            <strong>17. VIB:</strong> no-reply@vib.com.vn, dvkh247@vib.com.vn<br>
+            <div style="margin-top:4px;font-size:10.5px;opacity:0.75;">* Chỉ cần điền thêm vào <code>BANK_EMAILS</code> nếu ngân hàng của bạn dùng địa chỉ người gửi khác danh sách trên.</div>
+          </div>
+        </details>
 
         <details open style="margin-bottom:8px;">
           <summary style="cursor:pointer;font-weight:700;color:#a5b4fc;">🚀 4 bước cài nhanh (chỉ mất ~2 phút)</summary>
