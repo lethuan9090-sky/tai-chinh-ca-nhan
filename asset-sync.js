@@ -2,7 +2,10 @@
   const LS_CP = 'qltc_asset_checkpoints_v1';
   const LS_AUTO = 'qltc_asset_autosync_v1';
   const LS_SYNCED_TX = 'qltc_asset_synced_tx_ids_v1';
+  const LS_PNL = 'qltc_realized_pnl_v1';
   let panelAssetsExpand = false;
+  let pnlSelectedYear = null;
+  let pnlHistoryExpand = false;
 
   function normVi(s) {
     return String(s || '')
@@ -513,6 +516,505 @@
     });
   }
 
+  // ---------- REALIZED PNL (TẤT TOÁN TIẾT KIỆM & BÁN ĐẦU TƯ) ----------
+  function isSavingType(asset) {
+    return normVi(asset && asset.type).includes('tiet kiem');
+  }
+  function isInvestType(asset) {
+    const t = normVi(asset && asset.type);
+    return t.includes('dau tu') || (!t.includes('thanh khoan') && !t.includes('tiet kiem'));
+  }
+
+  function loadRealizedPnl() {
+    const st = window.appState && window.appState.settings;
+    if (st && Array.isArray(st.realizedPnl) && st.realizedPnl.length > 0) {
+      saveJson(LS_PNL, st.realizedPnl);
+      return st.realizedPnl;
+    }
+    const local = loadJson(LS_PNL, []);
+    return Array.isArray(local) ? local : [];
+  }
+
+  function saveRealizedPnl(list) {
+    saveJson(LS_PNL, list);
+    if (window.appState) {
+      if (!window.appState.settings) window.appState.settings = {};
+      window.appState.settings.realizedPnl = list;
+      if (typeof window.saveAppState === 'function') window.saveAppState();
+      if (typeof window.postGasAction === 'function') {
+        window.postGasAction('updateSettings', { settings: window.appState.settings }, false).catch(() => {});
+      }
+    }
+  }
+
+  function calcHoldingDays(startDate, endDate) {
+    if (!startDate || !endDate) return 0;
+    const s = Date.parse(startDate + 'T00:00:00+07:00');
+    const e = Date.parse(endDate + 'T00:00:00+07:00');
+    if (isNaN(s) || isNaN(e) || e <= s) return 0;
+    return Math.round((e - s) / 86400000);
+  }
+
+  // Smart capital tracker: combines asset.initialValue + matching Tiết kiệm/Đầu tư tx flows - already-sold capital
+  function computeTrackedCapital(asset) {
+    const txs = (window.appState && Array.isArray(window.appState.transactions)) ? window.appState.transactions : [];
+    const pnlList = loadRealizedPnl();
+    const isSav = isSavingType(asset);
+    const kws = getAssetKeywords(asset);
+    const baseInit = Math.max(0, Math.round(Number(asset.initialValue) || 0));
+
+    let addedFromTx = 0;
+    let addedCount = 0;
+    txs.forEach((tx) => {
+      if (!tx || tx.type !== 'expense') return;
+      const amt = Math.round(Number(tx.amount) || 0);
+      if (amt <= 0) return;
+      const cat = normVi(tx.category || '');
+      const note = normVi(tx.note || '');
+      const acc = normVi(tx.account || '');
+      const isSavCat = isSavingCategory(cat);
+      const isInvCat = cat.includes('dau tu') || cat === 'dtu' || cat.includes('(dtu)');
+      if (isSav && isSavCat) {
+        // Count saving tx into the primary saving asset (or if keyword matches)
+        const matchKw = kws.some((k) => k.length >= 2 && (note.includes(k) || acc.includes(k)));
+        const allSav = ((window.appState && window.appState.assets) || []).filter(isSavingType);
+        if (matchKw || allSav.length === 1 || (allSav[0] && allSav[0].id === asset.id)) {
+          addedFromTx += amt;
+          addedCount++;
+        }
+      } else if (!isSav && isInvCat) {
+        const matchKw = kws.some((k) => k.length >= 2 && (note.includes(k) || acc.includes(k)));
+        if (matchKw) {
+          addedFromTx += amt;
+          addedCount++;
+        }
+      }
+    });
+
+    let soldCost = 0;
+    let soldCount = 0;
+    pnlList.forEach((r) => {
+      if (r && r.assetId === asset.id) {
+        soldCost += Math.round(Number(r.cost) || 0);
+        soldCount++;
+      }
+    });
+
+    const totalPutIn = baseInit + addedFromTx;
+    const netRemaining = Math.max(0, totalPutIn - soldCost);
+    return {
+      baseInit,
+      addedFromTx,
+      addedCount,
+      soldCost,
+      soldCount,
+      totalPutIn,
+      netRemaining: netRemaining > 0 ? netRemaining : baseInit,
+    };
+  }
+
+  function openSettleModal(preselectAssetId) {
+    const assets = (window.appState && Array.isArray(window.appState.assets)) ? window.appState.assets : [];
+    const srcCandidates = assets.filter((a) => isSavingType(a) || isInvestType(a));
+    if (!srcCandidates.length) return notify('Chưa có tài sản Tiết kiệm / Đầu tư nào.', 'warn');
+    const destCandidates = assets.filter((a) => !isInvestType(a) || isSavingType(a));
+    const finalDest = destCandidates.length ? destCandidates : assets;
+
+    closeModal();
+    const now = getVnNow();
+    let mode = 'full'; // 'full' | 'partial'
+    let userEditedCost = false;
+
+    const wrap = document.createElement('div');
+    wrap.id = 'qltc-reconcile-modal';
+    wrap.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(2,6,23,0.75);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:12px;overflow-y:auto;';
+
+    const srcOpts = srcCandidates.map((a) => `<option value="${esc(a.id)}">${esc(a.name)} (${esc(a.type)})</option>`).join('');
+    const destOpts = finalDest.map((a) => `<option value="${esc(a.id)}">${esc(a.name)} (${fmtMoney(a.marketValue)})</option>`).join('');
+
+    wrap.innerHTML = `
+      <div style="width:100%;max-width:460px;background:#0f172a;color:#f8fafc;border:1px solid rgba(148,163,184,0.3);border-radius:18px;padding:16px;box-shadow:0 20px 50px rgba(0,0,0,0.45);font-size:12.5px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <div style="font-size:15px;font-weight:800;">💰 Tất toán Tiết kiệm / Bán Đầu tư</div>
+          <button id="qsm-close" type="button" style="background:none;border:none;color:#94a3b8;font-size:22px;cursor:pointer;line-height:1;">×</button>
+        </div>
+
+        <label style="display:block;font-weight:700;margin-bottom:3px;">1. Chọn tài sản</label>
+        <select id="qsm-src" style="width:100%;padding:8px 10px;border-radius:10px;border:1px solid rgba(148,163,184,0.35);background:#020617;color:#fff;margin-bottom:8px;">${srcOpts}</select>
+
+        <div id="qsm-cap-box" style="padding:8px 10px;border-radius:10px;background:rgba(56,189,248,0.10);border:1px solid rgba(56,189,248,0.3);margin-bottom:9px;font-size:11.5px;line-height:1.45;"></div>
+
+        <label style="display:block;font-weight:700;margin-bottom:4px;">2. Bạn muốn bán / tất toán như thế nào?</label>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px;">
+          <button id="qsm-mode-full" type="button" style="padding:8px;border-radius:10px;font-weight:800;font-size:12px;cursor:pointer;">Tất toán / Bán hết</button>
+          <button id="qsm-mode-partial" type="button" style="padding:8px;border-radius:10px;font-weight:800;font-size:12px;cursor:pointer;">Bán / Rút 1 phần</button>
+        </div>
+
+        <div id="qsm-pct-row" style="display:none;align-items:center;gap:6px;margin-bottom:8px;flex-wrap:wrap;">
+          <span style="font-size:11px;opacity:0.75;">Chọn nhanh tỷ lệ rút:</span>
+          <button type="button" data-qsm-pct="25" style="padding:4px 10px;border-radius:999px;border:1px solid rgba(245,158,11,0.45);background:rgba(245,158,11,0.12);color:#fbbf24;font-size:11px;font-weight:700;cursor:pointer;">25%</button>
+          <button type="button" data-qsm-pct="50" style="padding:4px 10px;border-radius:999px;border:1px solid rgba(245,158,11,0.45);background:rgba(245,158,11,0.12);color:#fbbf24;font-size:11px;font-weight:700;cursor:pointer;">50%</button>
+          <button type="button" data-qsm-pct="75" style="padding:4px 10px;border-radius:999px;border:1px solid rgba(245,158,11,0.45);background:rgba(245,158,11,0.12);color:#fbbf24;font-size:11px;font-weight:700;cursor:pointer;">75%</button>
+        </div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
+          <div>
+            <label id="qsm-cost-lbl" style="display:block;font-weight:700;margin-bottom:3px;">Vốn gốc rút ra (₫)</label>
+            <input id="qsm-cost" type="text" inputmode="numeric" placeholder="VD: 2.000.000" style="width:100%;box-sizing:border-box;padding:8px 10px;border-radius:10px;border:1px solid rgba(148,163,184,0.35);background:#020617;color:#fff;font-weight:800;" />
+          </div>
+          <div>
+            <label style="display:block;font-weight:700;margin-bottom:3px;">Tiền thực nhận về (₫)</label>
+            <input id="qsm-proceeds" type="text" inputmode="numeric" placeholder="VD: 2.300.000" style="width:100%;box-sizing:border-box;padding:8px 10px;border-radius:10px;border:1px solid rgba(148,163,184,0.35);background:#020617;color:#34d399;font-weight:800;" />
+          </div>
+        </div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
+          <div>
+            <label style="display:block;font-weight:700;margin-bottom:3px;">Ngày gửi / mua (tính %/năm)</label>
+            <input id="qsm-start" type="date" style="width:100%;box-sizing:border-box;padding:7px 9px;border-radius:10px;border:1px solid rgba(148,163,184,0.35);background:#020617;color:#fff;" />
+          </div>
+          <div>
+            <label style="display:block;font-weight:700;margin-bottom:3px;">Ngày tất toán / bán</label>
+            <input id="qsm-end" type="date" value="${now.date}" style="width:100%;box-sizing:border-box;padding:7px 9px;border-radius:10px;border:1px solid rgba(148,163,184,0.35);background:#020617;color:#fff;" />
+          </div>
+        </div>
+
+        <label style="display:block;font-weight:700;margin-bottom:3px;">3. Chuyển tiền thực nhận vào</label>
+        <select id="qsm-dest" style="width:100%;padding:8px 10px;border-radius:10px;border:1px solid rgba(148,163,184,0.35);background:#020617;color:#fff;margin-bottom:8px;">${destOpts}</select>
+
+        <input id="qsm-note" type="text" placeholder="Ghi chú (VD: Bán 50% BTC chốt lời, tất toán sổ 6 tháng...)" style="width:100%;box-sizing:border-box;padding:8px 10px;border-radius:10px;border:1px solid rgba(148,163,184,0.35);background:#020617;color:#fff;margin-bottom:9px;" />
+
+        <div id="qsm-preview" style="padding:10px 12px;border-radius:12px;background:rgba(30,41,59,0.75);border:1px solid rgba(148,163,184,0.25);margin-bottom:10px;font-size:11.8px;line-height:1.5;">
+          Nhập vốn gốc &amp; số tiền thực nhận để xem Lãi/Lỗ và lãi suất %/năm.
+        </div>
+
+        <div style="display:flex;justify-content:flex-end;gap:8px;">
+          <button id="qsm-cancel" type="button" style="padding:8px 13px;border-radius:10px;border:1px solid rgba(148,163,184,0.35);background:transparent;color:#cbd5e1;font-weight:700;cursor:pointer;">Hủy</button>
+          <button id="qsm-save" type="button" style="padding:8px 16px;border-radius:10px;border:none;background:#10b981;color:#fff;font-weight:800;cursor:pointer;">Lưu &amp; Cộng vào NH</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(wrap);
+
+    const srcEl = wrap.querySelector('#qsm-src');
+    const capBox = wrap.querySelector('#qsm-cap-box');
+    const btnFull = wrap.querySelector('#qsm-mode-full');
+    const btnPart = wrap.querySelector('#qsm-mode-partial');
+    const pctRow = wrap.querySelector('#qsm-pct-row');
+    const costLbl = wrap.querySelector('#qsm-cost-lbl');
+    const costEl = wrap.querySelector('#qsm-cost');
+    const procEl = wrap.querySelector('#qsm-proceeds');
+    const startEl = wrap.querySelector('#qsm-start');
+    const endEl = wrap.querySelector('#qsm-end');
+    const destEl = wrap.querySelector('#qsm-dest');
+    const prevEl = wrap.querySelector('#qsm-preview');
+
+    if (preselectAssetId && srcCandidates.some((x) => x.id === preselectAssetId)) {
+      srcEl.value = preselectAssetId;
+    }
+
+    const paintModeBtns = () => {
+      const onStyle = 'padding:8px;border-radius:10px;font-weight:800;font-size:12px;cursor:pointer;border:1px solid #10b981;background:rgba(16,185,129,0.22);color:#34d399;';
+      const offStyle = 'padding:8px;border-radius:10px;font-weight:700;font-size:12px;cursor:pointer;border:1px solid rgba(148,163,184,0.3);background:rgba(15,23,42,0.5);color:#cbd5e1;';
+      btnFull.style.cssText = mode === 'full' ? onStyle : offStyle;
+      btnPart.style.cssText = mode === 'partial' ? onStyle : offStyle;
+      pctRow.style.display = mode === 'partial' ? 'flex' : 'none';
+      costLbl.textContent = mode === 'partial' ? 'Vốn gốc phần bán (₫)' : 'Tổng vốn gốc (₫)';
+    };
+
+    const getCurSrc = () => assets.find((x) => x.id === srcEl.value);
+
+    const renderCapBox = () => {
+      const a = getCurSrc();
+      if (!a) return;
+      const cap = computeTrackedCapital(a);
+      const mkt = Math.round(Number(a.marketValue) || 0);
+      capBox.innerHTML = `
+        <div style="font-weight:800;color:#7dd3fc;margin-bottom:2px;">📒 Theo dõi vốn "${esc(a.name)}"</div>
+        <div>Vốn ban đầu: <b>${fmtMoney(cap.baseInit)}</b>${cap.addedFromTx > 0 ? ` • Nạp qua Thu/Chi: <b>+${fmtMoney(cap.addedFromTx)}</b> (${cap.addedCount} lần)` : ''}${cap.soldCost > 0 ? ` • Đã rút trước: <b>-${fmtMoney(cap.soldCost)}</b>` : ''}</div>
+        <div style="margin-top:2px;">👉 Vốn đang còn: <strong style="color:#fde047;">${fmtMoney(cap.netRemaining)}</strong> • Giá trị hiện tại: <strong style="color:#34d399;">${fmtMoney(mkt)}</strong></div>
+      `;
+    };
+
+    const prefillFromAsset = () => {
+      const a = getCurSrc();
+      if (!a) return;
+      userEditedCost = false;
+      const cap = computeTrackedCapital(a);
+      const mkt = Math.round(Number(a.marketValue) || 0);
+      if (mode === 'full') {
+        costEl.value = cap.netRemaining > 0 ? cap.netRemaining.toLocaleString('vi-VN') : '';
+        procEl.value = mkt > 0 ? mkt.toLocaleString('vi-VN') : '';
+      } else {
+        const halfCost = Math.round(cap.netRemaining * 0.5);
+        const halfMkt = Math.round(mkt * 0.5);
+        costEl.value = halfCost > 0 ? halfCost.toLocaleString('vi-VN') : '';
+        procEl.value = halfMkt > 0 ? halfMkt.toLocaleString('vi-VN') : '';
+      }
+      renderCapBox();
+      paintModeBtns();
+      updatePreview();
+    };
+
+    const updatePreview = () => {
+      const a = getCurSrc();
+      const cap = a ? computeTrackedCapital(a) : { netRemaining: 0 };
+      const curMkt = a ? Math.round(Number(a.marketValue) || 0) : 0;
+      const cost = parseVnd(costEl.value);
+      const proc = parseVnd(procEl.value);
+      if (cost <= 0 || proc < 0) {
+        prevEl.innerHTML = 'Nhập <strong>Vốn gốc &gt; 0</strong> và <strong>Tiền thực nhận về</strong> để xem kết quả.';
+        return;
+      }
+      const profit = proc - cost;
+      const roiPct = (profit / cost) * 100;
+      const days = calcHoldingDays(startEl.value, endEl.value);
+      const aprPct = days > 0 ? roiPct * (365 / days) : null;
+      const color = profit >= 0 ? '#34d399' : '#fb7185';
+      const remCost = mode === 'full' ? 0 : Math.max(0, cap.netRemaining - cost);
+      const remMkt = mode === 'full' ? 0 : Math.max(0, curMkt - proc);
+      const aDest = assets.find((x) => x.id === destEl.value);
+      const nextDest = aDest && a && aDest.id !== a.id ? Math.round(Number(aDest.marketValue) || 0) + proc : null;
+
+      prevEl.innerHTML = `
+        <div style="display:flex;justify-content:space-between;"><span>${profit >= 0 ? 'Lãi thực tế:' : 'Lỗ thực tế:'}</span><strong style="color:${color};font-size:13.5px;">${profit >= 0 ? '+' : ''}${fmtMoney(profit)} (${profit >= 0 ? '+' : ''}${roiPct.toFixed(2)}%)</strong></div>
+        <div style="display:flex;justify-content:space-between;margin-top:2px;"><span>Lãi suất quy đổi năm:</span><strong style="color:${aprPct === null ? '#94a3b8' : color};">${aprPct === null ? 'Nhập ngày gửi/mua để tính' : `${aprPct >= 0 ? '+' : ''}${aprPct.toFixed(2)}% / năm (${days} ng)`}</strong></div>
+        <div style="border-top:1px dashed rgba(148,163,184,0.28);margin-top:6px;padding-top:6px;font-size:11px;opacity:0.9;">
+          <div>Sau giao dịch — <b>${esc(a ? a.name : '')}</b> còn: vốn <b>${fmtMoney(remCost)}</b> • giá trị <b>${fmtMoney(remMkt)}</b></div>
+          ${nextDest !== null ? `<div>Tài khoản <b>${esc(aDest.name)}</b> tăng lên: <b style="color:#38bdf8;">${fmtMoney(nextDest)}</b></div>` : ''}
+        </div>
+      `;
+    };
+
+    btnFull.addEventListener('click', () => { mode = 'full'; prefillFromAsset(); });
+    btnPart.addEventListener('click', () => { mode = 'partial'; prefillFromAsset(); });
+
+    wrap.querySelectorAll('[data-qsm-pct]').forEach((b) => b.addEventListener('click', () => {
+      const a = getCurSrc();
+      if (!a) return;
+      const pct = Number(b.getAttribute('data-qsm-pct')) / 100;
+      const cap = computeTrackedCapital(a);
+      const mkt = Math.round(Number(a.marketValue) || 0);
+      userEditedCost = false;
+      costEl.value = Math.round(cap.netRemaining * pct).toLocaleString('vi-VN');
+      procEl.value = Math.round(mkt * pct).toLocaleString('vi-VN');
+      updatePreview();
+    }));
+
+    costEl.addEventListener('input', () => { userEditedCost = true; updatePreview(); });
+    procEl.addEventListener('input', () => {
+      // Auto-calculate proportional cost basis in partial mode when user didn't manually override cost
+      if (mode === 'partial' && !userEditedCost) {
+        const a = getCurSrc();
+        if (a) {
+          const cap = computeTrackedCapital(a);
+          const mkt = Math.round(Number(a.marketValue) || 0);
+          const proc = parseVnd(procEl.value);
+          if (mkt > 0 && proc > 0 && cap.netRemaining > 0) {
+            const ratio = Math.min(1, proc / mkt);
+            costEl.value = Math.round(cap.netRemaining * ratio).toLocaleString('vi-VN');
+          }
+        }
+      }
+      updatePreview();
+    });
+
+    srcEl.addEventListener('change', prefillFromAsset);
+    destEl.addEventListener('change', updatePreview);
+    [startEl, endEl].forEach((el) => {
+      el.addEventListener('input', updatePreview);
+      el.addEventListener('change', updatePreview);
+    });
+    wrap.querySelector('#qsm-close').addEventListener('click', closeModal);
+    wrap.querySelector('#qsm-cancel').addEventListener('click', closeModal);
+    wrap.addEventListener('click', (e) => { if (e.target === wrap) closeModal(); });
+
+    wrap.querySelector('#qsm-save').addEventListener('click', () => {
+      const aSrc = getCurSrc();
+      const aDest = assets.find((x) => x.id === destEl.value);
+      if (!aSrc || !aDest) return;
+      const cost = parseVnd(costEl.value);
+      const proc = parseVnd(procEl.value);
+      if (cost <= 0) return notify('Vui lòng nhập Vốn gốc > 0.', 'warn');
+      if (proc < 0) return notify('Số tiền thực nhận không hợp lệ.', 'warn');
+      const startDate = startEl.value || '';
+      const endDate = endEl.value || now.date;
+      const days = calcHoldingDays(startDate, endDate);
+      const profit = proc - cost;
+      const roiPct = (profit / cost) * 100;
+      const aprPct = days > 0 ? roiPct * (365 / days) : null;
+      const kind = isSavingType(aSrc) ? 'saving' : 'invest';
+      const isFull = mode === 'full';
+      const note = (wrap.querySelector('#qsm-note')?.value || '').trim();
+
+      const cps = getCheckpoints();
+      if (aDest.id !== aSrc.id) {
+        const nextDest = Math.round(Number(aDest.marketValue) || 0) + proc;
+        aDest.marketValue = nextDest;
+        if (cps[aDest.id]) cps[aDest.id] = { openingBalance: nextDest, anchorTs: now.ms, anchorDate: now.date };
+      }
+      if (isFull) {
+        aSrc.initialValue = 0;
+        aSrc.marketValue = 0;
+      } else {
+        const cap = computeTrackedCapital(aSrc);
+        aSrc.initialValue = Math.max(0, cap.netRemaining - cost);
+        aSrc.marketValue = Math.max(0, Math.round(Number(aSrc.marketValue) || 0) - proc);
+      }
+      if (cps[aSrc.id]) cps[aSrc.id] = { openingBalance: aSrc.marketValue, anchorTs: now.ms, anchorDate: now.date };
+      setCheckpoints(cps);
+
+      const rec = {
+        id: `pnl-${Date.now()}`,
+        assetId: aSrc.id,
+        assetName: aSrc.name,
+        kind,
+        saleMode: mode,
+        cost,
+        proceeds: proc,
+        profit,
+        roiPct: Number(roiPct.toFixed(2)),
+        aprPct: aprPct === null ? null : Number(aprPct.toFixed(2)),
+        days,
+        startDate,
+        date: endDate,
+        year: Number(endDate.slice(0, 4)) || new Date().getFullYear(),
+        destName: aDest.name,
+        note: note || (isFull ? 'Tất toán/bán toàn bộ' : 'Bán/rút 1 phần'),
+      };
+      const all = loadRealizedPnl();
+      all.unshift(rec);
+      pnlSelectedYear = rec.year;
+      saveRealizedPnl(all);
+
+      if (typeof window.postGasAction === 'function') {
+        window.postGasAction('updateAssets', { assets: window.appState.assets }, false).catch(() => {});
+      }
+      if (typeof window.renderAll === 'function') window.renderAll();
+      renderPanel();
+      closeModal();
+      notify(`${isFull ? 'Đã tất toán' : 'Đã bán 1 phần'} ${aSrc.name}: ${profit >= 0 ? 'Lãi +' : 'Lỗ '}${fmtMoney(profit)}${aprPct !== null ? ` (${aprPct.toFixed(1)}%/năm)` : ''} → +${fmtMoney(proc)} vào ${aDest.name}!`, 'success');
+    });
+
+    prefillFromAsset();
+  }
+
+  function renderPnlSummarySection(parentView) {
+    let box = document.getElementById('qltc-realized-pnl-panel');
+    if (isSimpleMode()) {
+      if (box) box.style.display = 'none';
+      return;
+    }
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'qltc-realized-pnl-panel';
+      box.className = 'rounded-2xl p-4 border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900/70 space-y-3';
+      const syncPanel = document.getElementById('qltc-asset-sync-panel');
+      if (syncPanel && syncPanel.nextSibling) parentView.insertBefore(box, syncPanel.nextSibling);
+      else parentView.appendChild(box);
+    }
+    box.style.display = '';
+
+    const all = loadRealizedPnl();
+    const curYear = new Date().getFullYear();
+    const yearSet = new Set([curYear, ...all.map((r) => Number(r.year) || curYear)]);
+    const years = Array.from(yearSet).sort((a, b) => b - a);
+    if (!pnlSelectedYear || !yearSet.has(pnlSelectedYear)) pnlSelectedYear = years[0];
+
+    const list = all.filter((r) => (Number(r.year) || curYear) === pnlSelectedYear);
+    let savProfit = 0, savCost = 0, invProfit = 0, invCost = 0;
+    let weightedDaysNum = 0, weightedDaysDen = 0;
+    list.forEach((r) => {
+      const p = Number(r.profit) || 0;
+      const c = Number(r.cost) || 0;
+      if (r.kind === 'saving') { savProfit += p; savCost += c; }
+      else { invProfit += p; invCost += c; }
+      if (r.days > 0 && c > 0 && r.aprPct !== null && r.aprPct !== undefined) {
+        weightedDaysNum += r.aprPct * c * r.days;
+        weightedDaysDen += c * r.days;
+      }
+    });
+    const totalProfit = savProfit + invProfit;
+    const totalCost = savCost + invCost;
+    const totalRoi = totalCost > 0 ? (totalProfit / totalCost) * 100 : null;
+    const avgApr = weightedDaysDen > 0 ? weightedDaysNum / weightedDaysDen : null;
+
+    const shownList = pnlHistoryExpand ? list : list.slice(0, 5);
+    const fmtSign = (n) => `${n >= 0 ? '+' : ''}${fmtMoney(n)}`;
+    const colorOf = (n) => (n >= 0 ? '#34d399' : '#fb7185');
+
+    box.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+        <div>
+          <div style="font-size:14.5px;font-weight:800;">📊 Tổng kết Lãi / Lỗ Tiết kiệm &amp; Đầu tư năm ${pnlSelectedYear}</div>
+          <div style="font-size:11.5px;opacity:0.75;">Lưu mọi khoản đã tất toán / bán đi, tự tính lãi thực tế &amp; lãi suất quy đổi theo năm (<strong>%/năm</strong>).</div>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+          ${years.map((y) => `<button type="button" data-qpnl-yr="${y}" style="padding:5px 10px;border-radius:999px;border:1px solid ${y === pnlSelectedYear ? '#10b981' : 'rgba(148,163,184,0.35)'};background:${y === pnlSelectedYear ? 'rgba(16,185,129,0.2)' : 'transparent'};color:${y === pnlSelectedYear ? '#34d399' : 'inherit'};font-size:11.5px;font-weight:700;cursor:pointer;">${y}</button>`).join('')}
+          <button id="qpnl-add-btn" type="button" style="padding:6px 11px;border-radius:9px;border:none;background:#f59e0b;color:#020617;font-size:11.5px;font-weight:800;cursor:pointer;">💰 Tất toán / Bán</button>
+        </div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;">
+        <div style="padding:10px 12px;border-radius:12px;background:rgba(15,23,42,0.55);border:1px solid rgba(56,189,248,0.28);">
+          <div style="font-size:10.5px;opacity:0.72;font-weight:600;">Lãi Tiết kiệm (${pnlSelectedYear})</div>
+          <div style="font-size:15px;font-weight:800;color:${colorOf(savProfit)};margin-top:2px;">${fmtSign(savProfit)}</div>
+          <div style="font-size:10.5px;opacity:0.65;">Vốn đã tất toán: ${fmtMoney(savCost)}</div>
+        </div>
+        <div style="padding:10px 12px;border-radius:12px;background:rgba(15,23,42,0.55);border:1px solid rgba(168,85,247,0.28);">
+          <div style="font-size:10.5px;opacity:0.72;font-weight:600;">Lãi / Lỗ Đầu tư (${pnlSelectedYear})</div>
+          <div style="font-size:15px;font-weight:800;color:${colorOf(invProfit)};margin-top:2px;">${fmtSign(invProfit)}</div>
+          <div style="font-size:10.5px;opacity:0.65;">Vốn đã bán: ${fmtMoney(invCost)}</div>
+        </div>
+        <div style="padding:10px 12px;border-radius:12px;background:rgba(15,23,42,0.55);border:1px solid ${totalProfit >= 0 ? 'rgba(16,185,129,0.45)' : 'rgba(244,63,94,0.45)'};">
+          <div style="font-size:10.5px;opacity:0.72;font-weight:600;">Tổng kết ròng (${pnlSelectedYear})</div>
+          <div style="font-size:15px;font-weight:900;color:${colorOf(totalProfit)};margin-top:2px;">${fmtSign(totalProfit)}</div>
+          <div style="font-size:10.5px;opacity:0.78;">${avgApr !== null ? `TB ~${avgApr >= 0 ? '+' : ''}${avgApr.toFixed(2)}% / năm` : (totalRoi !== null ? `ROI: ${totalRoi >= 0 ? '+' : ''}${totalRoi.toFixed(2)}%` : 'Chưa có giao dịch')}</div>
+        </div>
+      </div>
+
+      ${list.length ? `
+        <div style="display:flex;flex-direction:column;gap:6px;">
+          ${shownList.map((r) => `
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:10px;background:rgba(15,23,42,0.45);border:1px solid rgba(148,163,184,0.18);font-size:12px;flex-wrap:wrap;">
+              <div style="min-width:150px;flex:1;">
+                <div style="font-weight:700;">
+                  <span style="font-size:10px;padding:2px 6px;border-radius:999px;margin-right:4px;background:${r.kind === 'saving' ? 'rgba(56,189,248,0.18);color:#38bdf8' : 'rgba(168,85,247,0.2);color:#c084fc'};">${r.kind === 'saving' ? 'Tiết kiệm' : 'Đầu tư'}</span>
+                  ${esc(r.assetName)}
+                </div>
+                <div style="font-size:10.5px;opacity:0.68;margin-top:2px;">
+                  ${esc(r.date)} • Vốn ${fmtMoney(r.cost)} → Về ${fmtMoney(r.proceeds)} (${esc(r.destName || '')})${r.note ? ` • ${esc(r.note)}` : ''}
+                </div>
+              </div>
+              <div style="text-align:right;font-variant-numeric:tabular-nums;">
+                <div style="font-weight:800;color:${colorOf(r.profit)};">${fmtSign(r.profit)}</div>
+                <div style="font-size:10.5px;color:${colorOf(r.profit)};opacity:0.9;">${r.aprPct !== null && r.aprPct !== undefined ? `${r.aprPct >= 0 ? '+' : ''}${r.aprPct}%/năm (${r.days} ng)` : `${r.roiPct >= 0 ? '+' : ''}${r.roiPct}%`}</div>
+              </div>
+              <button type="button" data-qpnl-del="${esc(r.id)}" title="Xóa bản ghi" style="background:none;border:none;color:#94a3b8;font-size:15px;cursor:pointer;padding:2px 5px;">🗑</button>
+            </div>
+          `).join('')}
+        </div>
+        ${list.length > 5 ? `<div style="text-align:center;"><button id="qpnl-expand-btn" type="button" style="padding:5px 12px;border-radius:999px;border:1px solid rgba(16,185,129,0.4);background:rgba(16,185,129,0.12);color:#34d399;font-size:11px;font-weight:700;cursor:pointer;">${pnlHistoryExpand ? 'Rút gọn (5) ▴' : `Đầy đủ (${list.length}) ▾`}</button></div>` : ''}
+      ` : `<div style="text-align:center;font-size:11.5px;opacity:0.6;padding:8px;">Chưa có khoản tiết kiệm / đầu tư nào tất toán hoặc bán trong năm ${pnlSelectedYear}. Bấm <strong>💰 Tất toán / Bán</strong> để ghi nhận.</div>`}
+    `;
+
+    box.querySelectorAll('[data-qpnl-yr]').forEach((b) => b.addEventListener('click', () => {
+      pnlSelectedYear = Number(b.getAttribute('data-qpnl-yr'));
+      renderPnlSummarySection(parentView);
+    }));
+    const addBtn = box.querySelector('#qpnl-add-btn');
+    if (addBtn) addBtn.addEventListener('click', () => openSettleModal());
+    const expPnlBtn = box.querySelector('#qpnl-expand-btn');
+    if (expPnlBtn) expPnlBtn.addEventListener('click', () => { pnlHistoryExpand = !pnlHistoryExpand; renderPnlSummarySection(parentView); });
+    box.querySelectorAll('[data-qpnl-del]').forEach((b) => b.addEventListener('click', () => {
+      const id = b.getAttribute('data-qpnl-del');
+      const next = loadRealizedPnl().filter((r) => r.id !== id);
+      saveRealizedPnl(next);
+      renderPnlSummarySection(parentView);
+      notify('Đã xóa bản ghi khỏi bảng tổng kết năm.', 'info');
+    }));
+  }
+
   // ---------- PANEL RENDERING ----------
   function renderPanel() {
     const view = document.getElementById('view-assets');
@@ -544,10 +1046,13 @@
         <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 11px;border-radius:12px;background:rgba(15,23,42,0.5);border:1px solid rgba(148,163,184,0.2);flex-wrap:wrap;">
           <div style="min-width:140px;flex:1;">
             <div style="font-weight:700;font-size:13px;">${esc(s.asset.name)} <span style="font-size:10.5px;opacity:0.6;font-weight:500;">(${esc(s.asset.type || '')})</span></div>
-            <div>${diffBadge}</div>
+            <div>${diffBadge}${(isSavingType(s.asset) || isInvestType(s.asset)) ? (() => { const c = computeTrackedCapital(s.asset); return c.netRemaining > 0 ? ` <span style="font-size:10.5px;color:#fde047;opacity:0.9;">• Vốn còn: ${fmtMoney(c.netRemaining)}</span>` : ''; })() : ''}</div>
           </div>
           <div style="font-weight:800;font-size:14px;color:#38bdf8;font-variant-numeric:tabular-nums;">${fmtMoney(s.computedValue)}</div>
-          <button type="button" data-qas-rec="${esc(s.asset.id)}" style="padding:6px 11px;border-radius:9px;border:1px solid rgba(16,185,129,0.45);background:rgba(16,185,129,0.16);color:#34d399;font-size:11.5px;font-weight:700;cursor:pointer;white-space:nowrap;">⚖️ Cân đối</button>
+          <div style="display:flex;gap:5px;flex-wrap:nowrap;">
+            ${(isSavingType(s.asset) || isInvestType(s.asset)) ? `<button type="button" data-qas-settle="${esc(s.asset.id)}" style="padding:6px 9px;border-radius:9px;border:1px solid rgba(245,158,11,0.45);background:rgba(245,158,11,0.16);color:#fbbf24;font-size:11.5px;font-weight:700;cursor:pointer;white-space:nowrap;">💰 Tất toán/Bán</button>` : ''}
+            <button type="button" data-qas-rec="${esc(s.asset.id)}" style="padding:6px 11px;border-radius:9px;border:1px solid rgba(16,185,129,0.45);background:rgba(16,185,129,0.16);color:#34d399;font-size:11.5px;font-weight:700;cursor:pointer;white-space:nowrap;">⚖️ Cân đối</button>
+          </div>
         </div>
       `;
     }).join('');
@@ -583,6 +1088,10 @@
     panel.querySelectorAll('[data-qas-rec]').forEach((btn) => {
       btn.addEventListener('click', () => openReconcileModal(btn.getAttribute('data-qas-rec')));
     });
+    panel.querySelectorAll('[data-qas-settle]').forEach((btn) => {
+      btn.addEventListener('click', () => openSettleModal(btn.getAttribute('data-qas-settle')));
+    });
+    renderPnlSummarySection(view);
   }
 
   function hook() {
@@ -619,7 +1128,7 @@
     setTimeout(() => { renderPanel(); }, 1800);
   }
 
-  window.QLTC_ASSET_SYNC = { openReconcileModal, openTransferModal, refresh: renderPanel, syncNow: applyComputedToAssets };
+  window.QLTC_ASSET_SYNC = { openReconcileModal, openTransferModal, openSettleModal, refresh: renderPanel, syncNow: applyComputedToAssets };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
