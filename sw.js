@@ -1,4 +1,4 @@
-const CACHE_NAME = 'qltc-2026-multiuser-v53';
+const CACHE_NAME = 'qltc-2026-multiuser-v54';
 const SHELL_ASSETS = [
   './',
   './index.html',
@@ -15,6 +15,7 @@ const SHELL_ASSETS = [
   './auto-sync-notify.js',
   './privacy-vault.js',
   './bulk-classify.js',
+  './asset-sync.js',
   './version-manager.js'
 ];
 
