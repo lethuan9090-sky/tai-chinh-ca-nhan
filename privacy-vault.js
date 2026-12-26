@@ -35,7 +35,48 @@
   }
 
   // ---------- PASSWORD HASHING (CLIENT-SIDE) ----------
+  function getCloudVaultCfg() {
+    try {
+      const va = window.appState && window.appState.settings && window.appState.settings.vaultAuth;
+      if (va && typeof va === 'object' && va.hash && va.salt) return va;
+    } catch (_) {}
+    return null;
+  }
+
+  function syncVaultCfgFromCloud() {
+    const cloud = getCloudVaultCfg();
+    if (!cloud) return false;
+    let local = null;
+    try {
+      const raw = localStorage.getItem(VAULT_KEY);
+      if (raw) local = JSON.parse(raw);
+    } catch (_) {}
+    const cloudTs = Number(cloud.updatedAt) || 0;
+    const localTs = Number(local && local.updatedAt) || 0;
+    if (!local || !local.hash || !local.salt || cloudTs > localTs) {
+      try { localStorage.setItem(VAULT_KEY, JSON.stringify(cloud)); } catch (_) {}
+      return true;
+    }
+    return false;
+  }
+
+  function pushVaultCfgToCloud(cfg) {
+    try {
+      if (!window.appState) return;
+      if (!window.appState.settings || typeof window.appState.settings !== 'object') {
+        window.appState.settings = {};
+      }
+      if (cfg) window.appState.settings.vaultAuth = cfg;
+      else delete window.appState.settings.vaultAuth;
+      if (typeof window.saveAppState === 'function') window.saveAppState();
+      if (typeof window.postGasAction === 'function') {
+        window.postGasAction('updateSettings', { settings: { vaultAuth: cfg || null } }, false).catch(() => {});
+      }
+    } catch (_) {}
+  }
+
   function loadCfg() {
+    syncVaultCfgFromCloud();
     try {
       const raw = localStorage.getItem(VAULT_KEY);
       if (!raw) return null;
@@ -47,10 +88,12 @@
   }
 
   function saveCfg(cfg) {
+    const next = cfg ? Object.assign({}, cfg, { updatedAt: Date.now() }) : null;
     try {
-      if (!cfg) localStorage.removeItem(VAULT_KEY);
-      else localStorage.setItem(VAULT_KEY, JSON.stringify(cfg));
+      if (!next) localStorage.removeItem(VAULT_KEY);
+      else localStorage.setItem(VAULT_KEY, JSON.stringify(next));
     } catch (_) {}
+    pushVaultCfgToCloud(next);
   }
 
   function hasPassword() {
@@ -1340,6 +1383,17 @@
       hookRenders();
     }, 800);
     setTimeout(() => {
+      try {
+        if (!syncVaultCfgFromCloud()) {
+          const raw = localStorage.getItem(VAULT_KEY);
+          const local = raw ? JSON.parse(raw) : null;
+          if (local && local.hash && local.salt && !getCloudVaultCfg()) {
+            const next = Object.assign({}, local, { updatedAt: local.updatedAt || Date.now() });
+            localStorage.setItem(VAULT_KEY, JSON.stringify(next));
+            pushVaultCfgToCloud(next);
+          }
+        }
+      } catch (_) {}
       applyModeUI();
       interceptPrivacyControls();
     }, 2000);
