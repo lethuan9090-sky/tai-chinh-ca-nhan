@@ -196,6 +196,25 @@
     return 0;
   }
 
+  function getTxYear(tx) {
+    if (!tx) return 0;
+    const d = String(tx.date || '');
+    const mIso = d.match(/^(\d{4})-/);
+    if (mIso) return parseInt(mIso[1], 10);
+    const mVn = d.match(/\/(\d{4})$/);
+    if (mVn) return parseInt(mVn[1], 10);
+    if (tx.year) return parseInt(String(tx.year).replace(/\D/g, ''), 10) || 0;
+    return 0;
+  }
+
+  function getActiveYear() {
+    const y = Number(window.appState && window.appState.settings && window.appState.settings.year);
+    if (y >= 2020 && y <= 2100) return y;
+    try {
+      return parseInt(new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric' }).format(new Date()), 10) || new Date().getFullYear();
+    } catch (_) { return new Date().getFullYear(); }
+  }
+
   function isMainIncomeTx(tx) {
     if (!tx || tx.type !== 'income') return false;
     const cat = normVi(tx.category);
@@ -362,6 +381,7 @@
   function getSimpleMonthData() {
     const p = getPeriodFilter();
     const m = getCurrentMonthNum();
+    const activeY = getActiveYear();
     const all = (window.appState && Array.isArray(window.appState.transactions))
       ? window.appState.transactions
       : [];
@@ -378,7 +398,8 @@
         const diff = (todayMs - dtMs) / 86400000;
         return diff >= -0.5 && diff <= 7;
       }
-      return getTxMonth(tx) === m;
+      const ty = getTxYear(tx);
+      return getTxMonth(tx) === m && (!ty || ty === activeY);
     });
     const mainIn = monthTxs.filter(isMainIncomeTx);
     const exp = monthTxs.filter(isExpenseVisibleInSimple);
@@ -409,8 +430,12 @@
     const recentOut = sdDateFilter ? recentOutAll : recentOutAll.slice(0, 20);
 
     const prevM = m === 1 ? 12 : m - 1;
+    const prevY = m === 1 ? activeY - 1 : activeY;
     const prevExp = all
-      .filter((tx) => getTxMonth(tx) === prevM && isExpenseVisibleInSimple(tx))
+      .filter((tx) => {
+        const ty = getTxYear(tx);
+        return getTxMonth(tx) === prevM && (!ty || ty === prevY) && isExpenseVisibleInSimple(tx);
+      })
       .reduce((s, t) => s + (Number(t.amount) || 0), 0);
     return {
       month: m, prevMonth: prevM, totalIn, totalExp, prevExp, remain: totalIn - totalExp,
