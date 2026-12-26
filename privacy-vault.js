@@ -258,6 +258,9 @@
 
   // ---------- VIETNAM REAL-TIME SORTING & DATE FILTER HELPERS ----------
   let sdDateFilter = ''; // '' = all in period, 'YYYY-MM-DD' = exact date
+  let sdExpandIn = false;
+  let sdExpandOut = false;
+  const SD_MINI_LIMIT = 5;
   let txDateFilter = ''; // '' = all in period, 'YYYY-MM-DD' = exact date
   let txAccumOnly = false; // In Full Mode: true = show only Tiết kiệm (tk) & Đầu tư (dtu)
 
@@ -426,8 +429,8 @@
     const recentInTotal = recentInAll.reduce((s, t) => s + (Number(t.amount) || 0), 0);
     const recentOutTotal = recentOutAll.reduce((s, t) => s + (Number(t.amount) || 0), 0);
 
-    const recentIn = sdDateFilter ? recentInAll : recentInAll.slice(0, 15);
-    const recentOut = sdDateFilter ? recentOutAll : recentOutAll.slice(0, 20);
+    const recentIn = sdExpandIn ? recentInAll : recentInAll.slice(0, SD_MINI_LIMIT);
+    const recentOut = sdExpandOut ? recentOutAll : recentOutAll.slice(0, SD_MINI_LIMIT);
 
     const prevM = m === 1 ? 12 : m - 1;
     const prevY = m === 1 ? activeY - 1 : activeY;
@@ -938,13 +941,7 @@
     const sdNet = d.recentInTotal - d.recentOutTotal;
 
     box.innerHTML = `
-      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
-        <div>
-          <div style="font-size:18px;font-weight:800;">Thu &amp; Chi Tháng ${d.month}</div>
-          <div style="font-size:12px;opacity:0.72;">Chế độ rút gọn — chỉ hiển thị thu nhập chính và chi tiêu trong tháng.</div>
-        </div>
-        <button id="qltc-sd-add-btn" type="button" class="qltc-vault-btn" style="background:#10b981;color:#fff;">+ Thêm Thu / Chi</button>
-      </div>
+
 
       <div class="qltc-sd-grid">
         <div class="qltc-sd-kpi">
@@ -965,10 +962,11 @@
               : `Chưa có T${d.prevMonth}`
           }</div>
         </div>
+        ${d.remain > 0 ? `
         <div class="qltc-sd-kpi qltc-sd-kpi-remain">
           <div style="font-size:11px;opacity:0.72;font-weight:600;">Còn lại trong tháng</div>
-          <div class="money-val qltc-sd-kpi-num" style="font-size:20px;font-weight:800;color:${d.remain >= 0 ? '#38bdf8' : '#f59e0b'};margin-top:2px;">${fmtMoney(d.remain)}</div>
-        </div>
+          <div class="money-val qltc-sd-kpi-num" style="font-size:20px;font-weight:800;color:#38bdf8;margin-top:2px;">${fmtMoney(d.remain)}</div>
+        </div>` : ''}
       </div>
 
       <div class="qltc-sd-cols">
@@ -998,14 +996,20 @@
           <div class="qltc-sd-split">
             <div style="padding:8px 10px;border-radius:12px;background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.22);">
               <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin:-8px -10px 8px;padding:9px 11px;border-radius:11px 11px 0 0;background:rgba(16,185,129,0.24);border-bottom:1.5px solid rgba(110,231,183,0.48);">
-                <span style="font-size:13px;font-weight:800;color:#ecfdf5;">➕ Thêm tiền vào (${d.recentInAllCount})</span>
+                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                  <span style="font-size:13px;font-weight:800;color:#ecfdf5;">➕ Thêm tiền vào (${d.recentInAllCount})</span>
+                  ${d.recentInAllCount > SD_MINI_LIMIT ? `<button id="qltc-sd-toggle-in" type="button" style="padding:2px 8px;border-radius:999px;border:1px solid rgba(110,231,183,0.55);background:rgba(15,23,42,0.45);color:#ecfdf5;font-size:10.5px;font-weight:700;cursor:pointer;white-space:nowrap;">${sdExpandIn ? 'Rút gọn ▴' : 'Đầy đủ ▾'}</button>` : ''}
+                </div>
                 <span class="money-val" style="font-size:15.5px;font-weight:900;color:#fde047;letter-spacing:0.2px;font-variant-numeric:tabular-nums;white-space:nowrap;">+${fmtMoney(d.recentInTotal)}</span>
               </div>
               ${inListHtml}
             </div>
             <div style="padding:8px 10px;border-radius:12px;background:rgba(244,63,94,0.08);border:1px solid rgba(244,63,94,0.22);">
               <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin:-8px -10px 8px;padding:9px 11px;border-radius:11px 11px 0 0;background:rgba(244,63,94,0.24);border-bottom:1.5px solid rgba(253,164,175,0.48);">
-                <span style="font-size:13px;font-weight:800;color:#fff1f2;">➖ Bớt tiền ra (${d.recentOutAllCount})</span>
+                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                  <span style="font-size:13px;font-weight:800;color:#fff1f2;">➖ Bớt tiền ra (${d.recentOutAllCount})</span>
+                  ${d.recentOutAllCount > SD_MINI_LIMIT ? `<button id="qltc-sd-toggle-out" type="button" style="padding:2px 8px;border-radius:999px;border:1px solid rgba(253,164,175,0.55);background:rgba(15,23,42,0.45);color:#fff1f2;font-size:10.5px;font-weight:700;cursor:pointer;white-space:nowrap;">${sdExpandOut ? 'Rút gọn ▴' : 'Đầy đủ ▾'}</button>` : ''}
+                </div>
                 <span class="money-val" style="font-size:15.5px;font-weight:900;color:#fde047;letter-spacing:0.2px;font-variant-numeric:tabular-nums;white-space:nowrap;">-${fmtMoney(d.recentOutTotal)}</span>
               </div>
               ${outListHtml}
@@ -1031,6 +1035,14 @@
       moreBtn.addEventListener('click', () => {
         if (typeof window.switchView === 'function') window.switchView('transactions');
       });
+    }
+    const toggleInBtn = box.querySelector('#qltc-sd-toggle-in');
+    if (toggleInBtn) {
+      toggleInBtn.addEventListener('click', () => { sdExpandIn = !sdExpandIn; ensureSimpleDashboard(); });
+    }
+    const toggleOutBtn = box.querySelector('#qltc-sd-toggle-out');
+    if (toggleOutBtn) {
+      toggleOutBtn.addEventListener('click', () => { sdExpandOut = !sdExpandOut; ensureSimpleDashboard(); });
     }
     box.querySelectorAll('[data-qsd-d]').forEach((btn) => {
       btn.addEventListener('click', () => {
