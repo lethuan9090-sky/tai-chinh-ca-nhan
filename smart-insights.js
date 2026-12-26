@@ -273,6 +273,42 @@
       if (!worst || diff > worst.diff) worst = { label: cat.replace(/\(.*?\)/g, '').trim(), pct, diff, dayNow, daysInMonth, dayPct };
     });
 
+    // 1a. Time-aware alert for any category OVER 100% or spending too fast for remaining days of month
+    const remDays = Math.max(1, daysInMonth - dayNow + 1);
+    let overCat = null;
+    let warnCat = null;
+    Object.keys(budgets).forEach((cat) => {
+      const limit = Number(budgets[cat]) || 0;
+      if (limit <= 0) return;
+      const base = norm(cat.replace(/\(.*?\)/g, ''));
+      if (!base) return;
+      const spent = monthTx
+        .filter((t) => t.type !== 'income' && norm(t.category || '').includes(base))
+        .reduce((s, t) => s + (Number(t.amount) || 0), 0);
+      if (spent <= 0) return;
+      const pct = Math.round((spent / limit) * 100);
+      const paceDiff = pct - dayPct;
+      const dailyAllow = spent < limit ? Math.round((limit - spent) / remDays) : 0;
+      const label = cat.replace(/\(.*?\)/g, '').trim();
+      if (spent > limit) {
+        if (!overCat || (spent - limit) > overCat.overAmt) overCat = { label, pct, overAmt: spent - limit };
+      } else if ((paceDiff >= 20 && pct >= 50) || (pct >= 90 && remDays >= 3)) {
+        if (!warnCat || paceDiff > warnCat.paceDiff) warnCat = { label, pct, paceDiff, dailyAllow, remain: limit - spent };
+      }
+    });
+    if (overCat) {
+      return {
+        cls: 'over',
+        text: `🚨 Vượt giới hạn "${overCat.label}": đã dùng ${overCat.pct}% (vượt ${overCat.overAmt.toLocaleString('vi-VN')} ₫).`
+      };
+    }
+    if (warnCat) {
+      return {
+        cls: 'warn',
+        text: `⚠️ "${warnCat.label}" chi nhanh: ${warnCat.pct}% trần / qua ${dayPct}% tháng (còn ${remDays} ngày → ~${warnCat.dailyAllow.toLocaleString('vi-VN')} ₫/ng).`
+      };
+    }
+
     if (worst && worst.diff >= 15) {
       const cls = worst.pct >= 95 ? 'over' : 'warn';
       return {
@@ -283,7 +319,16 @@
 
     // 2. Fallback: overall living expense vs target % of income
     const limitPct = Number((window.appState && window.appState.settings && window.appState.settings.expenseLimitPct) || 60);
-    const totalExp = monthTx.filter((t) => t.type !== 'income').reduce((s, t) => s + (Number(t.amount) || 0), 0);
+    const isExclPersonalCap = (cat) => {
+      const c = String(cat || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase().trim();
+      return (
+        c.includes('tiet kiem') || c === 'tk' || c.includes('(tk)') ||
+        c.includes('dau tu') || c === 'dtu' || c.includes('(dtu)') ||
+        c.includes('bieu bo me') || c === 'bm' || c.includes('(bm)') ||
+        c.includes('cong tac phi') || c === 'ctp' || c.includes('(ctp)')
+      );
+    };
+    const totalExp = monthTx.filter((t) => t.type !== 'income' && !isExclPersonalCap(t.category)).reduce((s, t) => s + (Number(t.amount) || 0), 0);
     if (totalInc > 0) {
       const cap = (totalInc * limitPct) / 100;
       const capPct = Math.round((totalExp / cap) * 100);
@@ -291,7 +336,7 @@
       if (diff >= 15 && totalExp >= 200000) {
         return {
           cls: capPct >= 95 ? 'over' : 'warn',
-          text: `⚡ Chi tiêu đã chạm ${capPct}% trần (${limitPct}% thu) dù mới qua ${dayPct}% tháng (ngày ${dayNow}/${daysInMonth}).`
+          text: `⚡ Chi cá nhân đã chạm ${capPct}% trần (${limitPct}% thu, trừ BM/TK/ĐT/CTP) dù mới qua ${dayPct}% tháng (ngày ${dayNow}/${daysInMonth}).`
         };
       }
       return {

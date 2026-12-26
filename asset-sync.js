@@ -451,7 +451,11 @@
         <label style="display:block;font-weight:700;margin-bottom:4px;">Sang tài khoản</label>
         <select id="qtm-to" style="width:100%;padding:9px 10px;border-radius:11px;border:1px solid rgba(148,163,184,0.35);background:#020617;color:#fff;margin-bottom:10px;">${opts}</select>
         <label style="display:block;font-weight:700;margin-bottom:4px;">Số tiền chuyển (VND)</label>
-        <input id="qtm-amt" type="text" inputmode="numeric" placeholder="VD: 500.000" style="width:100%;box-sizing:border-box;padding:10px 12px;border-radius:11px;border:1px solid rgba(148,163,184,0.35);background:#020617;color:#fff;font-size:15px;font-weight:800;margin-bottom:12px;" />
+        <input id="qtm-amt" type="text" inputmode="numeric" placeholder="VD: 500.000" style="width:100%;box-sizing:border-box;padding:10px 12px;border-radius:11px;border:1px solid rgba(148,163,184,0.35);background:#020617;color:#fff;font-size:15px;font-weight:800;margin-bottom:10px;" />
+        <label id="qtm-sell-wrap" style="display:none;align-items:flex-start;gap:7px;padding:8px 10px;border-radius:10px;background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.35);margin-bottom:10px;font-size:11.5px;line-height:1.35;cursor:pointer;">
+          <input id="qtm-sell-cap" type="checkbox" checked style="margin-top:2px;" />
+          <span><strong>Bán / rút tài sản đầu tư:</strong> tự động trừ cả <em>Vốn ban đầu</em> ở tài khoản nguồn (nếu bán hết sẽ về 0, tránh báo lỗ giả).</span>
+        </label>
         <div style="display:flex;justify-content:flex-end;gap:8px;">
           <button id="qtm-go" type="button" style="padding:9px 16px;border-radius:11px;border:none;background:#38bdf8;color:#020617;font-weight:800;cursor:pointer;">Chuyển ngay</button>
         </div>
@@ -459,6 +463,14 @@
     `;
     document.body.appendChild(wrap);
     if (assets[1]) wrap.querySelector('#qtm-to').value = assets[1].id;
+    const syncSellHint = () => {
+      const fromA = assets.find((x) => x.id === wrap.querySelector('#qtm-from').value);
+      const isInv = fromA && !isLiquidOrSaving(fromA);
+      const sw = wrap.querySelector('#qtm-sell-wrap');
+      if (sw) sw.style.display = isInv ? 'flex' : 'none';
+    };
+    wrap.querySelector('#qtm-from').addEventListener('change', syncSellHint);
+    syncSellHint();
     wrap.querySelector('#qtm-close').addEventListener('click', closeModal);
     wrap.addEventListener('click', (e) => { if (e.target === wrap) closeModal(); });
     wrap.querySelector('#qtm-go').addEventListener('click', () => {
@@ -472,8 +484,19 @@
       if (!aFrom || !aTo) return;
       const now = getVnNow();
       const cps = getCheckpoints();
-      const curFrom = Math.round(Number(aFrom.marketValue) || 0) - amt;
+      const oldFromMkt = Math.round(Number(aFrom.marketValue) || 0);
+      const oldFromInit = Math.round(Number(aFrom.initialValue) || 0);
+      const curFrom = Math.max(0, oldFromMkt - amt);
       const curTo = Math.round(Number(aTo.marketValue) || 0) + amt;
+      const sellCap = Boolean(wrap.querySelector('#qtm-sell-cap')?.checked) && !isLiquidOrSaving(aFrom);
+      if (sellCap) {
+        if (curFrom === 0 || oldFromMkt <= amt) {
+          aFrom.initialValue = 0;
+        } else if (oldFromInit > 0) {
+          const ratio = curFrom / oldFromMkt;
+          aFrom.initialValue = Math.max(0, Math.round(oldFromInit * ratio));
+        }
+      }
       aFrom.marketValue = curFrom;
       aTo.marketValue = curTo;
       if (cps[aFrom.id]) cps[aFrom.id] = { openingBalance: curFrom, anchorTs: now.ms, anchorDate: now.date };

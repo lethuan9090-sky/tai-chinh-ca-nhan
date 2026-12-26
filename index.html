@@ -1195,7 +1195,7 @@
                       <th class="py-1.5 text-left font-semibold">Loại</th>
                       <th class="py-1.5 text-right font-semibold">Vốn Ban Đầu</th>
                       <th class="py-1.5 text-right font-semibold">Giá Trị Hiện Tại</th>
-                      <th class="py-1.5 text-right font-semibold">Lời / Lỗ</th>
+                      <th class="py-1.5 text-right font-semibold">Lời/Lỗ (ĐT)</th>
                     </tr>
                   </thead>
                   <tbody id="dash-assets-tbody" class="divide-y divide-slate-100 dark:divide-slate-800/70"></tbody>
@@ -1507,6 +1507,7 @@
                 <button id="btn-save-cat-budgets" type="button" class="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold cursor-pointer">Lưu ngân sách</button>
               </div>
             </div>
+            <div id="cat-budget-smart-alert" class="hidden rounded-xl p-3 text-xs space-y-1.5 mb-2"></div>
             <div id="cat-budgets-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3"></div>
           </div>
 
@@ -2783,6 +2784,16 @@
       return `${Math.round(v)}đ`;
     }
 
+    function isExcludedFromPersonalCap_(catStr) {
+      const c = chuanHoaChuoi(catStr || '');
+      return (
+        c.includes('tiet kiem') || c === 'tk' || c.includes('(tk)') ||
+        c.includes('dau tu') || c === 'dtu' || c.includes('(dtu)') ||
+        c.includes('bieu bo me') || c === 'bm' || c.includes('(bm)') ||
+        c.includes('cong tac phi') || c === 'ctp' || c.includes('(ctp)')
+      );
+    }
+
     function build12MonthSeries() {
       const { initialTotal } = getAssetSummary();
       const limitRatio = (Number(appState.settings.expenseLimitPct) || 60) / 100;
@@ -2798,12 +2809,13 @@
           const c = chuanHoaChuoi(t.category || '');
           return !c.includes('tiet kiem') && !c.includes('dau tu');
         }).reduce((s, t) => s + (Number(t.amount) || 0), 0);
+        const capExpense = items.filter((t) => t.type === 'expense' && !isExcludedFromPersonalCap_(t.category)).reduce((s, t) => s + (Number(t.amount) || 0), 0);
         const realSaving = items.filter((t) => t.type === 'expense' && chuanHoaChuoi(t.category || '').includes('tiet kiem')).reduce((s, t) => s + (Number(t.amount) || 0), 0);
         const realInvest = items.filter((t) => t.type === 'expense' && chuanHoaChuoi(t.category || '').includes('dau tu')).reduce((s, t) => s + (Number(t.amount) || 0), 0);
         const totalIncome = salary + sideIncome;
         runningNW = runningNW + totalIncome - livingExpense;
         return {
-          month: m, label: `T${m}`, salary, sideIncome, totalIncome, livingExpense,
+          month: m, label: `T${m}`, salary, sideIncome, totalIncome, livingExpense, capExpense,
           capLiving: Math.round(salary * limitRatio),
           realSaving, realInvest, netWorth: runningNW
         };
@@ -2902,7 +2914,8 @@
       const lastDayMo = new Date(yr, monthNum, 0).getDate();
       const remDaysMo = (now.getFullYear() === yr && (now.getMonth() + 1) === monthNum) ? Math.max(1, lastDayMo - now.getDate() + 1) : lastDayMo;
       const monthBudgetCap = salaryTx > 0 ? Math.round(salaryTx * (limitPct / 100)) : (totalIncTx > 0 ? Math.round(totalIncTx * (limitPct / 100)) : 0);
-      const safeLeft = Math.max(0, monthBudgetCap - livingExpTx);
+      const personalCapExpTx = list.filter((t) => t.type === 'expense' && !isExcludedFromPersonalCap_(t.category)).reduce((s, t) => s + (Number(t.amount) || 0), 0);
+      const safeLeft = Math.max(0, monthBudgetCap - personalCapExpTx);
       const safeDaily = Math.round(safeLeft / remDaysMo);
       const elSafeDaily = document.getElementById('smart-safe-daily');
       if (elSafeDaily) elSafeDaily.textContent = monthBudgetCap > 0 ? `${formatCompactVND(safeDaily)}/ng` : 'Chưa có thu';
@@ -3199,14 +3212,30 @@
           dashAstToggleBtn.classList.add('hidden');
         }
       }
+      const isLiquidAsset_ = (ast) => {
+        const t = chuanHoaChuoi(ast && ast.type || '');
+        return t.includes('thanh khoan') || t.includes('tiet kiem');
+      };
       document.getElementById('dash-assets-tbody').innerHTML = shownDashAssets.map((a) => {
-        const pnl = (Number(a.marketValue) || 0) - (Number(a.initialValue) || 0);
+        const initV = Number(a.initialValue) || 0;
+        const mktV = Number(a.marketValue) || 0;
+        const isLiq = isLiquidAsset_(a);
+        const soldOutInv = !isLiq && mktV <= 0 && initV > 0;
+        let pnlCell = '';
+        if (isLiq) {
+          pnlCell = `<td class="py-2 pl-2 text-right text-[10.5px] text-slate-400" title="Tài khoản thanh khoản / tiết kiệm — chỉ theo dõi số dư, không tính là lời/lỗ đầu tư">—</td>`;
+        } else if (soldOutInv) {
+          pnlCell = `<td class="py-2 pl-2 text-right"><span class="px-1.5 py-0.5 rounded-md bg-amber-500/15 text-amber-600 dark:text-amber-300 text-[10px] font-semibold">Đã bán / 0 ₫</span></td>`;
+        } else {
+          const pnl = mktV - initV;
+          pnlCell = `<td class="money-val py-2 pl-2 text-right font-semibold tabular-nums ${pnl >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}">${pnl >= 0 ? '+' : ''}${formatVND(pnl)}</td>`;
+        }
         return `<tr>
           <td class="py-2 pr-2 font-medium">${escapeHtml(a.name)}</td>
           <td class="py-2 px-2"><span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-teal-500/15 text-teal-700 dark:text-teal-300">${escapeHtml(a.type)}</span></td>
-          <td class="money-val py-2 px-2 text-right tabular-nums text-slate-500">${formatVND(a.initialValue)}</td>
-          <td class="money-val py-2 px-2 text-right font-bold tabular-nums">${formatVND(a.marketValue)}</td>
-          <td class="money-val py-2 pl-2 text-right font-semibold tabular-nums ${pnl >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}">${pnl >= 0 ? '+' : ''}${formatVND(pnl)}</td>
+          <td class="money-val py-2 px-2 text-right tabular-nums text-slate-500">${isLiq && initV === 0 ? '—' : formatVND(initV)}</td>
+          <td class="money-val py-2 px-2 text-right font-bold tabular-nums">${formatVND(mktV)}</td>
+          ${pnlCell}
         </tr>`;
       }).join('');
 
@@ -3337,7 +3366,7 @@
 
       recreateChart('spendLim', document.getElementById('chartSpendingLimit'), {
         type: 'line',
-        data: { labels: series.map((s) => s.label), datasets: [{ label: 'Chi sinh hoạt', data: series.map((s) => s.livingExpense), borderColor: '#ef4444', tension: 0.3, borderWidth: 2.5 }, { label: `Trần ${appState.settings.expenseLimitPct}% lương`, data: series.map((s) => s.capLiving), borderColor: '#f59e0b', borderDash: [5, 5], tension: 0.3, borderWidth: 2 }] },
+        data: { labels: series.map((s) => s.label), datasets: [{ label: 'Chi cá nhân (trừ BM/TK/ĐT/CTP)', data: series.map((s) => s.capExpense), borderColor: '#ef4444', tension: 0.3, borderWidth: 2.5 }, { label: `Trần ${appState.settings.expenseLimitPct}% lương`, data: series.map((s) => s.capLiving), borderColor: '#f59e0b', borderDash: [5, 5], tension: 0.3, borderWidth: 2 }] },
         options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: theme.tick, font: { size: 11 } } }, tooltip: { callbacks: { label: (c) => `${c.dataset.label}: ${formatVND(c.raw)}` } } }, scales: { x: { ticks: { color: theme.tick, font: { size: 10 } }, grid: { display: false } }, y: { ticks: { color: theme.tick, callback: fmtAxisVND }, grid: { color: theme.grid } } } }
       });
     }
@@ -3681,8 +3710,60 @@
         const rawPct = limit > 0 ? (spent / limit) * 100 : 0;
         return { cat, limit, spent, rawPct };
       }).sort((a, b) => (b.spent - a.spent) || (b.limit - a.limit));
-      const hiddenCatCnt = budgetRows.filter((x) => x.spent <= 0).length;
-      const showBudgetRows = window._expandCatBudgets ? budgetRows : budgetRows.filter((x) => x.spent > 0);
+      const hiddenCatCnt = budgetRows.filter((x) => x.spent <= 0 && x.limit <= 0).length;
+      const showBudgetRows = window._expandCatBudgets ? budgetRows : budgetRows.filter((x) => x.spent > 0 || x.limit > 0);
+
+      // Time-aware pacing calculation (based on remaining days of the month in Vietnam timezone)
+      const nowVn = new Date();
+      const isCurMonthView = Number(appState.settings.year) === nowVn.getFullYear() && curM === (nowVn.getMonth() + 1);
+      const daysInMo = new Date(Number(appState.settings.year) || nowVn.getFullYear(), curM, 0).getDate();
+      const dayNowMo = isCurMonthView ? nowVn.getDate() : daysInMo;
+      const remDaysMo = isCurMonthView ? Math.max(1, daysInMo - dayNowMo + 1) : 0;
+      const dayPctMo = Math.round((dayNowMo / daysInMo) * 100);
+      const evalBudgetPace = (x) => {
+        if (x.limit <= 0) return { level: 'none', dailyAllow: 0, paceDiff: 0 };
+        const over = x.spent > x.limit;
+        const remain = Math.max(0, x.limit - x.spent);
+        const dailyAllow = isCurMonthView && remDaysMo > 0 ? Math.round(remain / remDaysMo) : 0;
+        const paceDiff = Math.round(x.rawPct - dayPctMo);
+        if (over) return { level: 'over', dailyAllow: 0, paceDiff };
+        if (isCurMonthView) {
+          if (paceDiff >= 20 && x.rawPct >= 50) return { level: 'warn', reason: 'fast', dailyAllow, paceDiff };
+          if (x.rawPct >= 90 && remDaysMo >= 3) return { level: 'warn', reason: 'near', dailyAllow, paceDiff };
+        }
+        return { level: 'ok', dailyAllow, paceDiff };
+      };
+
+      // Smart category budget alert banner (aware of remaining days of month)
+      const alertBox = document.getElementById('cat-budget-smart-alert');
+      if (alertBox) {
+        const overList = budgetRows.filter((x) => evalBudgetPace(x).level === 'over');
+        const warnList = budgetRows.filter((x) => evalBudgetPace(x).level === 'warn');
+        if (overList.length || warnList.length) {
+          alertBox.classList.remove('hidden');
+          alertBox.className = overList.length
+            ? 'rounded-xl p-3 text-xs space-y-1.5 mb-2 bg-rose-500/12 border border-rose-500/40 text-rose-700 dark:text-rose-200'
+            : 'rounded-xl p-3 text-xs space-y-1.5 mb-2 bg-amber-500/12 border border-amber-500/40 text-amber-700 dark:text-amber-200';
+          const lines = [];
+          if (isCurMonthView) {
+            lines.push(`<div class="text-[10.5px] opacity-80">📅 Ngày ${dayNowMo}/${daysInMo} (đã qua <b>${dayPctMo}%</b> tháng • còn <b>${remDaysMo} ngày</b>)</div>`);
+          }
+          if (overList.length) {
+            lines.push(`<div class="font-extrabold">🚨 ${overList.length} danh mục vượt giới hạn: ${overList.map((x) => `<span class="underline">${escapeHtml(getCategoryParts_(x.cat).baseName)}</span> (vượt ${formatVND(x.spent - x.limit)})`).join(' • ')}</div>`);
+          }
+          if (warnList.length) {
+            lines.push(`<div class="font-bold">⚠️ ${warnList.length} danh mục chi nhanh / sắp chạm trần: ${warnList.map((x) => {
+              const ev = evalBudgetPace(x);
+              const tag = ev.reason === 'fast' ? `nhanh hơn nhịp +${ev.paceDiff}%` : `${x.rawPct.toFixed(0)}% trần`;
+              return `<span>${escapeHtml(getCategoryParts_(x.cat).baseName)}</span> (${tag}${ev.dailyAllow > 0 ? `, còn ~${formatCompactVND(ev.dailyAllow)}/ng` : ''})`;
+            }).join(' • ')}</div>`);
+          }
+          alertBox.innerHTML = lines.join('');
+        } else {
+          alertBox.classList.add('hidden');
+          alertBox.innerHTML = '';
+        }
+      }
       const btnCatToggle = document.getElementById('btn-toggle-cat-budgets');
       if (btnCatToggle) {
         btnCatToggle.classList.toggle('hidden', hiddenCatCnt === 0 && !window._expandCatBudgets);
@@ -3690,20 +3771,29 @@
       }
       document.getElementById('cat-budgets-grid').innerHTML = showBudgetRows.length ? showBudgetRows.map(({ cat, limit, spent, rawPct }) => {
         const pct = Math.min(100, rawPct);
-        const over = limit > 0 && spent > limit;
-        const near75 = limit > 0 && !over && rawPct >= 75;
-        const warn50 = limit > 0 && !over && !near75 && rawPct >= 50;
-        const barCls = over ? 'bg-rose-500 ml-bar-over' : (near75 ? 'bg-orange-500' : (warn50 ? 'bg-amber-400' : 'bg-emerald-500'));
-        const statusText = limit <= 0 ? 'Chưa đặt' : (over ? `Vượt ${formatVND(spent - limit)}` : (near75 ? `Sắp chạm trần (${rawPct.toFixed(0)}%)` : (warn50 ? `Theo dõi (${rawPct.toFixed(0)}%)` : `An toàn (${rawPct.toFixed(0)}%)`)));
-        const statusCls = over ? 'text-rose-600 dark:text-rose-400 font-extrabold' : (near75 ? 'text-orange-600 dark:text-orange-400 font-bold' : (warn50 ? 'text-amber-600 dark:text-amber-400 font-semibold' : 'text-emerald-600 dark:text-emerald-400 font-semibold'));
-        const remainText = limit > 0 && !over ? `Còn: ${formatVND(limit - spent)}` : '';
-        return `<div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border ${over ? 'border-rose-500/50' : (near75 ? 'border-orange-500/40' : 'border-slate-200 dark:border-slate-700')} space-y-2 text-xs">
+        const ev = evalBudgetPace({ cat, limit, spent, rawPct });
+        const over = ev.level === 'over';
+        const warn = ev.level === 'warn';
+        const barCls = over ? 'bg-rose-500 ml-bar-over' : (warn ? 'bg-amber-500' : 'bg-emerald-500');
+        const statusText = limit <= 0
+          ? 'Chưa đặt'
+          : (over
+              ? `Vượt ${formatVND(spent - limit)}`
+              : (warn
+                  ? (ev.reason === 'fast' ? `Chi nhanh +${ev.paceDiff}% (${rawPct.toFixed(0)}%)` : `Sắp chạm trần (${rawPct.toFixed(0)}%)`)
+                  : (isCurMonthView ? `Đúng nhịp (${rawPct.toFixed(0)}%)` : `Trong trần (${rawPct.toFixed(0)}%)`)));
+        const statusCls = over ? 'text-rose-600 dark:text-rose-400 font-extrabold' : (warn ? 'text-amber-600 dark:text-amber-400 font-bold' : 'text-emerald-600 dark:text-emerald-400 font-semibold');
+        const remainText = limit > 0 && !over
+          ? (isCurMonthView && remDaysMo > 0 ? `Còn ${formatVND(limit - spent)} • ~${formatVND(ev.dailyAllow)}/ngày (${remDaysMo} ng)` : `Còn: ${formatVND(limit - spent)}`)
+          : '';
+        return `<div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border ${over ? 'border-rose-500/50' : (warn ? 'border-amber-500/45' : 'border-slate-200 dark:border-slate-700')} space-y-2 text-xs">
           <div class="flex items-center justify-between gap-2">
             <span class="font-bold truncate">${escapeHtml(cat)}</span>
             <input type="text" data-cat-budget-inp="${escapeHtml(cat)}" value="${limit > 0 ? formatVND(limit).replace(' ₫', '') : ''}" placeholder="Đặt trần..." class="w-28 sm:w-32 shrink-0 px-2 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-right text-xs font-bold tabular-nums" />
           </div>
-          <div class="relative w-full h-2 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
+          <div class="relative w-full h-2 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden" title="Tiến độ tháng: ${dayPctMo}%">
             <div class="h-full rounded-full transition-all duration-500 ${barCls}" style="width:${pct}%"></div>
+            ${isCurMonthView ? `<div class="absolute top-0 bottom-0 w-0.5 bg-white/80 dark:bg-cyan-300/90" style="left:${dayPctMo}%" title="Mốc ngày ${dayNowMo}/${daysInMo} (${dayPctMo}% tháng)"></div>` : ''}
           </div>
           <div class="flex justify-between gap-1 text-[11px] tabular-nums money-val">
             <span class="${over ? 'text-rose-600 dark:text-rose-400 font-bold' : 'text-slate-500 dark:text-slate-400'}">Đã chi: ${formatVND(spent)}</span>
@@ -3749,20 +3839,34 @@
       const btn12m = document.getElementById('btn-toggle-budget-12m');
       if (btn12m) btn12m.textContent = window._expandBudget12m ? 'Thu gọn ▴' : 'Đầy đủ (T1–T12) ▾';
       document.getElementById('budget-table-heading').textContent = window._expandBudget12m
-        ? `Theo dõi hạn mức chi sinh hoạt 12 tháng (<${limitPct}% lương)`
-        : `Hạn mức chi sinh hoạt Tháng ${curM}/${appState.settings.year} (<${limitPct}% lương)`;
+        ? `Hạn mức chi cá nhân 12 tháng (<${limitPct}% lương • trừ BM, TK, ĐT, CTP)`
+        : `Hạn mức chi cá nhân T${curM}/${appState.settings.year} (<${limitPct}% lương • trừ BM, TK, ĐT, CTP)`;
       document.getElementById('budget-12m-tbody').innerHTML = showSeries.map((m) => {
-        const over = m.capLiving > 0 && m.livingExpense > m.capLiving;
+        const over = m.capLiving > 0 && m.capExpense > m.capLiving;
         return `<tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40">
           <td class="py-2.5 pr-3 font-semibold">Tháng ${m.month}/${appState.settings.year}</td>
           <td class="money-val py-2.5 px-2 text-right text-sky-600 tabular-nums">${formatVND(m.salary)}</td>
           <td class="money-val py-2.5 px-2 text-right text-purple-600 tabular-nums">${formatVND(m.sideIncome)}</td>
-          <td class="money-val py-2.5 px-2 text-right font-bold text-rose-600 tabular-nums">${formatVND(m.livingExpense)}</td>
+          <td class="money-val py-2.5 px-2 text-right font-bold text-rose-600 tabular-nums" title="Chi tiêu cá nhân đã trừ Biếu bố mẹ, Tiết kiệm, Đầu tư và Công tác phí">${formatVND(m.capExpense)}</td>
           <td class="money-val py-2.5 px-2 text-right text-amber-600 tabular-nums">${formatVND(m.capLiving)}</td>
           <td class="money-val py-2.5 px-2 text-right text-emerald-600 tabular-nums">${formatVND(m.realSaving + m.realInvest)}</td>
           <td class="py-2.5 pl-2">${m.totalIncome === 0 && m.livingExpense === 0 ? `<span class="text-xs text-slate-400">-</span>` : over ? `<span class="px-2 py-0.5 rounded-full text-xs font-bold bg-rose-500/15 text-rose-600">Vượt trần</span>` : `<span class="px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-600">Trong hạn mức</span>`}</td>
         </tr>`;
       }).join('');
+
+      // One-time smart toast alert for category budgets (aware of remaining days of month)
+      try {
+        budgetRows.forEach((x) => {
+          const ev = evalBudgetPace(x);
+          if (ev.level !== 'over' && ev.level !== 'warn') return;
+          const key = `qltc_b_alert_${appState.settings.year}_${curM}_${chuanHoaChuoi(x.cat)}_${ev.level}`;
+          if (sessionStorage.getItem(key)) return;
+          sessionStorage.setItem(key, '1');
+          const name = getCategoryParts_(x.cat).baseName || x.cat;
+          if (ev.level === 'over') showToast(`🚨 "${name}" đã vượt trần ${formatVND(x.spent - x.limit)}!`, 'warning');
+          else showToast(`⚠️ "${name}" đang chi nhanh (${x.rawPct.toFixed(0)}% / qua ${dayPctMo}% tháng, còn ~${formatCompactVND(ev.dailyAllow)}/ng trong ${remDaysMo} ngày).`, 'warning');
+        });
+      } catch (e) {}
 
       // Simulator
       const monthlyAdd = Math.max(0, parseVND(document.getElementById('sim-monthly-add').value));
@@ -3816,9 +3920,30 @@
         btnAstToggle.classList.toggle('hidden', hiddenAstCnt === 0 && !window._expandAllAssets);
         btnAstToggle.textContent = window._expandAllAssets ? 'Thu gọn ▴' : `Hiện đầy đủ (+${hiddenAstCnt}) ▾`;
       }
+      window.clearSoldAssetCapital = function (assetId) {
+        const target = appState.assets.find((x) => x.id === assetId);
+        if (!target) return;
+        target.initialValue = 0;
+        target.marketValue = 0;
+        saveAppState();
+        renderAll();
+        if (typeof postGasAction === 'function') postGasAction('updateAssets', { assets: appState.assets }, false);
+        showToast(`Đã đặt vốn "${target.name}" về 0 — không còn báo lỗ giả!`, 'success');
+      };
       grid.innerHTML = showAssets.length ? showAssets.map(({ a, idx, initV, mktV }) => {
+        const tNorm = chuanHoaChuoi(a.type || '');
+        const isLiq = tNorm.includes('thanh khoan') || tNorm.includes('tiet kiem');
+        const soldOutInv = !isLiq && mktV <= 0 && initV > 0;
         const pnl = mktV - initV;
-        return `<div class="p-2.5 sm:p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700/80 space-y-1.5">
+        let statusBadge = '';
+        if (isLiq) {
+          statusBadge = `<span class="shrink-0 text-[10px] px-1.5 py-0.5 rounded-md bg-slate-500/15 text-slate-500 dark:text-slate-300 font-semibold" title="Tài khoản chi tiêu / tiết kiệm chỉ theo dõi số dư hiện tại">Số dư TK</span>`;
+        } else if (soldOutInv) {
+          statusBadge = `<button type="button" onclick="clearSoldAssetCapital('${String(a.id).replace(/'/g, "\\'")}')" class="shrink-0 text-[10px] px-2 py-0.5 rounded-md bg-amber-500/20 border border-amber-500/40 text-amber-600 dark:text-amber-300 font-bold cursor-pointer hover:bg-amber-500/30" title="Nếu bạn đã bán &amp; rút tiền về ngân hàng, bấm để đặt vốn về 0 tránh báo lỗ giả">Đã bán? Đặt vốn 0</button>`;
+        } else {
+          statusBadge = `<span class="shrink-0 text-[10px] tabular-nums money-val font-bold ${pnl >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}">${pnl >= 0 ? '+' : ''}${formatVND(pnl)}</span>`;
+        }
+        return `<div class="p-2.5 sm:p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 border ${soldOutInv ? 'border-amber-500/40' : 'border-slate-200 dark:border-slate-700/80'} space-y-1.5">
           <div class="flex items-center justify-between gap-2">
             <div class="flex items-center gap-1.5 min-w-0">
               <div class="font-bold text-xs sm:text-sm truncate">${escapeHtml(a.name)}</div>
@@ -3827,12 +3952,13 @@
             <button data-del-asset="${escapeHtml(a.id)}" type="button" class="shrink-0 p-1 rounded-lg hover:bg-rose-500/15 text-slate-400 hover:text-rose-500 cursor-pointer"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
           </div>
           <div class="grid grid-cols-2 gap-1.5 text-xs">
-            <div><label class="block text-[9px] text-slate-500 mb-0.5">Vốn ban đầu (₫)</label><input type="text" data-direct-ast-init="${idx}" value="${formatVND(initV).replace(' ₫', '')}" class="money-val w-full px-2 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-semibold tabular-nums" /></div>
-            <div><label class="block text-[9px] text-slate-500 mb-0.5">Giá thị trường (₫)</label><input type="text" data-direct-ast-mkt="${idx}" value="${formatVND(mktV).replace(' ₫', '')}" class="money-val w-full px-2 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold text-emerald-600 tabular-nums" /></div>
+            <div><label class="block text-[9px] text-slate-500 mb-0.5">${isLiq ? 'Số dư gốc (₫)' : 'Vốn ban đầu (₫)'}</label><input type="text" data-direct-ast-init="${idx}" value="${formatVND(initV).replace(' ₫', '')}" class="money-val w-full px-2 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-semibold tabular-nums" /></div>
+            <div><label class="block text-[9px] text-slate-500 mb-0.5">${isLiq ? 'Số dư hiện tại (₫)' : 'Giá thị trường (₫)'}</label><input type="text" data-direct-ast-mkt="${idx}" value="${formatVND(mktV).replace(' ₫', '')}" class="money-val w-full px-2 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold text-emerald-600 tabular-nums" /></div>
           </div>
+          ${soldOutInv ? `<div class="text-[10px] text-amber-600 dark:text-amber-300/90 leading-snug">Giá trị đang là 0 ₫ nhưng còn vốn cũ <b>${formatVND(initV)}</b>. Nếu đã bán rút về NH, bấm nút bên dưới để hết báo lỗ giả.</div>` : ''}
           <div class="flex items-center justify-between gap-2">
             <input type="text" data-direct-ast-kw="${idx}" value="${escapeHtml(a.keywords || '')}" placeholder="Từ khóa dò CK..." class="flex-1 min-w-0 px-2 py-0.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[10px]" />
-            <span class="shrink-0 text-[10px] tabular-nums money-val font-bold ${pnl >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}">${pnl >= 0 ? '+' : ''}${formatVND(pnl)}</span>
+            ${statusBadge}
           </div>
         </div>`;
       }).join('') : `<div class="md:col-span-2 xl:col-span-3 text-center text-xs text-slate-400 py-4">Chưa có tài sản nào có số dư — bấm <button type="button" onclick="window._expandAllAssets = true; renderAssetsAndSettings();" class="underline font-bold text-teal-400 cursor-pointer">Hiện đầy đủ</button> để nhập số tiền.</div>`;
