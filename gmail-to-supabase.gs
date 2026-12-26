@@ -9,7 +9,7 @@
  * ============================================================
  */
 
-var MAX_BANK_EMAILS = 3;
+var MAX_BANK_EMAILS = 12;
 var DONE_LABEL = "TaiChinh_DaQuet";
 var SCANNED_PROP_KEY = "QLTC_SCANNED_MSG_IDS_V1";
 
@@ -25,10 +25,14 @@ var BANK_RULES_VN = [
   {
     id: "vcb",
     shortName: "Vietcombank",
-    senders: ["vcbdigibank@info.vietcombank.com.vn", "info@vietcombank.com.vn"],
-    incomeKeywords: ["ghi có", "ghi co", "tiền vào", "credit", "nhận được", "cộng tiền"],
-    expenseKeywords: ["ghi nợ", "ghi no", "tiền ra", "debit", "thanh toán", "trừ tiền", "chuyển khoản đi", "rút tiền"],
-    remarkRegex: /(?:Nội dung|ND|Ref|Remark|Chi tiết GD)\s*[:\-]?\s*([^\r\n]+)/i
+    senders: ["vcbdigibank@info.vietcombank.com.vn", "info@vietcombank.com.vn", "digibank@info.vietcombank.com.vn"],
+    incomeKeywords: ["ghi có", "ghi co", "tiền vào", "nhận được", "cộng tiền"],
+    expenseKeywords: [
+      "biên lai chuyển tiền", "bien lai chuyen tien", "chuyển tiền qua tài khoản",
+      "payment receipt", "tài khoản nguồn", "debit account", "remitter",
+      "ghi nợ", "ghi no", "tiền ra", "debit", "thanh toán", "trừ tiền", "chuyển khoản đi", "rút tiền"
+    ],
+    remarkRegex: /(?:Nội dung chuyển tiền|Details of Payment|Nội dung|ND|Ref|Remark|Chi tiết GD)\s*[:\-]?\s*([^\r\n]+)/i
   },
   {
     id: "tcb",
@@ -73,7 +77,7 @@ var BANK_RULES_VN = [
   {
     id: "vpbank",
     shortName: "VPBank",
-    senders: ["no-reply@vpbank.com.vn", "vpbankonline@vpbank.com.vn"],
+    senders: ["no-reply@vpbank.com.vn", "vpbankonline@vpbank.com.vn", "customercare@vpbank.com.vn", "customercare@care.vpb.com.vn"],
     incomeKeywords: ["ghi có", "cộng tiền", "nhận tiền", "credit"],
     expenseKeywords: ["ghi nợ", "trừ tiền", "thanh toán", "debit", "rút tiền"],
     remarkRegex: /(?:Nội dung|ND|Mô tả|Description)\s*[:\-]\s*([^\r\n]+)/i
@@ -92,6 +96,62 @@ var BANK_RULES_VN = [
     senders: ["no-reply@sacombank.com", "ask@sacombank.com"],
     incomeKeywords: ["ghi có", "cộng tiền", "tăng", "credit", "nhận tiền"],
     expenseKeywords: ["ghi nợ", "trừ tiền", "giảm", "thanh toán", "debit", "rút tiền"],
+    remarkRegex: /(?:Nội dung|Diễn giải|Mô tả|Remark)\s*[:\-]\s*([^\r\n]+)/i
+  },
+  {
+    id: "cake",
+    shortName: "Cake",
+    senders: ["no-reply@cake.vn", "noreply@cake.vn", "chat@cake.vn"],
+    incomeKeywords: ["nhận tiền", "cộng tiền", "tiền vào", "ghi có", "credit"],
+    expenseKeywords: ["chuyển tiền", "thanh toán", "trừ tiền", "rút tiền", "ghi nợ", "debit"],
+    remarkRegex: /(?:Nội dung|Lời nhắn|Mô tả|Remark)\s*[:\-]\s*([^\r\n]+)/i
+  },
+  {
+    id: "agribank",
+    shortName: "Agribank",
+    senders: ["no-reply@agribank.com.vn", "agribankemobilebanking@agribank.com.vn"],
+    incomeKeywords: ["ghi có", "cộng tiền", "tăng", "nhận tiền", "credit"],
+    expenseKeywords: ["ghi nợ", "trừ tiền", "giảm", "chuyển khoản", "thanh toán", "rút tiền", "debit"],
+    remarkRegex: /(?:Nội dung|Diễn giải|Mô tả|ND)\s*[:\-]\s*([^\r\n]+)/i
+  },
+  {
+    id: "shb",
+    shortName: "SHB",
+    senders: ["no-reply@shb.com.vn", "cskh@shb.com.vn"],
+    incomeKeywords: ["ghi có", "cộng tiền", "nhận tiền", "credit", "tiền vào"],
+    expenseKeywords: ["ghi nợ", "trừ tiền", "thanh toán", "chuyển tiền", "rút tiền", "debit"],
+    remarkRegex: /(?:Nội dung|Diễn giải|Mô tả|Remark)\s*[:\-]\s*([^\r\n]+)/i
+  },
+  {
+    id: "msb",
+    shortName: "MSB",
+    senders: ["no-reply@msb.com.vn", "noreply@msb.com.vn"],
+    incomeKeywords: ["ghi có", "cộng tiền", "nhận tiền", "credit", "tiền vào"],
+    expenseKeywords: ["ghi nợ", "trừ tiền", "thanh toán", "chuyển khoản", "rút tiền", "debit"],
+    remarkRegex: /(?:Nội dung|Diễn giải|Mô tả|Remark)\s*[:\-]\s*([^\r\n]+)/i
+  },
+  {
+    id: "hdbank",
+    shortName: "HDBank",
+    senders: ["no-reply@hdbank.com.vn", "info@hdbank.com.vn"],
+    incomeKeywords: ["ghi có", "cộng tiền", "nhận tiền", "credit", "tiền vào"],
+    expenseKeywords: ["ghi nợ", "trừ tiền", "thanh toán", "chuyển tiền", "rút tiền", "debit"],
+    remarkRegex: /(?:Nội dung|Diễn giải|Mô tả|Remark)\s*[:\-]\s*([^\r\n]+)/i
+  },
+  {
+    id: "ocb",
+    shortName: "OCB",
+    senders: ["no-reply@ocb.com.vn", "noreply@ocb.com.vn"],
+    incomeKeywords: ["ghi có", "cộng tiền", "nhận tiền", "credit", "tiền vào"],
+    expenseKeywords: ["ghi nợ", "trừ tiền", "thanh toán", "chuyển tiền", "rút tiền", "debit"],
+    remarkRegex: /(?:Nội dung|Diễn giải|Mô tả|Remark)\s*[:\-]\s*([^\r\n]+)/i
+  },
+  {
+    id: "vib",
+    shortName: "VIB",
+    senders: ["no-reply@vib.com.vn", "dvkh247@vib.com.vn"],
+    incomeKeywords: ["ghi có", "cộng tiền", "nhận tiền", "credit", "tiền vào"],
+    expenseKeywords: ["ghi nợ", "trừ tiền", "thanh toán", "chuyển tiền", "rút tiền", "debit"],
     remarkRegex: /(?:Nội dung|Diễn giải|Mô tả|Remark)\s*[:\-]\s*([^\r\n]+)/i
   }
 ];
@@ -128,7 +188,8 @@ function detectTxType_(signedAmountStr, fullContent, rule) {
     "vừa giảm", "vua giam", "trừ tiền", "tru tien", "bị trừ", "bi tru",
     "ghi nợ", "ghi no", "tiền ra", "tien ra", "thanh toán", "thanh toan",
     "rút tiền", "rut tien", "quẹt thẻ", "quet the", "chuyển đi", "chuyen di",
-    "chuyển tiền đến", "chuyen tien den", "biến động: -", "debit", "debited",
+    "biên lai chuyển tiền", "bien lai chuyen tien", "payment receipt", "tài khoản nguồn", "debit account",
+    "chuyển tiền qua tài khoản", "chuyển tiền đến", "chuyen tien den", "biến động: -", "debit", "debited",
     "giảm ", "giam ", "số tiền rút", "phí dịch vụ", "mua hàng"
   ];
   var ruleExp = (rule && rule.expenseKeywords) || [];
@@ -161,7 +222,7 @@ function getConfig_() {
   var anonKey = String(props.getProperty("SUPABASE_ANON_KEY") || "").trim();
   var email = String(props.getProperty("SUPABASE_EMAIL") || "").trim();
   var password = String(props.getProperty("SUPABASE_PASSWORD") || "");
-  var rawBanks = String(props.getProperty("BANK_EMAILS") || "support@timo.vn");
+  var rawBanks = String(props.getProperty("BANK_EMAILS") || "").trim();
   var triggerToken = String(props.getProperty("TRIGGER_TOKEN") || "").trim();
   var ownerLabel = String(props.getProperty("OWNER_LABEL") || "").trim();
   var householdId = String(props.getProperty("HOUSEHOLD_ID") || "").trim().toLowerCase();
@@ -170,13 +231,22 @@ function getConfig_() {
     throw new Error("Thiếu cấu hình trong Script Properties (SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_EMAIL, SUPABASE_PASSWORD).");
   }
 
-  var bankEmails = rawBanks
-    .split(/[,;\n]+/)
-    .map(function (e) { return e.trim(); })
-    .filter(function (e) { return e.indexOf("@") > -1; })
-    .slice(0, MAX_BANK_EMAILS);
-
-  if (bankEmails.length === 0) bankEmails = ["support@timo.vn"];
+  // Luôn tự gộp sẵn toàn bộ địa chỉ email của 17 ngân hàng VN + các email tùy chỉnh (nếu có) trong BANK_EMAILS
+  var bankSet = {};
+  var bankEmails = [];
+  for (var bi = 0; bi < BANK_RULES_VN.length; bi++) {
+    var bSenders = BANK_RULES_VN[bi].senders || [];
+    for (var si = 0; si < bSenders.length; si++) {
+      var addr = String(bSenders[si] || "").trim().toLowerCase();
+      if (addr && !bankSet[addr]) { bankSet[addr] = true; bankEmails.push(addr); }
+    }
+  }
+  if (rawBanks && rawBanks.toUpperCase() !== "ALL") {
+    rawBanks.split(/[,;\n]+/).forEach(function (e) {
+      var addr = String(e || "").trim().toLowerCase();
+      if (addr.indexOf("@") > -1 && !bankSet[addr]) { bankSet[addr] = true; bankEmails.push(addr); }
+    });
+  }
   return { url: url, anonKey: anonKey, email: email, password: password, bankEmails: bankEmails, triggerToken: triggerToken, ownerLabel: ownerLabel, householdId: householdId };
 }
 
@@ -466,7 +536,7 @@ function doPost(e) {
 }
 
 function doGet() {
-  return jsonOut_({ ok: true, message: "Gmail-to-Supabase Bridge V3 (10 ngân hàng VN) đang hoạt động." });
+  return jsonOut_({ ok: true, message: "Gmail-to-Supabase Bridge V58 (17 ngân hàng VN - tự quét) đang hoạt động." });
 }
 
 function setupTrigger15Phut() {
