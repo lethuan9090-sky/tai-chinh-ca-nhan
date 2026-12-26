@@ -1181,7 +1181,10 @@
               <h3 class="font-bold text-xs sm:text-sm flex items-center gap-1.5">
                 <i data-lucide="landmark" class="w-4 h-4 text-teal-500"></i><span>Chi tiết danh mục tài sản &amp; Tỷ trọng cơ cấu</span>
               </h3>
-              <button data-nav="assets" type="button" class="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer">Sửa trực tiếp →</button>
+              <div class="flex items-center gap-2 shrink-0">
+                <button id="btn-dash-assets-toggle" type="button" class="hidden px-2 py-0.5 rounded-full border border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-300 text-[10.5px] font-bold cursor-pointer whitespace-nowrap"></button>
+                <button data-nav="assets" type="button" class="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer whitespace-nowrap">Sửa trực tiếp →</button>
+              </div>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center">
               <div class="sm:col-span-7 overflow-x-auto">
@@ -1861,10 +1864,10 @@
 
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="flex items-center gap-1.5 overflow-x-auto ml-chip-scroll">
-              <button type="button" data-jar-filter="all" class="jar-filter-btn px-3 py-1 rounded-full bg-emerald-600 text-white text-xs font-bold cursor-pointer shrink-0">Tất cả (365)</button>
+              <button type="button" data-jar-filter="month" class="jar-filter-btn px-3 py-1 rounded-full bg-emerald-600 text-white text-xs font-bold cursor-pointer shrink-0">Tháng hiện tại</button>
+              <button type="button" data-jar-filter="all" class="jar-filter-btn px-3 py-1 rounded-full bg-slate-200/80 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-semibold cursor-pointer shrink-0">Đầy đủ (365)</button>
               <button type="button" data-jar-filter="pending" class="jar-filter-btn px-3 py-1 rounded-full bg-slate-200/80 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-semibold cursor-pointer shrink-0">Chưa xong</button>
               <button type="button" data-jar-filter="done" class="jar-filter-btn px-3 py-1 rounded-full bg-slate-200/80 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-semibold cursor-pointer shrink-0">Đã xong</button>
-              <button type="button" data-jar-filter="month" class="jar-filter-btn px-3 py-1 rounded-full bg-slate-200/80 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-semibold cursor-pointer shrink-0">Tháng hiện tại</button>
             </div>
             <div class="flex items-center gap-2">
               <input id="jar-search" type="text" placeholder="Tìm ngày (vd: 15/12, Ngày 100)..." class="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs w-52" />
@@ -3177,8 +3180,26 @@
         }
       }
 
-      // Assets Table
-      document.getElementById('dash-assets-tbody').innerHTML = appState.assets.map((a) => {
+      // Assets Table (sorted high -> low, hide 0đ until expanded)
+      if (typeof window._dashAssetsExpand === 'undefined') window._dashAssetsExpand = false;
+      const sortedDashAssets = [...appState.assets].sort((a, b) => (Number(b.marketValue) || 0) - (Number(a.marketValue) || 0));
+      const nonZeroDashAssets = sortedDashAssets.filter((a) => Math.round(Number(a.marketValue) || 0) !== 0);
+      const hiddenZeroCount = sortedDashAssets.length - nonZeroDashAssets.length;
+      const shownDashAssets = (window._dashAssetsExpand || nonZeroDashAssets.length === 0) ? sortedDashAssets : nonZeroDashAssets;
+      const dashAstToggleBtn = document.getElementById('btn-dash-assets-toggle');
+      if (dashAstToggleBtn) {
+        if (hiddenZeroCount > 0 && nonZeroDashAssets.length > 0) {
+          dashAstToggleBtn.classList.remove('hidden');
+          dashAstToggleBtn.textContent = window._dashAssetsExpand ? 'Rút gọn ▴' : `Đầy đủ (${sortedDashAssets.length}) ▾`;
+          dashAstToggleBtn.onclick = () => {
+            window._dashAssetsExpand = !window._dashAssetsExpand;
+            renderDashboard();
+          };
+        } else {
+          dashAstToggleBtn.classList.add('hidden');
+        }
+      }
+      document.getElementById('dash-assets-tbody').innerHTML = shownDashAssets.map((a) => {
         const pnl = (Number(a.marketValue) || 0) - (Number(a.initialValue) || 0);
         return `<tr>
           <td class="py-2 pr-2 font-medium">${escapeHtml(a.name)}</td>
@@ -3193,6 +3214,16 @@
         renderDashboardCharts(list, periodLabel);
       }
       if (window.lucide) lucide.createIcons();
+    }
+
+    function fmtAxisVND(v) {
+      const n = Number(v) || 0;
+      if (n === 0) return '0';
+      const abs = Math.abs(n);
+      if (abs >= 1e9) return `${(n / 1e9).toFixed(2).replace(/\.?0+$/, '')} tỷ`;
+      if (abs >= 1e6) return `${(n / 1e6).toFixed(2).replace(/\.?0+$/, '')}M`;
+      if (abs >= 1e3) return `${Math.round(n / 1e3)}K`;
+      return String(Math.round(n));
     }
 
     function getMiniChartPrefs_() {
@@ -3289,25 +3320,25 @@
       recreateChart('incExp', document.getElementById('chartIncomeVsExpense'), {
         type: 'line',
         data: { labels: series.map((s) => s.label), datasets: [{ label: 'Tổng Thu', data: series.map((s) => s.totalIncome), borderColor: '#10b981', tension: 0.3, borderWidth: 2.5 }, { label: 'Chi sinh hoạt', data: series.map((s) => s.livingExpense), borderColor: '#e11d48', tension: 0.3, borderWidth: 2.5 }] },
-        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: theme.tick, font: { size: 11 } } }, tooltip: { callbacks: { label: (c) => `${c.dataset.label}: ${formatVND(c.raw)}` } } }, scales: { x: { ticks: { color: theme.tick, font: { size: 10 } }, grid: { display: false } }, y: { ticks: { color: theme.tick, callback: (v) => `${Math.round(v / 1000000)}M` }, grid: { color: theme.grid } } } }
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: theme.tick, font: { size: 11 } } }, tooltip: { callbacks: { label: (c) => `${c.dataset.label}: ${formatVND(c.raw)}` } } }, scales: { x: { ticks: { color: theme.tick, font: { size: 10 } }, grid: { display: false } }, y: { ticks: { color: theme.tick, callback: fmtAxisVND }, grid: { color: theme.grid } } } }
       });
 
       recreateChart('savInv', document.getElementById('chartSavingsVsInvest'), {
         type: 'bar',
         data: { labels: series.map((s) => s.label), datasets: [{ label: 'Tiết kiệm thực', data: series.map((s) => s.realSaving), backgroundColor: '#10b981', borderRadius: 4 }, { label: 'Đầu tư thực', data: series.map((s) => s.realInvest), backgroundColor: '#3b82f6', borderRadius: 4 }] },
-        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: theme.tick, font: { size: 11 } } }, tooltip: { callbacks: { label: (c) => `${c.dataset.label}: ${formatVND(c.raw)}` } } }, scales: { x: { ticks: { color: theme.tick, font: { size: 10 } }, grid: { display: false } }, y: { ticks: { color: theme.tick, callback: (v) => `${Math.round(v / 1000000)}M` }, grid: { color: theme.grid } } } }
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: theme.tick, font: { size: 11 } } }, tooltip: { callbacks: { label: (c) => `${c.dataset.label}: ${formatVND(c.raw)}` } } }, scales: { x: { ticks: { color: theme.tick, font: { size: 10 } }, grid: { display: false } }, y: { ticks: { color: theme.tick, callback: fmtAxisVND }, grid: { color: theme.grid } } } }
       });
 
       recreateChart('netWorth', document.getElementById('chartNetWorth'), {
         type: 'line',
         data: { labels: series.map((s) => s.label), datasets: [{ label: 'Tổng TS ròng', data: series.map((s) => s.netWorth), borderColor: '#10b981', backgroundColor: 'rgba(16,185,129,0.2)', fill: true, tension: 0.35, borderWidth: 2.5 }] },
-        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: (c) => formatVND(c.raw) } } }, scales: { x: { ticks: { color: theme.tick, font: { size: 10 } }, grid: { display: false } }, y: { ticks: { color: theme.tick, callback: (v) => `${Math.round(v / 1000000)}M` }, grid: { color: theme.grid } } } }
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: (c) => formatVND(c.raw) } } }, scales: { x: { ticks: { color: theme.tick, font: { size: 10 } }, grid: { display: false } }, y: { ticks: { color: theme.tick, callback: fmtAxisVND }, grid: { color: theme.grid } } } }
       });
 
       recreateChart('spendLim', document.getElementById('chartSpendingLimit'), {
         type: 'line',
         data: { labels: series.map((s) => s.label), datasets: [{ label: 'Chi sinh hoạt', data: series.map((s) => s.livingExpense), borderColor: '#ef4444', tension: 0.3, borderWidth: 2.5 }, { label: `Trần ${appState.settings.expenseLimitPct}% lương`, data: series.map((s) => s.capLiving), borderColor: '#f59e0b', borderDash: [5, 5], tension: 0.3, borderWidth: 2 }] },
-        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: theme.tick, font: { size: 11 } } }, tooltip: { callbacks: { label: (c) => `${c.dataset.label}: ${formatVND(c.raw)}` } } }, scales: { x: { ticks: { color: theme.tick, font: { size: 10 } }, grid: { display: false } }, y: { ticks: { color: theme.tick, callback: (v) => `${Math.round(v / 1000000)}M` }, grid: { color: theme.grid } } } }
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: theme.tick, font: { size: 11 } } }, tooltip: { callbacks: { label: (c) => `${c.dataset.label}: ${formatVND(c.raw)}` } } }, scales: { x: { ticks: { color: theme.tick, font: { size: 10 } }, grid: { display: false } }, y: { ticks: { color: theme.tick, callback: fmtAxisVND }, grid: { color: theme.grid } } } }
       });
     }
 
@@ -3577,7 +3608,7 @@
     function renderGmailView() {
       const sel = document.getElementById('gm-test-bank');
       if (sel && sel.options.length === 0) {
-        sel.innerHTML = `<option value="auto">Tự nhận diện (10 NH)</option>` + VN_BANK_CATALOG.map((b) => `<option value="${escapeHtml(b.id)}">${escapeHtml(b.shortName)}</option>`).join('');
+        sel.innerHTML = `<option value="auto">Tự nhận diện (${VN_BANK_CATALOG.length} NH)</option>` + VN_BANK_CATALOG.map((b) => `<option value="${escapeHtml(b.id)}">${escapeHtml(b.shortName)}</option>`).join('');
       }
       document.getElementById('gm-bank-email').textContent = appState.settings.bankEmail || 'support@timo.vn';
       document.getElementById('gm-tx-count').textContent = String(appState.transactions.filter((t) => chuanHoaChuoi(t.account || '').includes('gmail')).length);
@@ -3751,7 +3782,7 @@
       recreateChart('sim', document.getElementById('chartSimulator'), {
         type: 'line',
         data: { labels: simLabels, datasets: [{ label: 'Tích lũy mô phỏng', data: simBalances, borderColor: '#10b981', backgroundColor: 'rgba(16,185,129,0.18)', fill: true, tension: 0.3 }, { label: 'Mục tiêu năm', data: simTargets, borderColor: '#f59e0b', borderDash: [6, 6], pointRadius: 0 }] },
-        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: theme.tick } }, tooltip: { callbacks: { label: (c) => `${c.dataset.label}: ${formatVND(c.raw)}` } } }, scales: { x: { ticks: { color: theme.tick, font: { size: 10 } }, grid: { display: false } }, y: { ticks: { color: theme.tick, callback: (v) => `${Math.round(v / 1000000)}M` }, grid: { color: theme.grid } } } }
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: theme.tick } }, tooltip: { callbacks: { label: (c) => `${c.dataset.label}: ${formatVND(c.raw)}` } } }, scales: { x: { ticks: { color: theme.tick, font: { size: 10 } }, grid: { display: false } }, y: { ticks: { color: theme.tick, callback: fmtAxisVND }, grid: { color: theme.grid } } } }
       });
       if (window.lucide) lucide.createIcons();
     }
@@ -6304,7 +6335,7 @@
 
     // 3) HŨ TIẾT KIỆM 365 NGÀY (1.000đ -> 365.000đ = 66.795.000đ)
     const JAR_STORAGE_KEY = 'QLTC_JAR_365_V1';
-    let jarFilter = 'all';
+    let jarFilter = 'month';
     let jarTodayIndex_ = 1;
 
     function loadJarState_() {
@@ -6659,7 +6690,7 @@
             plugins: { legend: { labels: { color: tickCol, font: { size: 10 }, boxWidth: 10 } } },
             scales: {
               x: { ticks: { color: tickCol, font: { size: 10 } }, grid: { display: false } },
-              y: { ticks: { color: tickCol, font: { size: 9 }, callback: (v) => `${(v / 1000000).toFixed(0)}M` }, grid: { color: gridCol } }
+              y: { ticks: { color: tickCol, font: { size: 9 }, callback: fmtAxisVND }, grid: { color: gridCol } }
             }
           }
         });

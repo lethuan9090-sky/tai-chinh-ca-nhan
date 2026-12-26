@@ -2,6 +2,7 @@
   const LS_CP = 'qltc_asset_checkpoints_v1';
   const LS_AUTO = 'qltc_asset_autosync_v1';
   const LS_SYNCED_TX = 'qltc_asset_synced_tx_ids_v1';
+  let panelAssetsExpand = false;
 
   function normVi(s) {
     return String(s || '')
@@ -506,9 +507,12 @@
     }
     panel.style.display = '';
 
-    const stats = computeAssetStats();
+    const stats = computeAssetStats().sort((a, b) => (Number(b.computedValue) || 0) - (Number(a.computedValue) || 0));
+    const nonZeroStats = stats.filter((s) => Math.round(Number(s.computedValue) || 0) !== 0);
+    const hiddenZeroCount = stats.length - nonZeroStats.length;
+    const displayStats = (panelAssetsExpand || nonZeroStats.length === 0) ? stats : nonZeroStats;
     const autoOn = isAutoSyncOn();
-    const rowsHtml = stats.map((s) => {
+    const rowsHtml = displayStats.map((s) => {
       const hasCp = s.hasCheckpoint;
       const diffBadge = hasCp && s.delta !== 0
         ? `<span style="font-size:11px;font-weight:700;color:${s.delta > 0 ? '#34d399' : '#fb7185'};">${s.delta > 0 ? '+' : ''}${fmtMoney(s.delta)} (${s.txCount} GD)</span>`
@@ -535,6 +539,7 @@
           <label style="display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:600;cursor:pointer;">
             <input id="qas-auto-toggle" type="checkbox" ${autoOn ? 'checked' : ''} /> Tự động cộng/trừ
           </label>
+          ${(hiddenZeroCount > 0 && nonZeroStats.length > 0) ? `<button id="qas-expand-btn" type="button" style="padding:6px 10px;border-radius:9px;border:1px solid rgba(16,185,129,0.45);background:rgba(16,185,129,0.15);color:#34d399;font-size:11.5px;font-weight:700;cursor:pointer;">${panelAssetsExpand ? 'Rút gọn ▴' : `Đầy đủ (${stats.length}) ▾`}</button>` : ''}
           <button id="qas-transfer-btn" type="button" style="padding:6px 10px;border-radius:9px;border:1px solid rgba(56,189,248,0.4);background:rgba(56,189,248,0.12);color:#7dd3fc;font-size:11.5px;font-weight:700;cursor:pointer;">⇄ Chuyển nội bộ</button>
           <button id="qas-sync-btn" type="button" style="padding:6px 10px;border-radius:9px;border:none;background:#10b981;color:#fff;font-size:11.5px;font-weight:700;cursor:pointer;">🔄 Cập nhật ngay</button>
         </div>
@@ -548,6 +553,8 @@
       localStorage.setItem(LS_AUTO, e.target.checked ? '1' : '0');
       notify(e.target.checked ? 'Đã bật tự động đồng bộ Kênh ↔ Tài sản.' : 'Đã tạm tắt tự động đồng bộ.', 'info');
     });
+    const expBtn = panel.querySelector('#qas-expand-btn');
+    if (expBtn) expBtn.addEventListener('click', () => { panelAssetsExpand = !panelAssetsExpand; renderPanel(); });
     panel.querySelector('#qas-transfer-btn').addEventListener('click', openTransferModal);
     panel.querySelector('#qas-sync-btn').addEventListener('click', () => applyComputedToAssets(false));
     panel.querySelectorAll('[data-qas-rec]').forEach((btn) => {

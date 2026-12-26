@@ -263,6 +263,8 @@
   const SD_MINI_LIMIT = 5;
   let txDateFilter = ''; // '' = all in period, 'YYYY-MM-DD' = exact date
   let txAccumOnly = false; // In Full Mode: true = show only Tiết kiệm (tk) & Đầu tư (dtu)
+  let txExpandAll = false; // false = show 5 newest in Sổ Thu & Chi
+  const TX_LIST_LIMIT = 5;
 
   function getTxBucket(tx) {
     if (!tx) return 'expense';
@@ -727,6 +729,7 @@
       ${getMode() === 'full' ? `<button type="button" id="qltc-tx-accum-chip" style="padding:5px 10px;border-radius:999px;border:1px solid ${txAccumOnly ? '#a855f7' : 'rgba(168,85,247,0.38)'};background:${txAccumOnly ? 'rgba(168,85,247,0.25)' : 'rgba(168,85,247,0.09)'};color:#c084fc;font-size:11.5px;font-weight:700;cursor:pointer;white-space:nowrap;">💎 Tích lũy (TK+ĐT)</button>` : ''}
       <input id="qltc-tx-date-input" type="date" value="${esc(txDateFilter)}" style="padding:4px 8px;border-radius:9px;border:1px solid rgba(148,163,184,0.35);background:rgba(15,23,42,0.85);color:#f8fafc;font-size:11.5px;font-weight:600;" />
       ${txDateFilter ? `<button type="button" data-qtx-d="" title="Xóa lọc ngày" style="padding:4px 8px;border-radius:9px;border:1px solid rgba(244,63,94,0.35);background:rgba(244,63,94,0.14);color:#fb7185;font-size:11.5px;font-weight:700;cursor:pointer;">× Xóa</button>` : ''}
+      <button type="button" id="qltc-tx-expand-btn" style="display:none;padding:4px 10px;border-radius:999px;border:1px solid rgba(16,185,129,0.45);background:rgba(16,185,129,0.15);color:#34d399;font-size:11.5px;font-weight:700;cursor:pointer;white-space:nowrap;"></button>
       <span id="qltc-tx-day-summary" style="margin-left:auto;font-size:11.5px;font-weight:700;display:inline-flex;flex-wrap:wrap;gap:8px;align-items:center;"></span>
     `;
 
@@ -747,6 +750,13 @@
     if (accumBtn) {
       accumBtn.addEventListener('click', () => {
         txAccumOnly = !txAccumOnly;
+        filterTransactionsTableForSimple();
+      });
+    }
+    const expandBtn = bar.querySelector('#qltc-tx-expand-btn');
+    if (expandBtn) {
+      expandBtn.addEventListener('click', () => {
+        txExpandAll = !txExpandAll;
         filterTransactionsTableForSimple();
       });
     }
@@ -805,6 +815,7 @@
     };
 
     const applyFilter = (nodes) => {
+      let shownInList = 0;
       nodes.forEach((el) => {
         const sel = el.querySelector('select[data-inline-cat]');
         if (!sel) {
@@ -838,8 +849,6 @@
           return;
         }
 
-        el.style.removeProperty('display');
-        styleRowBadge(el, tx);
         if (tx && !countedIds.has(id)) {
           countedIds.add(id);
           visCount++;
@@ -849,6 +858,13 @@
           else if (bucket === 'invest') visInvest += amt;
           else visExp += amt;
         }
+        shownInList++;
+        if (!txExpandAll && shownInList > TX_LIST_LIMIT) {
+          el.style.display = 'none';
+          return;
+        }
+        el.style.removeProperty('display');
+        styleRowBadge(el, tx);
       });
     };
 
@@ -857,9 +873,21 @@
 
     // Update visible count & live total summary line (in BOTH Simple and Full mode)
     const countEl = document.getElementById('tx-summary-count');
+    const expandBtn = (bar || document).querySelector('#qltc-tx-expand-btn');
+    if (expandBtn) {
+      if (visCount > TX_LIST_LIMIT) {
+        expandBtn.style.display = 'inline-block';
+        expandBtn.textContent = txExpandAll ? `Rút gọn (${TX_LIST_LIMIT}) ▴` : `Đầy đủ (${visCount}) ▾`;
+      } else {
+        expandBtn.style.display = 'none';
+      }
+    }
     if (countEl) {
       const label = txDateFilter ? `Ngày ${fmtShortVnDate(txDateFilter)}` : 'Kỳ hiện tại';
-      countEl.textContent = `Hiển thị ${visCount} giao dịch (${label})`;
+      const shownNow = (!txExpandAll && visCount > TX_LIST_LIMIT) ? TX_LIST_LIMIT : visCount;
+      countEl.textContent = shownNow < visCount
+        ? `Hiển thị ${shownNow}/${visCount} giao dịch gần nhất (${label})`
+        : `Hiển thị ${visCount} giao dịch (${label})`;
     }
     const daySum = (bar || document).querySelector('#qltc-tx-day-summary');
     if (daySum) {
