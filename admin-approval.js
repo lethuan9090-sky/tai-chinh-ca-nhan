@@ -136,7 +136,7 @@
     } catch (_) {}
     if (!cfg) {
       try {
-        const raw = localStorage.getItem('qltc_vault_v1');
+        const raw = localStorage.getItem('qltc_vault_cfg_v1');
         const loc = raw ? JSON.parse(raw) : null;
         if (loc && loc.hash && loc.salt) cfg = loc;
       } catch (_) {}
@@ -172,9 +172,23 @@
         const val = inp.value || '';
         if (!val) { err.textContent = 'Vui lòng nhập mật khẩu.'; return; }
         try {
-          const enc = new TextEncoder();
-          const buf = await crypto.subtle.digest('SHA-256', enc.encode(cfg.salt + ':' + val));
-          const hex = Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');
+          const input = `${cfg.salt}::qltc2026::${val}`;
+          let hex = '';
+          if (window.crypto && window.crypto.subtle) {
+            const buf = await window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(input));
+            hex = Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');
+          } else {
+            let h1 = 0xdeadbeef ^ input.length;
+            let h2 = 0x41c6ce57 ^ input.length;
+            for (let i = 0; i < input.length; i++) {
+              const ch = input.charCodeAt(i);
+              h1 = Math.imul(h1 ^ ch, 2654435761);
+              h2 = Math.imul(h2 ^ ch, 1597334677);
+            }
+            h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+            h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+            hex = (h2 >>> 0).toString(16).padStart(8, '0') + (h1 >>> 0).toString(16).padStart(8, '0');
+          }
           if (hex === cfg.hash) done(true);
           else err.textContent = 'Mật khẩu không đúng. Vui lòng thử lại.';
         } catch (_) {

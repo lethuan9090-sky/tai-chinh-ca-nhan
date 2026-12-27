@@ -7245,7 +7245,14 @@
 
       function renderHighlightsCard() {
         const view = document.getElementById('view-assets');
-        if (!view || document.getElementById('qltc-highlights-card')) return;
+        if (!view) return;
+        const isFullMode = Boolean(window.QLTC_VAULT && typeof window.QLTC_VAULT.getMode === 'function' && window.QLTC_VAULT.getMode() === 'full');
+        const existing = document.getElementById('qltc-highlights-card');
+        if (!isFullMode) {
+          if (existing) existing.remove();
+          return;
+        }
+        if (existing) return;
         const isDark = document.documentElement.classList.contains('dark');
         const box = document.createElement('div');
         box.id = 'qltc-highlights-card';
@@ -7274,7 +7281,7 @@
 
       document.addEventListener('DOMContentLoaded', () => { bindCapPicker(); renderHighlightsCard(); });
       window.addEventListener('load', () => { bindCapPicker(); renderHighlightsCard(); });
-      setInterval(bindCapPicker, 1500);
+      setInterval(() => { bindCapPicker(); renderHighlightsCard(); }, 1000);
     })();
   </script>
 </body>
