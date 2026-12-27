@@ -489,13 +489,10 @@ Mã gia đình: ${hid}`
       e.stopPropagation();
       const sb = document.getElementById('sidebar');
       if (sb && window.innerWidth < 1024) sb.classList.add('-translate-x-full');
-      verifyVaultPasswordIfSet().then((ok) => {
-        if (!ok) return;
-        buildAdminModal();
-        document.getElementById('qltc-admin-modal').style.display = 'flex';
-        document.body.style.overflow = 'hidden';
-        refreshAdminData();
-      });
+      buildAdminModal();
+      document.getElementById('qltc-admin-modal').style.display = 'flex';
+      document.body.style.overflow = 'hidden';
+      refreshAdminData();
     });
     slot.appendChild(btn);
   }
