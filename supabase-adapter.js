@@ -323,8 +323,210 @@
     return merged;
   }
 
+
+  // --- v76 Offline Queue, Timeout & Auto-Retry ---
+  const OFFLINE_QUEUE_KEY = 'qltc_offline_queue_v1';
+  const QUEUEABLE_ACTIONS = new Set([
+    'addTransaction', 'updateTransaction', 'deleteTransaction',
+    'updateSettings', 'updateAssets', 'updateCategories',
+    'updateBudgets', 'updateRecurring'
+  ]);
+  let flushingQueue = false;
+
+  function readQueue() {
+    try {
+      const raw = localStorage.getItem(OFFLINE_QUEUE_KEY);
+      const arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function writeQueue(arr) {
+    try {
+      localStorage.setItem(OFFLINE_QUEUE_KEY, JSON.stringify(arr.slice(-100)));
+    } catch (_) {}
+    renderOfflinePill();
+  }
+
+  function enqueueAction(action, extraPayload) {
+    const q = readQueue();
+    q.push({
+      qid: `q_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      action,
+      extraPayload: extraPayload || {},
+      userId: currentUser ? currentUser.id : null,
+      ts: Date.now()
+    });
+    writeQueue(q);
+    if (typeof window.tcToast === 'function') {
+      window.tcToast(`Mất mạng — đã lưu tạm (${q.length} mục chờ đồng bộ)`, 'warn');
+    }
+  }
+
+  function isNetworkError(err) {
+    if (!navigator.onLine) return true;
+    const msg = String((err && err.message) || err || '').toLowerCase();
+    return msg.includes('failed to fetch') || msg.includes('networkerror') || msg.includes('network') || msg.includes('timeout') || msg.includes('load failed');
+  }
+
+  function withTimeout(promise, ms = 12000) {
+    let timer;
+    const t = new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error('Request timeout after ' + ms + 'ms')), ms);
+    });
+    return Promise.race([promise, t]).finally(() => clearTimeout(timer));
+  }
+
+  function renderOfflinePill() {
+    let pill = document.getElementById('tc-offline-sync-pill');
+    const q = readQueue();
+    const isOff = !navigator.onLine;
+    if (!isOff && q.length === 0) {
+      if (pill) pill.remove();
+      return;
+    }
+    if (!pill) {
+      pill = document.createElement('button');
+      pill.id = 'tc-offline-sync-pill';
+      pill.type = 'button';
+      pill.style.cssText = 'position:fixed;top:calc(10px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);z-index:10030;border:0;border-radius:999px;padding:6px 12px;font-size:11.5px;font-weight:800;color:#fff;box-shadow:0 6px 18px rgba(0,0,0,0.3);cursor:pointer;display:flex;align-items:center;gap:6px;';
+      pill.addEventListener('click', () => {
+        if (navigator.onLine) flushOfflineQueue(true);
+        else if (typeof window.tcToast === 'function') window.tcToast('Thiết bị đang ngoại tuyến — có mạng app sẽ tự đồng bộ.', 'warn');
+      });
+      document.body.appendChild(pill);
+    }
+    if (isOff) {
+      pill.style.background = '#b45309';
+      pill.textContent = q.length > 0 ? `Ngoại tuyến • ${q.length} mục chờ gửi` : 'Đang ngoại tuyến';
+    } else {
+      pill.style.background = '#0f766e';
+      pill.textContent = flushingQueue ? `Đang đồng bộ ${q.length} mục...` : `Đồng bộ lại (${q.length} mục)`;
+    }
+  }
+
+  async function execActionDirect(action, extraPayload = {}) {
+    if (action === 'addTransaction') {
+      const row = toDbTx(extraPayload.transaction || {}, currentUser.id);
+      const { error } = await withTimeout(client.from('transactions').upsert(row, { onConflict: 'user_id,id' }));
+      if (error) throw error;
+      return;
+    }
+    if (action === 'updateTransaction') {
+      const tx = extraPayload.transaction || {};
+      if (!tx.id) throw new Error('Thiếu ID giao dịch');
+      const row = toDbTx(tx, currentUser.id);
+      const { error } = await withTimeout(client.from('transactions').upsert(row, { onConflict: 'user_id,id' }));
+      if (error) throw error;
+      return;
+    }
+    if (action === 'deleteTransaction') {
+      const id = extraPayload.id || (extraPayload.transaction && extraPayload.transaction.id);
+      if (!id) throw new Error('Thiếu ID giao dịch');
+      const { error } = await withTimeout(client.from('transactions').delete().eq('user_id', currentUser.id).eq('id', String(id)));
+      if (error) throw error;
+      return;
+    }
+    if (action === 'updateSettings') {
+      await withTimeout(mergeSettings(extraPayload.settings || extraPayload || {}));
+      return;
+    }
+    if (action === 'updateAssets') {
+      await withTimeout(mergeSettings({ assets: extraPayload.assets || [] }));
+      return;
+    }
+    if (action === 'updateCategories') {
+      await withTimeout(mergeSettings({
+        expenseCategories: extraPayload.expenseCategories,
+        incomeCategories: extraPayload.incomeCategories
+      }));
+      return;
+    }
+    if (action === 'updateBudgets') {
+      await withTimeout(mergeSettings({ categoryBudgets: extraPayload.categoryBudgets || {} }));
+      return;
+    }
+    if (action === 'updateRecurring') {
+      await withTimeout(mergeSettings({ recurringTemplates: extraPayload.recurringTemplates || [] }));
+      return;
+    }
+  }
+
+  async function flushOfflineQueue(notify = false) {
+    if (flushingQueue || !currentUser || !navigator.onLine) {
+      renderOfflinePill();
+      return { flushed: 0, remaining: readQueue().length };
+    }
+    const q = readQueue();
+    if (q.length === 0) {
+      renderOfflinePill();
+      return { flushed: 0, remaining: 0 };
+    }
+    flushingQueue = true;
+    renderOfflinePill();
+    let flushed = 0;
+    const remaining = [];
+    for (let i = 0; i < q.length; i++) {
+      const item = q[i];
+      if (item.userId && item.userId !== currentUser.id) {
+        remaining.push(item);
+        continue;
+      }
+      try {
+        await execActionDirect(item.action, item.extraPayload);
+        flushed++;
+      } catch (err) {
+        if (isNetworkError(err)) {
+          remaining.push(...q.slice(i));
+          break;
+        }
+        console.warn('[TC offline queue dropped invalid item]', item.action, err);
+      }
+    }
+    flushingQueue = false;
+    writeQueue(remaining);
+    if (flushed > 0) {
+      if (typeof window.tcToast === 'function' && (notify || remaining.length === 0)) {
+        window.tcToast(`Đã đồng bộ ${flushed} mục ngoại tuyến lên đám mây.`, 'success');
+      }
+      if (typeof window.fetchGasSnapshot === 'function') {
+        try { window.fetchGasSnapshot(false, false); } catch (_) {}
+      }
+    }
+    return { flushed, remaining: remaining.length };
+  }
+
+  window.addEventListener('online', () => {
+    renderOfflinePill();
+    flushOfflineQueue(true);
+  });
+  window.addEventListener('offline', () => renderOfflinePill());
+  window.TC_OFFLINE = {
+    getCount: () => readQueue().length,
+    getQueue: readQueue,
+    flush: flushOfflineQueue
+  };
+
   async function handleAction(action, extraPayload = {}) {
     if (!currentUser) throw new Error('Vui lòng đăng nhập trước');
+    if (QUEUEABLE_ACTIONS.has(action)) {
+      if (!navigator.onLine) {
+        enqueueAction(action, extraPayload);
+        return null;
+      }
+      try {
+        await execActionDirect(action, extraPayload);
+        return await withTimeout(fetchSnapshot(), 12000);
+      } catch (err) {
+        if (isNetworkError(err)) {
+          enqueueAction(action, extraPayload);
+          return null;
+        }
+        throw err;
+      }
+    }
 
     if (action === 'addTransaction') {
       const tx = extraPayload.transaction || {};
@@ -410,8 +612,10 @@
     authReady = true;
     updateAuthUI();
 
+    renderOfflinePill();
     if (currentUser) {
       startRealtime();
+      flushOfflineQueue(false);
       if (typeof window.fetchGasSnapshot === 'function') {
         window.fetchGasSnapshot(false, false);
       }
@@ -423,6 +627,7 @@
       updateAuthUI();
       if (currentUser && currentUser.id !== prevId) {
         startRealtime();
+        flushOfflineQueue(true);
         if (typeof window.fetchGasSnapshot === 'function') {
           window.fetchGasSnapshot(true, false);
         }

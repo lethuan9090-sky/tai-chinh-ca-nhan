@@ -221,6 +221,8 @@
   <script src="./supabase-config.js"></script>
   <script src="./supabase-adapter.js"></script>
   <script src="./theme-switcher.js"></script>
+  <script src="./ui-dialogs.js"></script>
+  <script src="./banking-pro.js"></script>
   <script src="./voice-phrases.js"></script>
   <script src="./smart-features.js"></script>
   <script src="./mobile-ui-pro.js"></script>
@@ -265,6 +267,47 @@
         overscroll-behavior-y: contain;
       }
       .stat-card { border-radius: 14px; }
+    }
+  </style>
+
+  <style id="qltc-v75-mobile-polish">
+    @media (max-width: 767px) {
+      main {
+        padding-bottom: calc(132px + env(safe-area-inset-bottom, 0px)) !important;
+      }
+    }
+    html {
+      scroll-behavior: smooth;
+      -webkit-tap-highlight-color: transparent;
+    }
+    #qltc-sw-update-toast {
+      position: fixed;
+      left: 50%;
+      transform: translateX(-50%);
+      bottom: calc(88px + env(safe-area-inset-bottom, 0px));
+      z-index: 9999;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 14px;
+      border-radius: 14px;
+      background: #0f766e;
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 700;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+      max-width: calc(100vw - 24px);
+    }
+    #qltc-sw-update-toast button {
+      background: #ffffff;
+      color: #0f766e;
+      border: 0;
+      border-radius: 10px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
     }
   </style>
 </head>
@@ -3819,15 +3862,32 @@
       recBox.querySelectorAll('[data-rec-apply]').forEach((btn) => btn.addEventListener('click', () => {
         const r = appState.recurringTemplates[Number(btn.dataset.recApply)];
         if (!r) return;
-        const today = new Date().toISOString().slice(0, 10);
-        const newTx = { id: `rec-${Date.now()}`, type: r.type, date: today, timestamp: `${today}T${new Date().toTimeString().slice(0, 8)}`, category: r.category, account: 'Định kỳ (Web App)', amount: Number(r.amount), note: r.note };
+        const now = new Date();
+        const pad2 = (n) => String(n).padStart(2, '0');
+        const today = `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`;
+        const newTx = { id: `rec-${Date.now()}`, type: r.type, date: today, timestamp: `${today}T${now.toTimeString().slice(0, 8)}`, category: r.category, account: 'Định kỳ (Web App)', amount: Number(r.amount), note: r.note };
         appState.transactions.unshift(newTx); saveAppState(); renderAll();
+        if (typeof showToast === 'function') showToast(`Đã ghi sổ: ${r.note || r.category} (${formatVND(r.amount)})`, 'success');
         postGasAction('addTransaction', { transaction: newTx }, true);
       }));
-      recBox.querySelectorAll('[data-rec-del]').forEach((btn) => btn.addEventListener('click', () => {
-        appState.recurringTemplates.splice(Number(btn.dataset.recDel), 1);
+      recBox.querySelectorAll('[data-rec-del]').forEach((btn) => btn.addEventListener('click', async () => {
+        const idx = Number(btn.dataset.recDel);
+        const r = appState.recurringTemplates[idx];
+        if (!r) return;
+        const ok = (typeof window.tcConfirm === 'function')
+          ? await window.tcConfirm(`Xóa mẫu định kỳ "${r.note || r.category}" (${formatVND(r.amount)})?`, { title: 'Xóa mẫu định kỳ', okText: 'Xóa', cancelText: 'Giữ lại', danger: true })
+          : confirm(`Xóa mẫu định kỳ "${r.note || r.category}" (${formatVND(r.amount)})?`);
+        if (!ok) return;
+        const removed = appState.recurringTemplates.splice(idx, 1)[0];
         saveAppState(); renderBudgetAndSimulator();
         postGasAction('updateRecurring', { recurringTemplates: appState.recurringTemplates }, false);
+        if (typeof window.tcToast === 'function') {
+          window.tcToast(`Đã xóa "${removed.note || removed.category}"`, 'info', 'Hoàn tác', () => {
+            appState.recurringTemplates.splice(Math.min(idx, appState.recurringTemplates.length), 0, removed);
+            saveAppState(); renderBudgetAndSimulator();
+            postGasAction('updateRecurring', { recurringTemplates: appState.recurringTemplates }, false);
+          }, 5000);
+        }
       }));
 
       // 12M Summary (default compact: current/selected month only)
@@ -4184,15 +4244,18 @@
     }
 
     function renderAll() {
-      syncCategorySelects();
-      renderDashboard();
-      if (currentView === 'transactions') renderTransactionsView();
-      if (currentView === 'gmail') renderGmailView();
-      if (currentView === 'budget') { renderBudgetAndSimulator(); restoreDraftsToDOM('budget'); }
-      if (currentView === 'assets') { renderAssetsAndSettings(); restoreDraftsToDOM('assets'); restoreDraftsToDOM('settings'); }
-      bindDraftAutoCapture();
-      updateUnsavedDraftBar();
-      if (window.lucide) lucide.createIcons();
+      const safeRun = (label, fn) => {
+        try { fn(); } catch (err) { console.error('[TC render error]', label, err); }
+      };
+      safeRun('syncCategorySelects', () => syncCategorySelects());
+      safeRun('renderDashboard', () => renderDashboard());
+      if (currentView === 'transactions') safeRun('renderTransactionsView', () => renderTransactionsView());
+      if (currentView === 'gmail') safeRun('renderGmailView', () => renderGmailView());
+      if (currentView === 'budget') safeRun('renderBudgetAndSimulator', () => { renderBudgetAndSimulator(); restoreDraftsToDOM('budget'); });
+      if (currentView === 'assets') safeRun('renderAssetsAndSettings', () => { renderAssetsAndSettings(); restoreDraftsToDOM('assets'); restoreDraftsToDOM('settings'); });
+      safeRun('bindDraftAutoCapture', () => bindDraftAutoCapture());
+      safeRun('updateUnsavedDraftBar', () => updateUnsavedDraftBar());
+      if (window.lucide) safeRun('lucide', () => lucide.createIcons());
     }
 
     // Quick Edit Modal (4 clean tabs)
@@ -6975,7 +7038,21 @@
   <script>
     if ('serviceWorker' in navigator && !location.hostname.includes('googleusercontent.com')) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js').catch(() => {});
+        let refreshing = false;
+        navigator.serviceWorker.addEventListener('controllerchange', () => {
+          if (refreshing) return;
+          refreshing = true;
+          const old = document.getElementById('qltc-sw-update-toast');
+          if (old) old.remove();
+          const bar = document.createElement('div');
+          bar.id = 'qltc-sw-update-toast';
+          bar.innerHTML = '<span>Có phiên bản mới của TC</span><button type="button">Cập nhật ngay</button>';
+          bar.querySelector('button').addEventListener('click', () => window.location.reload());
+          document.body.appendChild(bar);
+        });
+        navigator.serviceWorker.register('./sw.js').then((reg) => {
+          if (reg && typeof reg.update === 'function') reg.update().catch(() => {});
+        }).catch(() => {});
       });
     }
   </script>
@@ -7045,6 +7122,41 @@
         if (!isMoneyInput(el)) return;
         applyFormat(el);
       }, true);
+    })();
+  </script>
+
+  <script id="qltc-global-error-log">
+    (function () {
+      const KEY = 'qltc_error_log_v1';
+      function saveErr(type, msg, src) {
+        try {
+          const arr = JSON.parse(localStorage.getItem(KEY) || '[]');
+          arr.unshift({
+            t: new Date().toLocaleString('vi-VN'),
+            type,
+            msg: String(msg || '').slice(0, 260),
+            src: String(src || '').slice(0, 120)
+          });
+          localStorage.setItem(KEY, JSON.stringify(arr.slice(0, 10)));
+        } catch (_) {}
+      }
+      window.addEventListener('error', function (e) {
+        if (!e || !e.message) return;
+        saveErr('error', e.message, (e.filename || '') + ':' + (e.lineno || ''));
+      });
+      window.addEventListener('unhandledrejection', function (e) {
+        const reason = e && e.reason ? (e.reason.message || String(e.reason)) : 'Unhandled promise rejection';
+        saveErr('promise', reason, '');
+      });
+      window.showTCErrorLog = function () {
+        let arr = [];
+        try { arr = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (_) {}
+        const text = arr.length
+          ? arr.map((x, i) => `${i + 1}. [${x.t}] (${x.type}) ${x.msg}${x.src ? ' @ ' + x.src : ''}`).join('\n')
+          : 'Không có lỗi nào được ghi nhận gần đây.';
+        if (typeof window.tcAlert === 'function') window.tcAlert(text, `Nhật ký lỗi (${arr.length})`);
+        else alert(text);
+      };
     })();
   </script>
 </body>

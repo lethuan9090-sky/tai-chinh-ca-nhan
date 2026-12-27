@@ -1,4 +1,4 @@
-const CACHE_NAME = 'qltc-2026-multiuser-v74';
+const CACHE_NAME = 'qltc-2026-multiuser-v78';
 const SHELL_ASSETS = [
   './',
   './index.html',
@@ -6,6 +6,8 @@ const SHELL_ASSETS = [
   './icon.svg',
   './supabase-adapter.js',
   './theme-switcher.js',
+  './ui-dialogs.js',
+  './banking-pro.js',
   './voice-phrases.js',
   './smart-features.js',
   './mobile-ui-pro.js',

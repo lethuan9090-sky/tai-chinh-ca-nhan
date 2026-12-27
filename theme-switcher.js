@@ -471,6 +471,16 @@
       if (prefs.privacyDefault) window.appState.settings.privacyMode = true;
     }
 
+    // Đồng bộ màu thanh trạng thái trình duyệt / PWA theo đúng giao diện đang chọn
+    const THEME_BAR_COLORS = { cyber: '#051120', oled: '#000000', emerald: '#031f16', light: '#eef2f6', rose: '#fff1f5' };
+    let metaTc = document.querySelector('meta[name="theme-color"]');
+    if (!metaTc) {
+      metaTc = document.createElement('meta');
+      metaTc.setAttribute('name', 'theme-color');
+      document.head.appendChild(metaTc);
+    }
+    metaTc.setAttribute('content', THEME_BAR_COLORS[tObj.id] || '#051120');
+
     syncActiveUI();
     // Vẽ lại toàn bộ biểu đồ ngay lập tức để màu chữ trục, chú thích & lưới khớp giao diện mới
     if (typeof window.renderAll === 'function') {
