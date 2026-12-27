@@ -1475,7 +1475,7 @@
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h3 class="font-bold text-base flex items-center gap-2"><i data-lucide="target" class="w-4 h-4 text-amber-500"></i><span>Cài đặt riêng Mục tiêu năm &amp; Thu nhập tay trái</span></h3>
-                <p class="text-xs text-slate-500 dark:text-slate-400">Đồng bộ trực tiếp ô B6, B7, B8, B9 trên Sheet <strong>⚙️ Cài Đặt</strong></p>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Đồng bộ trực tiếp lên tài khoản Supabase của bạn</p>
               </div>
               <button id="btn-save-budget-goals" type="button" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-semibold cursor-pointer">
                 <i data-lucide="check" class="w-4 h-4"></i><span>Lưu &amp; Đồng bộ</span>
@@ -1491,8 +1491,15 @@
                 <input id="b-goal-side" type="text" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-bold tabular-nums" />
               </div>
               <div>
-                <label for="b-limit-pct" class="block text-xs font-medium text-slate-500 mb-1">Trần chi sinh hoạt (% lương)</label>
+                <div class="flex items-center justify-between gap-2 mb-1">
+                  <label for="b-limit-pct" class="block text-xs font-medium text-slate-500">Trần chi sinh hoạt (% lương)</label>
+                  <button id="btn-pick-cap-cats" type="button" class="text-[11px] font-bold text-sky-500 hover:underline cursor-pointer">Chọn danh mục</button>
+                </div>
                 <input id="b-limit-pct" type="number" min="5" max="100" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-semibold tabular-nums" />
+              </div>
+              <div>
+                <label for="b-saving-rate" class="block text-xs font-medium text-slate-500 mb-1">Mục tiêu tiết kiệm (% lương — để trống hoặc 0)</label>
+                <input id="b-saving-rate" type="number" min="0" max="100" placeholder="0" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-semibold tabular-nums" />
               </div>
               <div>
                 <label for="b-deadline" class="block text-xs font-medium text-slate-500 mb-1">Hạn chót mục tiêu</label>
@@ -1520,18 +1527,19 @@
           <!-- Recurring Bills Templates (1-click log) -->
           <div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">
             <div>
-              <h3 class="font-bold text-base flex items-center gap-2"><i data-lucide="repeat" class="w-4 h-4 text-emerald-500"></i><span>Giao dịch định kỳ (Ghi nhanh 1 chạm)</span></h3>
-              <p class="text-xs text-slate-500 dark:text-slate-400">Lưu các khoản lặp hàng tháng (Lương, Thuê nhà, Biếu bố mẹ, Tiết kiệm...) để bấm 1 lần là ghi sổ</p>
+              <h3 class="font-bold text-base flex items-center gap-2"><i data-lucide="bell-ring" class="w-4 h-4 text-emerald-500"></i><span>Nhắc nhở định kỳ hàng tháng</span></h3>
+              <p class="text-xs text-slate-500 dark:text-slate-400">Chọn ngày trong tháng để app nhắc bạn chuyển tiền đúng hạn — <b>không tự ghi vào Thu/Chi</b></p>
             </div>
-            <form id="recurring-add-form" class="grid grid-cols-1 sm:grid-cols-5 gap-2.5 text-xs">
+            <form id="recurring-add-form" class="grid grid-cols-1 sm:grid-cols-6 gap-2.5 text-xs">
               <select id="rec-type" class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-medium">
                 <option value="expense">Chi tiêu</option>
                 <option value="income">Thu nhập</option>
               </select>
               <select id="rec-cat" class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"></select>
               <input id="rec-amount" type="text" placeholder="Số tiền (VND)" required class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-bold tabular-nums" />
-              <input id="rec-note" type="text" placeholder="Ghi chú gợi nhớ (VD: Tiền phòng, Netflix...)" required class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" />
-              <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold cursor-pointer">+ Lưu mẫu</button>
+              <input id="rec-day" type="number" min="1" max="31" placeholder="Ngày (1-31)" class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-semibold tabular-nums" />
+              <input id="rec-note" type="text" placeholder="Ghi chú nhắc (VD: Biếu bố mẹ, Tiền phòng...)" required class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" />
+              <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold cursor-pointer">+ Lưu nhắc</button>
             </form>
             <div id="recurring-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
           </div>
@@ -2792,6 +2800,15 @@
 
     function isExcludedFromPersonalCap_(catStr) {
       const c = chuanHoaChuoi(catStr || '');
+      const custom = (window.appState && window.appState.settings && Array.isArray(window.appState.settings.personalCapCategories))
+        ? window.appState.settings.personalCapCategories
+        : null;
+      if (custom && custom.length > 0) {
+        return !custom.some((x) => {
+          const xn = chuanHoaChuoi(x);
+          return xn === c || (xn && c.includes(xn)) || (c && xn.includes(c));
+        });
+      }
       return (
         c.includes('tiet kiem') || c === 'tk' || c.includes('(tk)') ||
         c.includes('dau tu') || c === 'dtu' || c.includes('(dtu)') ||
@@ -3695,6 +3712,8 @@
       document.getElementById('b-goal-year').value = formatVND(appState.settings.targetAccumulation || 20000000).replace(' ₫', '');
       document.getElementById('b-goal-side').value = formatVND(appState.settings.sideGoal || 10000000).replace(' ₫', '');
       document.getElementById('b-limit-pct').value = limitPct;
+      const _bSr = document.getElementById('b-saving-rate');
+      if (_bSr) _bSr.value = Number(appState.settings.savingRate) > 0 ? Number(appState.settings.savingRate) : '';
       document.getElementById('b-deadline').value = appState.settings.deadline || '2027-01-29';
       document.getElementById('budget-table-heading').textContent = `Theo dõi hạn mức chi sinh hoạt 12 tháng (<${limitPct}% lương)`;
 
@@ -3817,29 +3836,35 @@
 
       // Recurring list
       const recBox = document.getElementById('recurring-list');
-      recBox.innerHTML = appState.recurringTemplates.length ? appState.recurringTemplates.map((r, idx) => `
-        <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-2 text-xs">
+      const _nowRec = new Date();
+      const _curYm = `${_nowRec.getFullYear()}-${String(_nowRec.getMonth() + 1).padStart(2, '0')}`;
+      const _todayDay = _nowRec.getDate();
+      recBox.innerHTML = appState.recurringTemplates.length ? appState.recurringTemplates.map((r, idx) => {
+        const dd = Number(r.dueDay) || 1;
+        const done = r.lastDoneYm === _curYm;
+        const dueSoon = !done && _todayDay >= dd;
+        return `
+        <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border ${dueSoon ? 'border-amber-500/60' : 'border-slate-200 dark:border-slate-700'} flex items-center justify-between gap-2 text-xs">
           <div class="min-w-0">
-            <div class="font-bold truncate">${escapeHtml(r.note)}</div>
-            <div class="text-[11px] text-slate-500 truncate">${escapeHtml(r.category)} • <strong class="money-val ${r.type === 'income' ? 'text-emerald-600' : 'text-rose-600'}">${r.type === 'income' ? '+' : '-'}${formatVND(r.amount)}</strong></div>
+            <div class="font-bold truncate">${dueSoon ? '🔔 ' : (done ? '✅ ' : '📅 ')}${escapeHtml(r.note)}</div>
+            <div class="text-[11px] text-slate-500 truncate">Ngày ${dd}/tháng • ${escapeHtml(r.category)} • <strong class="money-val ${r.type === 'income' ? 'text-emerald-600' : 'text-rose-600'}">${formatVND(r.amount)}</strong></div>
+            ${dueSoon ? '<div class="text-[10.5px] font-bold text-amber-500">Đến hạn nhắc chuyển tiền tháng này</div>' : (done ? '<div class="text-[10.5px] font-semibold text-emerald-500">Đã đánh dấu xong tháng này</div>' : '')}
           </div>
           <div class="flex items-center gap-1 shrink-0">
-            <button type="button" data-rec-apply="${idx}" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold cursor-pointer">Ghi</button>
+            <button type="button" data-rec-apply="${idx}" class="px-2.5 py-1.5 rounded-lg ${done ? 'bg-slate-500' : 'bg-emerald-600 hover:bg-emerald-500'} text-white font-semibold cursor-pointer whitespace-nowrap">${done ? 'Hoàn tác' : 'Đã chuyển'}</button>
             <button type="button" data-rec-del="${idx}" class="p-1.5 rounded-lg hover:bg-rose-500/15 text-rose-500 cursor-pointer"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
           </div>
-        </div>
-      `).join('') : `<div class="sm:col-span-2 lg:col-span-3 text-center text-xs text-slate-400 py-4">Chưa có mẫu giao dịch định kỳ nào.</div>`;
+        </div>`;
+      }).join('') : `<div class="sm:col-span-2 lg:col-span-3 text-center text-xs text-slate-400 py-4">Chưa có lịch nhắc định kỳ nào.</div>`;
 
       recBox.querySelectorAll('[data-rec-apply]').forEach((btn) => btn.addEventListener('click', () => {
         const r = appState.recurringTemplates[Number(btn.dataset.recApply)];
         if (!r) return;
-        const now = new Date();
-        const pad2 = (n) => String(n).padStart(2, '0');
-        const today = `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`;
-        const newTx = { id: `rec-${Date.now()}`, type: r.type, date: today, timestamp: `${today}T${now.toTimeString().slice(0, 8)}`, category: r.category, account: 'Định kỳ (Web App)', amount: Number(r.amount), note: r.note };
-        appState.transactions.unshift(newTx); saveAppState(); renderAll();
-        if (typeof showToast === 'function') showToast(`Đã ghi sổ: ${r.note || r.category} (${formatVND(r.amount)})`, 'success');
-        postGasAction('addTransaction', { transaction: newTx }, true);
+        const alreadyDone = r.lastDoneYm === _curYm;
+        r.lastDoneYm = alreadyDone ? '' : _curYm;
+        saveAppState(); renderBudgetAndSimulator();
+        if (typeof showToast === 'function') showToast(alreadyDone ? `Đã mở lại nhắc nhở: ${r.note}` : `Đã đánh dấu hoàn tất tháng này: ${r.note} (không ghi vào Thu/Chi)`, 'success');
+        postGasAction('updateRecurring', { recurringTemplates: appState.recurringTemplates }, false);
       }));
       recBox.querySelectorAll('[data-rec-del]').forEach((btn) => btn.addEventListener('click', async () => {
         const idx = Number(btn.dataset.recDel);
@@ -4613,6 +4638,8 @@
                 appState.settings.targetAccumulation = Math.max(1000, parseVND(document.getElementById('b-goal-year').value));
         appState.settings.sideGoal = Math.max(0, parseVND(document.getElementById('b-goal-side').value));
         appState.settings.expenseLimitPct = Math.min(100, Math.max(5, parseInt(document.getElementById('b-limit-pct').value, 10) || 60));
+        const _srEl = document.getElementById('b-saving-rate');
+        if (_srEl) appState.settings.savingRate = Math.min(100, Math.max(0, parseInt(_srEl.value, 10) || 0));
         appState.settings.deadline = document.getElementById('b-deadline').value || '2027-01-29';
         saveAppState(); renderAll();
         await postGasAction('updateSettings', { settings: buildSettingsPayload() }, true);
@@ -4633,12 +4660,16 @@
         e.preventDefault();
         const amt = parseVND(document.getElementById('rec-amount').value);
         if (amt <= 0) return;
+        const _rd = Math.min(31, Math.max(1, parseInt((document.getElementById('rec-day') && document.getElementById('rec-day').value) || '1', 10) || 1));
         appState.recurringTemplates.push({
           type: document.getElementById('rec-type').value,
           category: document.getElementById('rec-cat').value,
           amount: amt,
+          dueDay: _rd,
+          lastDoneYm: '',
           note: document.getElementById('rec-note').value.trim()
         });
+        if (document.getElementById('rec-day')) document.getElementById('rec-day').value = '';
         document.getElementById('rec-amount').value = '';
         document.getElementById('rec-note').value = '';
         saveAppState(); renderBudgetAndSimulator();
@@ -7116,6 +7147,134 @@
         if (typeof window.tcAlert === 'function') window.tcAlert(text, `Nhật ký lỗi (${arr.length})`);
         else alert(text);
       };
+    })();
+  </script>
+
+  <script id="qltc-v85-enhancements">
+    (function () {
+      // 1. Chọn danh mục tính vào trần chi sinh hoạt (đồng bộ theo danh mục riêng của từng người)
+      function openCapCatPicker() {
+        const old = document.getElementById('qltc-cap-picker-modal');
+        if (old) old.remove();
+        const cats = (window.appState && Array.isArray(window.appState.expenseCategories)) ? window.appState.expenseCategories : [];
+        const saved = (window.appState && window.appState.settings && Array.isArray(window.appState.settings.personalCapCategories))
+          ? window.appState.settings.personalCapCategories
+          : null;
+        const selected = new Set(
+          saved && saved.length
+            ? saved
+            : cats.filter((c) => {
+                const l = String(c).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
+                return !(l.includes('tiet kiem') || l.includes('(tk)') || l.includes('dau tu') || l.includes('(dtu)') || l.includes('bieu bo me') || l.includes('(bm)') || l.includes('cong tac phi') || l.includes('(ctp)'));
+              })
+        );
+        const isDark = document.documentElement.classList.contains('dark');
+        const bg = isDark ? '#0f172a' : '#ffffff';
+        const fg = isDark ? '#f1f5f9' : '#0f172a';
+        const bd = isDark ? '#334155' : '#cbd5e1';
+
+        const overlay = document.createElement('div');
+        overlay.id = 'qltc-cap-picker-modal';
+        overlay.style.cssText = 'position:fixed;inset:0;z-index:10060;background:rgba(2,6,23,0.68);display:flex;align-items:center;justify-content:center;padding:14px;box-sizing:border-box;';
+        const card = document.createElement('div');
+        card.style.cssText = `width:100%;max-width:420px;max-height:82vh;overflow:auto;box-sizing:border-box;border-radius:18px;padding:16px;background:${bg};color:${fg};border:1px solid ${bd};box-shadow:0 20px 50px rgba(0,0,0,0.45);font-size:13px;`;
+        card.innerHTML = `
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+            <div style="font-weight:800;font-size:15px;">📊 Danh mục tính vào trần chi</div>
+            <button type="button" id="qcp-close" style="border:0;background:transparent;color:inherit;font-size:18px;cursor:pointer;">✕</button>
+          </div>
+          <div style="font-size:11.5px;opacity:0.8;margin-bottom:10px;">Tích chọn những khoản bạn coi là <b>chi tiêu cá nhân</b> (tự đồng bộ theo danh mục trong Cài đặt).</div>
+          <div style="display:flex;gap:8px;margin-bottom:10px;">
+            <button type="button" id="qcp-all" style="border:0;border-radius:8px;padding:6px 10px;background:#0f766e;color:#fff;font-size:11.5px;font-weight:700;cursor:pointer;">Chọn tất cả</button>
+            <button type="button" id="qcp-none" style="border:0;border-radius:8px;padding:6px 10px;background:rgba(148,163,184,0.22);color:inherit;font-size:11.5px;font-weight:700;cursor:pointer;">Bỏ chọn hết</button>
+          </div>
+          <div id="qcp-list" style="display:grid;grid-template-columns:1fr;gap:6px;margin-bottom:14px;">
+            ${cats.map((c, i) => `
+              <label style="display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:10px;border:1px solid ${bd};cursor:pointer;">
+                <input type="checkbox" data-cap-cat="${i}" ${selected.has(c) ? 'checked' : ''} style="width:16px;height:16px;accent-color:#10b981;" />
+                <span style="font-weight:600;">${c}</span>
+              </label>
+            `).join('')}
+          </div>
+          <div style="display:flex;justify-content:flex-end;gap:8px;">
+            <button type="button" id="qcp-cancel" style="border:0;border-radius:10px;padding:8px 14px;background:rgba(148,163,184,0.22);color:inherit;font-weight:700;cursor:pointer;">Hủy</button>
+            <button type="button" id="qcp-save" style="border:0;border-radius:10px;padding:8px 14px;background:#0f766e;color:#fff;font-weight:800;cursor:pointer;">Lưu lựa chọn</button>
+          </div>
+        `;
+        card.querySelector('#qcp-all').addEventListener('click', () => card.querySelectorAll('[data-cap-cat]').forEach((cb) => cb.checked = true));
+        card.querySelector('#qcp-none').addEventListener('click', () => card.querySelectorAll('[data-cap-cat]').forEach((cb) => cb.checked = false));
+        card.querySelector('#qcp-close').addEventListener('click', () => overlay.remove());
+        card.querySelector('#qcp-cancel').addEventListener('click', () => overlay.remove());
+        overlay.addEventListener('click', (e) => { if (e.target === overlay) overlay.remove(); });
+        card.querySelector('#qcp-save').addEventListener('click', () => {
+          const picked = [];
+          card.querySelectorAll('[data-cap-cat]').forEach((cb) => {
+            if (cb.checked) picked.push(cats[Number(cb.dataset.capCat)]);
+          });
+          if (window.appState && window.appState.settings) {
+            window.appState.settings.personalCapCategories = picked;
+            if (typeof window.saveAppState === 'function') window.saveAppState();
+            if (typeof window.postGasAction === 'function') window.postGasAction('updateSettings', { settings: { personalCapCategories: picked } }, false);
+            if (typeof window.renderAll === 'function') window.renderAll();
+          }
+          overlay.remove();
+          if (typeof window.tcToast === 'function') window.tcToast(`Đã lưu ${picked.length} danh mục tính vào trần chi sinh hoạt.`, 'success');
+        });
+        overlay.appendChild(card);
+        document.body.appendChild(overlay);
+      }
+
+      function bindCapPicker() {
+        const btn = document.getElementById('btn-pick-cap-cats');
+        if (btn && !btn.dataset.bound) {
+          btn.dataset.bound = '1';
+          btn.addEventListener('click', openCapCatPicker);
+        }
+      }
+
+      // 2. Thẻ 7 tính năng nổi bật ở phía trên tab Cài đặt (#view-assets)
+      const HIGHLIGHTS = [
+        { icon: '📧', title: 'Tự động quét giao dịch ngân hàng', desc: 'Tự đọc email biến động số dư (Gmail / Apps Script miễn phí) của 17 ngân hàng Việt Nam hoặc thông báo OTT Android và đưa thẳng vào sổ.' },
+        { icon: '🧠', title: 'Ghi nhớ quy tắc phân loại', desc: 'Bấm “Ghi nhớ” trực tiếp trên giao dịch Chưa phân loại để lần sau app tự gán đúng danh mục — có thể xem, sửa hoặc xóa bất kỳ lúc nào.' },
+        { icon: '🎯', title: 'Ngân sách theo danh mục & nhịp ngày', desc: 'Đặt trần từng danh mục, tùy chọn khoản tính vào trần % lương, tự cảnh báo khi chi nhanh hơn tiến độ ngày trong tháng.' },
+        { icon: '💑', title: 'Chế độ Cặp vợ chồng / Gia đình', desc: 'Quản lý tách biệt rõ ràng từng người (Tổng / Vợ / Chồng / Chung) với dữ liệu riêng tư theo mã gia đình độc lập.' },
+        { icon: '🎨', title: 'Tùy biến danh mục & 5 giao diện Sáng/Tối', desc: 'Tự thêm/xóa danh mục Thu/Chi theo thói quen riêng và chuyển nhanh 3 giao diện tối + 2 giao diện sáng sắc nét.' },
+        { icon: '🏦', title: 'Tổng kết tháng & Quỹ dự phòng', desc: 'Xem dòng tiền ròng chuẩn ngân hàng, tỷ lệ giữ lại %, số tháng Quỹ dự phòng khẩn cấp và tự động lưu lịch sử chốt sổ hàng tháng.' },
+        { icon: '🔔', title: 'Nhắc định kỳ & đồng bộ cả khi mất mạng', desc: 'Lịch nhắc chuyển tiền hàng tháng theo ngày (không tự cộng sai Thu/Chi), Sổ Nợ, tự lưu tạm khi ngoại tuyến và tự đồng bộ khi có mạng.' }
+      ];
+
+      function renderHighlightsCard() {
+        const view = document.getElementById('view-assets');
+        if (!view || document.getElementById('qltc-highlights-card')) return;
+        const isDark = document.documentElement.classList.contains('dark');
+        const box = document.createElement('div');
+        box.id = 'qltc-highlights-card';
+        box.style.cssText = `border-radius:16px;padding:14px 16px;border:1px solid ${isDark ? 'rgba(56,189,248,0.35)' : '#bae6fd'};background:${isDark ? 'linear-gradient(135deg,rgba(15,23,42,0.95),rgba(12,74,110,0.4))' : 'linear-gradient(135deg,#f0f9ff,#ffffff)'};color:${isDark ? '#f1f5f9' : '#0f172a'};`;
+        box.innerHTML = `
+          <details style="cursor:pointer;">
+            <summary style="list-style:none;display:flex;align-items:center;justify-content:space-between;gap:8px;font-weight:800;font-size:13.5px;">
+              <span>✨ 7 tính năng nổi bật của TC</span>
+              <span style="font-size:11px;font-weight:800;padding:3px 9px;border-radius:999px;background:rgba(56,189,248,0.18);color:${isDark ? '#7dd3fc' : '#0369a1'};">Xem ngay ▾</span>
+            </summary>
+            <div style="display:grid;gap:8px;margin-top:12px;">
+              ${HIGHLIGHTS.map((h) => `
+                <div style="display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border-radius:12px;background:${isDark ? 'rgba(15,23,42,0.6)' : '#ffffff'};border:1px solid ${isDark ? 'rgba(148,163,184,0.2)' : '#e2e8f0'};">
+                  <span style="font-size:18px;line-height:1.2;">${h.icon}</span>
+                  <div style="font-size:12px;line-height:1.45;">
+                    <div style="font-weight:800;">${h.title}</div>
+                    <div style="opacity:0.8;">${h.desc}</div>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </details>
+        `;
+        view.prepend(box);
+      }
+
+      document.addEventListener('DOMContentLoaded', () => { bindCapPicker(); renderHighlightsCard(); });
+      window.addEventListener('load', () => { bindCapPicker(); renderHighlightsCard(); });
+      setInterval(bindCapPicker, 1500);
     })();
   </script>
 </body>

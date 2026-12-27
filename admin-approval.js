@@ -128,6 +128,151 @@
   let activeTab = 'pending';
   let cachedRows = [];
 
+  async function verifyVaultPasswordIfSet() {
+    let cfg = null;
+    try {
+      const va = window.appState && window.appState.settings && window.appState.settings.vaultAuth;
+      if (va && va.hash && va.salt) cfg = va;
+    } catch (_) {}
+    if (!cfg) {
+      try {
+        const raw = localStorage.getItem('qltc_vault_v1');
+        const loc = raw ? JSON.parse(raw) : null;
+        if (loc && loc.hash && loc.salt) cfg = loc;
+      } catch (_) {}
+    }
+    if (!cfg) return true; // Chưa đặt mật khẩu Chế độ đầy đủ
+
+    return new Promise((resolve) => {
+      const old = document.getElementById('qltc-adm-pw-modal');
+      if (old) old.remove();
+      const bd = document.createElement('div');
+      bd.id = 'qltc-adm-pw-modal';
+      bd.className = 'qltc-adm-bd';
+      bd.style.display = 'flex';
+      bd.innerHTML = `
+        <div class="qltc-adm-card" style="max-width:360px;padding:18px;">
+          <div style="font-size:15px;font-weight:800;margin-bottom:6px;">🔒 Xác thực quản trị viên</div>
+          <div style="font-size:12px;opacity:0.8;margin-bottom:10px;">Nhập mật khẩu dùng chung với <b>Chế độ đầy đủ</b> để mở bảng Duyệt người dùng.</div>
+          <input id="qapw-inp" type="password" class="qa-inp" placeholder="Mật khẩu Chế độ đầy đủ..." style="width:100%;box-sizing:border-box;font-size:14px;padding:9px 10px;" />
+          <div id="qapw-err" style="font-size:11.5px;color:#fb7185;margin-top:6px;min-height:16px;"></div>
+          <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:10px;">
+            <button id="qapw-cancel" type="button" class="qa-btn">Hủy</button>
+            <button id="qapw-ok" type="button" class="qa-btn qa-btn-ok">Mở khóa</button>
+          </div>
+        </div>
+      `;
+      document.body.appendChild(bd);
+      const inp = bd.querySelector('#qapw-inp');
+      const err = bd.querySelector('#qapw-err');
+      const done = (ok) => { bd.remove(); resolve(ok); };
+      bd.querySelector('#qapw-cancel').addEventListener('click', () => done(false));
+      bd.addEventListener('click', (e) => { if (e.target === bd) done(false); });
+      const check = async () => {
+        const val = inp.value || '';
+        if (!val) { err.textContent = 'Vui lòng nhập mật khẩu.'; return; }
+        try {
+          const enc = new TextEncoder();
+          const buf = await crypto.subtle.digest('SHA-256', enc.encode(cfg.salt + ':' + val));
+          const hex = Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');
+          if (hex === cfg.hash) done(true);
+          else err.textContent = 'Mật khẩu không đúng. Vui lòng thử lại.';
+        } catch (_) {
+          err.textContent = 'Trình duyệt không hỗ trợ xác thực.';
+        }
+      };
+      bd.querySelector('#qapw-ok').addEventListener('click', check);
+      inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') check(); });
+      setTimeout(() => inp.focus(), 50);
+    });
+  }
+
+  async function confirmAdmin(msg, title = 'Xác nhận lần cuối', danger = false) {
+    if (typeof window.tcConfirm === 'function') {
+      return await window.tcConfirm(msg, { title, okText: 'Xác nhận', cancelText: 'Hủy', danger });
+    }
+    return confirm(msg);
+  }
+
+  function openSwitchModeModal(row) {
+    const email = String(row.email || '').toLowerCase();
+    const isCurrentlyShared = Boolean(row.household_id);
+    const old = document.getElementById('qltc-adm-switch-modal');
+    if (old) old.remove();
+    const bd = document.createElement('div');
+    bd.id = 'qltc-adm-switch-modal';
+    bd.className = 'qltc-adm-bd';
+    bd.style.display = 'flex';
+    bd.innerHTML = `
+      <div class="qltc-adm-card" style="max-width:410px;padding:18px;">
+        <div style="font-size:15px;font-weight:800;margin-bottom:4px;">✏️ Sửa chế độ sử dụng</div>
+        <div style="font-size:12px;opacity:0.8;margin-bottom:12px;">Tài khoản: <b>${esc(email)}</b></div>
+        <div style="display:flex;gap:8px;margin-bottom:12px;">
+          <button id="qsm-solo" type="button" class="qa-btn ${!isCurrentlyShared ? 'qa-btn-ok' : ''}" style="flex:1;">👤 Dùng riêng</button>
+          <button id="qsm-shared" type="button" class="qa-btn ${isCurrentlyShared ? 'qa-btn-cp' : ''}" style="flex:1;">💑 Dùng chung</button>
+        </div>
+        <div id="qsm-shared-branch" style="display:${isCurrentlyShared ? 'grid' : 'none'};gap:8px;margin-bottom:12px;padding:10px;border-radius:12px;border:1px solid rgba(236,72,153,0.35);">
+          <input id="qsm-partner" type="email" class="qa-inp" placeholder="Gmail người còn lại (VD: vo@gmail.com)" style="width:100%;box-sizing:border-box;font-size:12.5px;" />
+          <input id="qsm-hid" type="text" class="qa-inp" value="${esc(row.household_id || '')}" placeholder="Mã gia đình riêng (VD: gd_lan_hung)" style="width:100%;box-sizing:border-box;font-size:12.5px;font-family:monospace;" />
+          <div style="font-size:11px;opacity:0.75;">* Lưu ý: Không nhập <code>gd_thuan</code> nếu đây là khách hàng khác.</div>
+        </div>
+        <div id="qsm-solo-note" style="display:${!isCurrentlyShared ? 'block' : 'none'};font-size:11.5px;opacity:0.82;margin-bottom:12px;">
+          Khi chọn <b>Dùng riêng</b>, hệ thống sẽ <b>xóa mã gia đình</b> khỏi tài khoản này để tách riêng hoàn toàn (dữ liệu cũ không bị xóa).
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:8px;">
+          <button id="qsm-cancel" type="button" class="qa-btn">Hủy</button>
+          <button id="qsm-save" type="button" class="qa-btn qa-btn-ok">Lưu thay đổi</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(bd);
+    let mode = isCurrentlyShared ? 'shared' : 'solo';
+    const bSolo = bd.querySelector('#qsm-solo');
+    const bShared = bd.querySelector('#qsm-shared');
+    const branch = bd.querySelector('#qsm-shared-branch');
+    const soloNote = bd.querySelector('#qsm-solo-note');
+    const sync = () => {
+      bSolo.className = 'qa-btn ' + (mode === 'solo' ? 'qa-btn-ok' : '');
+      bShared.className = 'qa-btn ' + (mode === 'shared' ? 'qa-btn-cp' : '');
+      branch.style.display = mode === 'shared' ? 'grid' : 'none';
+      soloNote.style.display = mode === 'solo' ? 'block' : 'none';
+    };
+    bSolo.addEventListener('click', () => { mode = 'solo'; sync(); });
+    bShared.addEventListener('click', () => { mode = 'shared'; sync(); });
+    bd.querySelector('#qsm-cancel').addEventListener('click', () => bd.remove());
+    bd.addEventListener('click', (e) => { if (e.target === bd) bd.remove(); });
+    bd.querySelector('#qsm-save').addEventListener('click', async () => {
+      const sb = getSb(); if (!sb) return;
+      if (mode === 'solo') {
+        const ok = await confirmAdmin(`Chuyển ${email} về chế độ DÙNG RIÊNG và xóa mã gia đình?
+Dữ liệu cũ không bị xóa.`, 'Xác nhận chuyển Dùng riêng', false);
+        if (!ok) return;
+        const { error } = await sb.from('approved_users').update({ status: 'approved', household_id: null, display_label: 'Thành viên' }).eq('email', email);
+        if (error) return notify('Lỗi cập nhật: ' + error.message, 'error');
+        notify(`Đã chuyển ${email} về dùng riêng.`, 'success');
+      } else {
+        const partner = (bd.querySelector('#qsm-partner').value || '').trim().toLowerCase();
+        const hid = (bd.querySelector('#qsm-hid').value || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
+        if (!hid) return notify('Vui lòng nhập mã gia đình riêng (VD: gd_lan_hung).', 'warn');
+        if (partner && !partner.includes('@')) return notify('Gmail người còn lại không hợp lệ.', 'warn');
+        const msg = partner
+          ? `Chuyển cặp ${email} + ${partner} vào DÙNG CHUNG với mã "${hid}"?`
+          : `Chuyển ${email} vào DÙNG CHUNG với mã "${hid}"?`;
+        const ok = await confirmAdmin(msg, 'Xác nhận chuyển Dùng chung', false);
+        if (!ok) return;
+        const { error: e1 } = await sb.from('approved_users').upsert({ email, role: 'member', status: 'approved', household_id: hid, display_label: 'Gia đình' });
+        if (e1) return notify('Lỗi cập nhật: ' + e1.message, 'error');
+        if (partner) {
+          const { error: e2 } = await sb.from('approved_users').upsert({ email: partner, role: 'member', status: 'approved', household_id: hid, display_label: 'Gia đình' });
+          if (e2) return notify('Lỗi thêm gmail người còn lại: ' + e2.message, 'error');
+        }
+        notify(`Đã cập nhật dùng chung (${hid}).`, 'success');
+      }
+      bd.remove();
+      await refreshAdminData();
+    });
+  }
+
   function buildAdminModal() {
     if (document.getElementById('qltc-admin-modal')) return;
     const bd = document.createElement('div');
@@ -139,18 +284,17 @@
           <div style="font-size:15px;font-weight:800;">🛡️ Quản lý &amp; Duyệt người dùng</div>
           <button id="qa-close" type="button" class="qa-btn">Đóng ×</button>
         </div>
-        <div style="padding:10px 16px;border-bottom:1px solid rgba(148,163,184,0.16);display:flex;flex-direction:column;gap:7px;">
-          <div style="display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;">
-            <input id="qa-add-email" type="email" class="qa-inp" placeholder="Gmail mới (VD: ten@gmail.com)" style="font-size:13px;" />
-            <div style="display:flex;gap:5px;">
-              <button id="qa-add-solo" type="button" class="qa-btn qa-btn-ok" title="Duyệt dùng riêng">+ Riêng</button>
-              <button id="qa-add-cp" type="button" class="qa-btn qa-btn-cp" title="Duyệt dùng chung theo mã gia đình bên dưới">+ Chung</button>
-            </div>
+        <div style="padding:10px 16px;border-bottom:1px solid rgba(148,163,184,0.16);display:flex;flex-direction:column;gap:8px;">
+          <input id="qa-add-email" type="email" class="qa-inp" placeholder="Gmail khách hàng (VD: ten@gmail.com)" style="width:100%;box-sizing:border-box;font-size:13px;" />
+          <div style="display:flex;gap:6px;">
+            <button id="qa-mode-solo" type="button" class="qa-btn qa-btn-ok" style="flex:1;">👤 Dùng riêng</button>
+            <button id="qa-mode-cp" type="button" class="qa-btn" style="flex:1;">💑 Dùng chung</button>
           </div>
-          <div style="display:flex;align-items:center;gap:8px;font-size:11.5px;">
-            <span style="opacity:0.78;white-space:nowrap;">Mã gia đình (cho cặp đôi):</span>
-            <input id="qa-add-hid" type="text" class="qa-inp" value="gd_thuan" placeholder="VD: gd_lan, gd_hung" style="font-size:12px;padding:5px 8px;font-family:monospace;" />
+          <div id="qa-cp-branch" style="display:none;gap:6px;padding:9px;border-radius:11px;border:1px solid rgba(236,72,153,0.35);">
+            <input id="qa-add-partner" type="email" class="qa-inp" placeholder="Gmail người còn lại (vợ/chồng)" style="width:100%;box-sizing:border-box;font-size:12.5px;" />
+            <input id="qa-add-hid" type="text" class="qa-inp" value="" placeholder="Mã gia đình riêng (VD: gd_lan_hung)" style="width:100%;box-sizing:border-box;font-size:12.5px;font-family:monospace;" />
           </div>
+          <button id="qa-add-submit" type="button" class="qa-btn qa-btn-ok" style="width:100%;padding:8px;">+ Duyệt thêm khách hàng</button>
         </div>
         <div class="qa-tabs">
           <button type="button" class="qa-tab active" data-tab="pending">Chờ duyệt</button>
@@ -161,6 +305,24 @@
       </div>
     `;
     document.body.appendChild(bd);
+
+    let addMode = 'solo';
+    const mSolo = bd.querySelector('#qa-mode-solo');
+    const mCp = bd.querySelector('#qa-mode-cp');
+    const cpBranch = bd.querySelector('#qa-cp-branch');
+    const hidInp = bd.querySelector('#qa-add-hid');
+    const partnerInp = bd.querySelector('#qa-add-partner');
+    const syncAddMode = () => {
+      mSolo.className = 'qa-btn ' + (addMode === 'solo' ? 'qa-btn-ok' : '');
+      mCp.className = 'qa-btn ' + (addMode === 'shared' ? 'qa-btn-cp' : '');
+      cpBranch.style.display = addMode === 'shared' ? 'grid' : 'none';
+      if (addMode === 'solo') {
+        hidInp.value = '';
+        partnerInp.value = '';
+      }
+    };
+    mSolo.addEventListener('click', () => { addMode = 'solo'; syncAddMode(); });
+    mCp.addEventListener('click', () => { addMode = 'shared'; syncAddMode(); });
 
     bd.querySelector('#qa-close').addEventListener('click', () => {
       bd.style.display = 'none'; document.body.style.overflow = '';
@@ -176,13 +338,28 @@
       });
     });
 
-    async function addManual(shared) {
+    bd.querySelector('#qa-add-submit').addEventListener('click', async () => {
       const inp = bd.querySelector('#qa-add-email');
-      const hidInp = bd.querySelector('#qa-add-hid');
       const email = inp.value.trim().toLowerCase();
-      if (!email || !email.includes('@')) return notify('Vui lòng nhập email hợp lệ.', 'warn');
-      const hid = String((hidInp && hidInp.value) || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
-      if (shared && !hid) return notify('Vui lòng nhập mã gia đình riêng (VD: gd_lan).', 'warn');
+      if (!email || !email.includes('@')) return notify('Vui lòng nhập Gmail khách hàng hợp lệ.', 'warn');
+      const shared = addMode === 'shared';
+      const partner = partnerInp.value.trim().toLowerCase();
+      const hid = String(hidInp.value || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
+      if (shared) {
+        if (!partner || !partner.includes('@')) return notify('Vui lòng nhập Gmail của người còn lại (vợ/chồng).', 'warn');
+        if (!hid) return notify('Vui lòng nhập mã gia đình riêng (VD: gd_lan_hung).', 'warn');
+      }
+      const confirmMsg = shared
+        ? `Xác nhận duyệt DÙNG CHUNG cho 2 tài khoản:
+• ${email}
+• ${partner}
+Mã gia đình: ${hid}`
+        : `Xác nhận duyệt DÙNG RIÊNG cho tài khoản:
+• ${email}
+(Mã gia đình: trống)`;
+      const ok = await confirmAdmin(confirmMsg, 'Xác nhận duyệt khách hàng', false);
+      if (!ok) return;
+
       const sb = getSb(); if (!sb) return;
       const { error } = await sb.from('approved_users').upsert({
         email,
@@ -192,12 +369,20 @@
         display_label: shared ? 'Gia đình' : 'Thành viên'
       });
       if (error) return notify('Lỗi thêm email: ' + error.message, 'error');
-      inp.value = '';
-      notify(`Đã duyệt ${email} (${shared ? 'dùng chung gia đình' : 'dùng riêng'})`, 'success');
+      if (shared && partner) {
+        const { error: e2 } = await sb.from('approved_users').upsert({
+          email: partner,
+          role: 'member',
+          status: 'approved',
+          household_id: hid,
+          display_label: 'Gia đình'
+        });
+        if (e2) return notify('Lỗi thêm gmail người còn lại: ' + e2.message, 'error');
+      }
+      inp.value = ''; partnerInp.value = ''; hidInp.value = '';
+      notify(shared ? `Đã duyệt cặp đôi (${hid}).` : `Đã duyệt dùng riêng ${email}.`, 'success');
       await refreshAdminData();
-    }
-    bd.querySelector('#qa-add-solo').addEventListener('click', () => addManual(false));
-    bd.querySelector('#qa-add-cp').addEventListener('click', () => addManual(true));
+    });
   }
 
   async function refreshAdminData() {
@@ -227,7 +412,7 @@
       body.innerHTML = `<div style="text-align:center;padding:24px 8px;opacity:0.75;">Không có tài khoản nào trong mục này.</div>`;
       return;
     }
-    body.innerHTML = list.map((r) => {
+    body.innerHTML = list.map((r, i) => {
       const isMe = String(r.email || '').toLowerCase() === OWNER_EMAIL;
       return `
         <div class="qa-row">
@@ -241,8 +426,7 @@
             </div>
             ${isMe ? '' : `
               <div style="display:flex;gap:5px;flex-wrap:wrap;">
-                ${r.status !== 'approved' || r.household_id ? `<button type="button" class="qa-btn qa-btn-ok" data-act="solo" data-email="${esc(r.email)}" data-hid="${esc(r.household_id || '')}">${r.status === 'approved' ? '→ Dùng riêng' : 'Duyệt riêng'}</button>` : ''}
-                ${r.status !== 'approved' || !r.household_id ? `<button type="button" class="qa-btn qa-btn-cp" data-act="couple" data-email="${esc(r.email)}">Duyệt chung</button>` : ''}
+                <button type="button" class="qa-btn qa-btn-cp" data-act="edit" data-email="${esc(r.email)}">Sửa</button>
                 ${r.status !== 'blocked' ? `<button type="button" class="qa-btn qa-btn-blk" data-act="block" data-email="${esc(r.email)}">Khóa</button>` : ''}
                 <button type="button" class="qa-btn" data-act="del" data-email="${esc(r.email)}">Xóa</button>
               </div>`}
@@ -255,23 +439,20 @@
         const sb = getSb(); if (!sb) return;
         const email = b.getAttribute('data-email');
         const act = b.getAttribute('data-act');
-        if (act === 'solo') {
-          const prevHid = b.getAttribute('data-hid') || '';
-          if (prevHid && !confirm(`Chuyển ${email} từ gia đình (${prevHid}) về chế độ dùng riêng 1 mình?\nDữ liệu cũ không bị xóa.`)) return;
-          await sb.from('approved_users').update({ status: 'approved', household_id: null }).eq('email', email);
-          if (prevHid) notify(`Đã chuyển ${email} về chế độ dùng riêng.`, 'success');
+        const row = cachedRows.find((x) => String(x.email || '').toLowerCase() === String(email).toLowerCase());
+        if (!row) return;
+        if (act === 'edit') {
+          openSwitchModeModal(row);
+          return;
         }
-        else if (act === 'couple') {
-          const curHid = (document.getElementById('qa-add-hid') && document.getElementById('qa-add-hid').value.trim()) || HOUSEHOLD_ID;
-          const picked = prompt('Nhập mã gia đình riêng cho cặp vợ chồng này\n(Nhà bạn: gd_thuan | Khách khác: đặt mã riêng VD gd_lan, gd_hung):', curHid);
-          if (!picked) return;
-          const cleanHid = picked.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
-          if (!cleanHid) return notify('Mã gia đình không hợp lệ.', 'warn');
-          await sb.from('approved_users').update({ status: 'approved', household_id: cleanHid }).eq('email', email);
-        }
-        else if (act === 'block') await sb.from('approved_users').update({ status: 'blocked' }).eq('email', email);
-        else if (act === 'del') {
-          if (!confirm(`Xóa ${email} khỏi danh sách?`)) return;
+        if (act === 'block') {
+          const ok = await confirmAdmin(`Khóa quyền truy cập của ${email}?
+(Dữ liệu cũ vẫn được giữ nguyên.)`, 'Xác nhận khóa', true);
+          if (!ok) return;
+          await sb.from('approved_users').update({ status: 'blocked' }).eq('email', email);
+        } else if (act === 'del') {
+          const ok = await confirmAdmin(`Xóa vĩnh viễn ${email} khỏi danh sách được duyệt?`, 'Xác nhận xóa', true);
+          if (!ok) return;
           await sb.from('approved_users').delete().eq('email', email);
         }
         notify('Đã cập nhật quyền cho ' + email, 'success');
@@ -294,10 +475,13 @@
       e.stopPropagation();
       const sb = document.getElementById('sidebar');
       if (sb && window.innerWidth < 1024) sb.classList.add('-translate-x-full');
-      buildAdminModal();
-      document.getElementById('qltc-admin-modal').style.display = 'flex';
-      document.body.style.overflow = 'hidden';
-      refreshAdminData();
+      verifyVaultPasswordIfSet().then((ok) => {
+        if (!ok) return;
+        buildAdminModal();
+        document.getElementById('qltc-admin-modal').style.display = 'flex';
+        document.body.style.overflow = 'hidden';
+        refreshAdminData();
+      });
     });
     slot.appendChild(btn);
   }

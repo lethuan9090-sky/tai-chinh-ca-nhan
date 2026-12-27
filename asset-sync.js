@@ -158,6 +158,45 @@
     return t.includes('thanh khoan') || t.includes('tiet kiem');
   }
 
+  function isBankLiquidOnly(asset) {
+    const t = normVi(asset && asset.type);
+    if (!t.includes('thanh khoan')) return false;
+    if (t.includes('tiet kiem') || t.includes('dau tu')) return false;
+    return true;
+  }
+
+  function isSaveOrInvestCat(cat) {
+    const l = normVi(cat || '');
+    return l.includes('tiet kiem') || l.includes('(tk)') || l.includes('dau tu') || l.includes('(dtu)');
+  }
+
+  // v86: Tìm ngân hàng thanh khoản thứ 2 được nhắc trong nội dung chuyển khoản nội bộ
+  function matchCounterBankInNote(tx, sourceAsset, assets, cps) {
+    if (!tx || !sourceAsset || !isBankLiquidOnly(sourceAsset)) return null;
+    if (isSaveOrInvestCat(tx.category)) return null;
+    const noteNorm = normVi(tx.note || '');
+    if (!noteNorm || noteNorm.length < 3) return null;
+    // Bỏ qua các giao dịch gửi/rút tiết kiệm hoặc đầu tư trong nội dung (giữ nhập tay theo yêu cầu)
+    if (noteNorm.includes('tiet kiem') || noteNorm.includes('dau tu') || noteNorm.includes('money pot')) return null;
+    const hasTransferHint =
+      noteNorm.includes('chuyen tien') ||
+      noteNorm.includes('chuyen khoan') ||
+      noteNorm.includes('tu ') ||
+      noteNorm.includes('den ') ||
+      noteNorm.includes('sang ');
+    if (!hasTransferHint) return null;
+
+    for (const cand of assets) {
+      if (!cand || cand.id === sourceAsset.id) continue;
+      if (!isBankLiquidOnly(cand)) continue;
+      // Chỉ xét các ngân hàng đang có tiền hoặc đã từng đối chiếu số dư
+      if (!(Number(cand.marketValue) > 0) && !(cps && cps[cand.id])) continue;
+      const kws = getAssetKeywords(cand).filter((k) => k && k.length >= 3);
+      if (kws.some((k) => noteNorm.includes(k))) return cand;
+    }
+    return null;
+  }
+
   // Compute live delta since checkpoint for each asset
   function computeAssetStats() {
     const assets = (window.appState && Array.isArray(window.appState.assets)) ? window.appState.assets : [];
@@ -182,6 +221,24 @@
           if (matched && matched.id === a.id) {
             delta += tx.type === 'income' ? amt : -amt;
             txCount++;
+          } else if (matched && matched.id !== a.id && isBankLiquidOnly(a)) {
+            // v86: Tự động tăng/giảm đối ứng cho chuyển khoản nội bộ giữa các ngân hàng đang có tiền
+            const counter = matchCounterBankInNote(tx, matched, assets, cps);
+            if (counter && counter.id === a.id) {
+              // Tránh cộng/trừ đôi nếu ngân hàng đích đã có giao dịch đối ứng cùng ngày + cùng số tiền
+              const alreadyBooked = txs.some((other) => {
+                if (!other || other.id === tx.id) return false;
+                if (other.date !== tx.date) return false;
+                if (Math.round(Number(other.amount) || 0) !== Math.round(amt)) return false;
+                if (other.type === tx.type) return false;
+                const om = matchAssetForAccount(other.account, assets);
+                return om && om.id === a.id;
+              });
+              if (!alreadyBooked) {
+                delta += tx.type === 'expense' ? amt : -amt;
+                txCount++;
+              }
+            }
           }
           // Auto-add to Sổ tiết kiệm NH when expense is Tiết kiệm (tk)
           if (savingAst && savingAst.id === a.id && tx.type === 'expense' && isSavingCategory(tx.category)) {

@@ -178,6 +178,9 @@
         }
       }
       notify(`Đã tự phân loại ${matched.length} giao dịch theo quy tắc đã nhớ!`, 'success');
+      const fEl = document.getElementById('tx-filter-type');
+      const remU = window.appState.transactions.filter(isUnclass).length;
+      if (fEl && fEl.value === 'UNCLASS' && remU === 0) fEl.value = 'ALL';
       if (typeof window.renderAll === 'function') {
         setTimeout(() => { try { window.renderAll(); } catch (_) {} }, 30);
       }
@@ -263,7 +266,15 @@
       // 3. Also auto-apply to any other matching unclassified txs
       overlay.remove();
       const extra = await autoApplyRules();
+      const filterEl = document.getElementById('tx-filter-type');
+      const remUnclass = (window.appState && Array.isArray(window.appState.transactions))
+        ? window.appState.transactions.filter(isUnclass).length
+        : 0;
+      if (filterEl && filterEl.value === 'UNCLASS' && remUnclass === 0) {
+        filterEl.value = 'ALL';
+      }
       if (typeof window.renderAll === 'function') window.renderAll();
+      if (typeof window.renderTransactionsView === 'function') window.renderTransactionsView();
       renderBars();
       notify(`Đã ghi nhớ “${kw}” → ${ct}${extra > 0 ? ` (+tự phân loại thêm ${extra} GD)` : ''}!`, 'success');
     });
