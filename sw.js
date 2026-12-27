@@ -1,8 +1,11 @@
-const CACHE_NAME = 'qltc-2026-multiuser-v90';
+const CACHE_NAME = 'qltc-2026-multiuser-v91';
 const SHELL_ASSETS = [
   './',
   './index.html',
   './manifest.json',
+  './apple-touch-icon.png',
+  './icon-192.png',
+  './icon-512.png',
   './icon.svg',
   './supabase-adapter.js',
   './theme-switcher.js',
@@ -13,6 +16,7 @@ const SHELL_ASSETS = [
   './mobile-ui-pro.js',
   './smart-insights.js',
   './pro-upgrades.js',
+  './pro-upgrades.js?v=90',
   './admin-approval.js',
   './auto-sync-notify.js',
   './privacy-vault.js',
@@ -24,7 +28,9 @@ const SHELL_ASSETS = [
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(SHELL_ASSETS))
+    caches.open(CACHE_NAME).then((cache) =>
+      Promise.allSettled(SHELL_ASSETS.map((asset) => cache.add(asset)))
+    )
   );
   self.skipWaiting();
 });
@@ -39,19 +45,44 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('fetch', (event) => {
-  const url = event.request.url;
-  if (
-    event.request.method !== 'GET' ||
-    url.includes('supabase-config.js') ||
-    url.includes('supabase.co') ||
-    url.includes('supabase.in') ||
-    url.includes('script.google.com') ||
-    url.includes('script.googleusercontent.com') ||
-    url.includes('img.vietqr.io')
-  ) {
+  if (event.request.method !== 'GET') return;
+
+  let reqUrl;
+  try {
+    reqUrl = new URL(event.request.url);
+  } catch (e) {
     return;
   }
 
+  // Only intercept same-origin app assets; let CDNs, Supabase, Apps Script & VietQR load directly
+  if (reqUrl.origin !== self.location.origin) return;
+  if (reqUrl.pathname.endsWith('supabase-config.js')) return;
+
+  // Navigation requests (especially iOS Home Screen Web App cold launch)
+  if (event.request.mode === 'navigate') {
+    event.respondWith(
+      fetch(event.request)
+        .then((res) => {
+          if (res && res.status === 200) {
+            const clone = res.clone();
+            caches.open(CACHE_NAME).then((cache) => {
+              cache.put('./index.html', clone);
+            });
+          }
+          return res;
+        })
+        .catch(async () => {
+          const cachedIndex = await caches.match('./index.html');
+          if (cachedIndex) return cachedIndex;
+          const cachedRoot = await caches.match('./');
+          if (cachedRoot) return cachedRoot;
+          return Response.error();
+        })
+    );
+    return;
+  }
+
+  // Same-origin static assets: network-first with safe cache fallback
   event.respondWith(
     fetch(event.request)
       .then((res) => {
@@ -61,6 +92,9 @@ self.addEventListener('fetch', (event) => {
         }
         return res;
       })
-      .catch(() => caches.match(event.request))
+      .catch(async () => {
+        const hit = await caches.match(event.request);
+        return hit || Response.error();
+      })
   );
 });
