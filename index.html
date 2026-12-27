@@ -1516,7 +1516,7 @@
               </select>
               <select id="rec-cat" class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"></select>
               <input id="rec-amount" type="text" placeholder="Số tiền (VND)" required class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-bold tabular-nums" />
-              <input id="rec-note" type="text" placeholder="Tên khoản định kỳ..." required class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" />
+              <input id="rec-note" type="text" placeholder="Ghi chú gợi nhớ (VD: Tiền phòng, Netflix...)" required class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" />
               <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold cursor-pointer">+ Lưu mẫu</button>
             </form>
             <div id="recurring-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
@@ -3699,7 +3699,7 @@
       }
       const budgetCats = appState.expenseCategories.filter((c) => {
         const l = chuanHoaChuoi(c);
-        return !l.includes('tiet kiem') && !l.includes('dau tu') && !l.includes('chua phan loai');
+        return !l.includes('chua phan loai');
       });
       const budgetRows = budgetCats.map((cat) => {
         const limit = Number(appState.categoryBudgets[cat]) || 0;
@@ -3708,8 +3708,8 @@
         const rawPct = limit > 0 ? (spent / limit) * 100 : 0;
         return { cat, limit, spent, rawPct };
       }).sort((a, b) => (b.spent - a.spent) || (b.limit - a.limit));
-      const hiddenCatCnt = budgetRows.filter((x) => x.spent <= 0 && x.limit <= 0).length;
-      const showBudgetRows = window._expandCatBudgets ? budgetRows : budgetRows.filter((x) => x.spent > 0 || x.limit > 0);
+      const hiddenCatCnt = budgetRows.filter((x) => x.limit <= 0).length;
+      const showBudgetRows = window._expandCatBudgets ? budgetRows : budgetRows.filter((x) => x.limit > 0);
 
       // Time-aware pacing calculation (based on remaining days of the month in Vietnam timezone)
       const nowVn = new Date();
@@ -3799,7 +3799,7 @@
           </div>
           ${remainText ? `<div class="text-[10px] text-slate-400 text-right money-val">${remainText}</div>` : ''}
         </div>`;
-      }).join('') : `<div class="md:col-span-2 lg:col-span-3 text-center text-xs text-slate-400 py-4">Chưa có danh mục đặt trần hoặc phát sinh chi trong kỳ — bấm <button type="button" onclick="toggleBudgetExpand('cats')" class="underline font-bold text-sky-400 cursor-pointer">Hiện đầy đủ</button> để thiết lập trần.</div>`;
+      }).join('') : `<div class="md:col-span-2 lg:col-span-3 text-center text-xs text-slate-400 py-4">Chưa có danh mục nào đặt trần ngân sách — bấm <button type="button" onclick="toggleBudgetExpand('cats')" class="underline font-bold text-sky-400 cursor-pointer">Hiện đầy đủ</button> để thiết lập trần.</div>`;
 
       // Recurring list
       const recBox = document.getElementById('recurring-list');
