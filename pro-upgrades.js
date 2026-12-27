@@ -328,7 +328,13 @@
         <div class="qrc-body">
           <div class="qrc-field">
             <label>1. Chụp hoặc chọn ảnh hóa đơn / biên lai</label>
-            <input id="qrc-file" type="file" accept="image/*" capture="environment" style="font-size:12px;" />
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px;">
+              <label for="qrc-file-cam" style="display:flex;align-items:center;justify-content:center;gap:6px;padding:10px 8px;border-radius:12px;border:1px solid rgba(20,184,166,0.55);background:rgba(15,118,110,0.22);font-size:12.5px;font-weight:700;cursor:pointer;text-align:center;">📷 Chụp ảnh</label>
+              <label for="qrc-file" style="display:flex;align-items:center;justify-content:center;gap:6px;padding:10px 8px;border-radius:12px;border:1px solid rgba(56,189,248,0.55);background:rgba(14,165,233,0.18);font-size:12.5px;font-weight:700;cursor:pointer;text-align:center;">🖼️ Chọn ảnh / Tệp</label>
+            </div>
+            <input id="qrc-file-cam" type="file" accept="image/*" capture="environment" style="display:none;" />
+            <input id="qrc-file" type="file" accept="image/*" style="display:none;" />
+            <div id="qrc-file-name" style="font-size:11px;opacity:0.75;margin-top:6px;text-align:center;">Chưa chọn ảnh hóa đơn nào</div>
             <img id="qrc-preview" style="display:none;max-height:160px;margin:8px auto 0;border-radius:10px;border:1px solid rgba(148,163,184,0.3);" />
             <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px;gap:8px;">
               <span id="qrc-ocr-status" style="font-size:11px;opacity:0.78;">Hỗ trợ tự đọc chữ tiếng Việt từ ảnh</span>
@@ -411,13 +417,18 @@
       });
     });
 
-    bd.querySelector('#qrc-file').addEventListener('change', (e) => {
+    const handlePickedFile = (e) => {
       const f = e.target.files && e.target.files[0];
       if (!f) return;
+      window.__qrcPickedFile = f;
       const img = document.getElementById('qrc-preview');
       img.src = URL.createObjectURL(f);
       img.style.display = 'block';
-    });
+      const fn = document.getElementById('qrc-file-name');
+      if (fn) fn.textContent = 'Đã chọn: ' + (f.name || 'Ảnh hóa đơn');
+    };
+    bd.querySelector('#qrc-file').addEventListener('change', handlePickedFile);
+    bd.querySelector('#qrc-file-cam').addEventListener('change', handlePickedFile);
 
     bd.querySelector('#qrc-note').addEventListener('input', (e) => {
       const suggested = smartClassifyText('expense', e.target.value);
@@ -429,7 +440,7 @@
     });
 
     bd.querySelector('#qrc-btn-ocr').addEventListener('click', async () => {
-      const f = document.getElementById('qrc-file').files[0];
+      const f = window.__qrcPickedFile || (document.getElementById('qrc-file').files && document.getElementById('qrc-file').files[0]) || (document.getElementById('qrc-file-cam').files && document.getElementById('qrc-file-cam').files[0]);
       const st = document.getElementById('qrc-ocr-status');
       if (!f) return notify('Vui lòng chụp hoặc chọn ảnh hóa đơn trước.', 'warn');
       st.textContent = 'Đang tải bộ đọc ảnh OCR...';
