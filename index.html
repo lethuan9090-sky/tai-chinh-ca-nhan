@@ -552,10 +552,6 @@
         <button id="btn-sync-mobile" type="button" title="Đồng bộ Supabase" class="p-2 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 cursor-pointer">
           <i data-lucide="refresh-cw" class="w-4 h-4"></i>
         </button>
-        <button id="btn-theme-mobile" type="button" title="Đổi giao diện" class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 cursor-pointer">
-          <i data-lucide="sun" class="w-4 h-4 hidden dark:block"></i>
-          <i data-lucide="moon" class="w-4 h-4 block dark:hidden"></i>
-        </button>
         <button id="btn-drawer-mobile" type="button" title="Mở menu" class="p-2 rounded-xl bg-slate-900 dark:bg-emerald-600 text-white cursor-pointer">
           <i data-lucide="menu" class="w-4 h-4"></i>
         </button>
@@ -577,10 +573,6 @@
               <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">Đồng bộ đám mây Supabase</p>
             </div>
           </div>
-          <button id="btn-theme-desktop" type="button" title="Đổi giao diện Sáng / Tối" class="hidden lg:inline-flex p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition cursor-pointer">
-            <i data-lucide="sun" class="w-4 h-4 hidden dark:block"></i>
-            <i data-lucide="moon" class="w-4 h-4 block dark:hidden"></i>
-          </button>
         </div>
 
         <!-- 2 SEPARATE GOAL BARS IN SIDEBAR -->
@@ -2823,8 +2815,13 @@
     }
 
     function getChartTheme() {
+      const t = document.documentElement.getAttribute('data-qltc-theme') || '';
+      if (t === 'rose') return { tick: '#4c0519', grid: 'rgba(190,18,60,0.14)' };
+      if (t === 'light') return { tick: '#0f172a', grid: 'rgba(15,23,42,0.12)' };
+      if (t === 'emerald') return { tick: '#d1fae5', grid: 'rgba(52,211,153,0.18)' };
+      if (t === 'oled') return { tick: '#e5e7eb', grid: 'rgba(167,139,250,0.18)' };
       const dark = document.documentElement.classList.contains('dark');
-      return { tick: dark ? '#94a3b8' : '#64748b', grid: dark ? 'rgba(148,163,184,0.14)' : 'rgba(15,23,42,0.08)' };
+      return { tick: dark ? '#e0f2fe' : '#0f172a', grid: dark ? 'rgba(56,189,248,0.18)' : 'rgba(15,23,42,0.12)' };
     }
     function recreateChart(key, canvasEl, config) {
       if (!canvasEl) return;
@@ -4348,8 +4345,8 @@
     // 11. EVENT BINDINGS
     // ------------------------------------------------------------------
     function bindAllEvents() {
-      document.getElementById('btn-theme-desktop').addEventListener('click', toggleThemeMode);
-      document.getElementById('btn-theme-mobile').addEventListener('click', toggleThemeMode);
+      document.getElementById('btn-theme-desktop')?.addEventListener('click', toggleThemeMode);
+      document.getElementById('btn-theme-mobile')?.addEventListener('click', toggleThemeMode);
       document.getElementById('btn-privacy-desktop').addEventListener('click', togglePrivacyMode);
       document.getElementById('btn-privacy-mobile').addEventListener('click', togglePrivacyMode);
       document.getElementById('btn-confirm-cancel').addEventListener('click', closeConfirmModal);

@@ -3,11 +3,11 @@
 
   // Tách rõ 2 nhóm: Sáng (light/rose) & Tối (cyber/oled/emerald) — KHÔNG xung đột với nút sáng/tối gốc!
   const THEMES = [
-    { id: 'cyber',   mode: 'dark',  label: 'Cyber-Teal',     desc: 'Xanh ngọc BI tối rõ nét',   swatch: 'linear-gradient(135deg,#04131c,#0ea5e9,#14b8a6)' },
-    { id: 'oled',    mode: 'dark',  label: 'Midnight OLED',  desc: 'Đen tuyền tiết kiệm pin',   swatch: 'linear-gradient(135deg,#000000,#111827,#22d3ee)' },
-    { id: 'emerald', mode: 'dark',  label: 'Emerald Wealth', desc: 'Xanh tài chính cổ điển',    swatch: 'linear-gradient(135deg,#022c22,#065f46,#34d399)' },
-    { id: 'light',   mode: 'light', label: 'Sáng tối giản',  desc: 'Nền trắng chữ đậm dễ đọc',  swatch: 'linear-gradient(135deg,#f8fafc,#e2e8f0,#0d9488)' },
-    { id: 'rose',    mode: 'light', label: 'Hồng phấn Rose', desc: 'Nhẹ nhàng, tương phản cao', swatch: 'linear-gradient(135deg,#fff1f5,#f9a8d4,#be123c)' }
+    { id: 'cyber',   mode: 'dark',  label: 'Cyber-Teal',     desc: 'Xanh đại dương • Điểm nhấn cyan',  swatch: 'linear-gradient(135deg,#051120,#0c2038,#22d3ee)' },
+    { id: 'oled',    mode: 'dark',  label: 'Midnight OLED',  desc: 'Đen tuyền • Điểm nhấn tím neon',   swatch: 'linear-gradient(135deg,#000000,#111118,#a78bfa)' },
+    { id: 'emerald', mode: 'dark',  label: 'Emerald Wealth', desc: 'Xanh ngọc lục bảo • Điểm nhấn vàng', swatch: 'linear-gradient(135deg,#031f16,#093627,#fbbf24)' },
+    { id: 'light',   mode: 'light', label: 'Sáng tối giản',  desc: 'Trắng sạch • Chữ đậm sắc nét',     swatch: 'linear-gradient(135deg,#eef2f6,#ffffff,#0f766e)' },
+    { id: 'rose',    mode: 'light', label: 'Hồng phấn Rose', desc: 'Kem hồng dịu • Nhấn đỏ hồng đậm',  swatch: 'linear-gradient(135deg,#fff1f5,#fbcfe8,#be123c)' }
   ];
 
   const DEFAULT_PREFS = {
@@ -30,57 +30,349 @@
     const style = document.createElement('style');
     style.id = 'qltc-theme-vars';
     style.textContent = `
-      /* ===== CHẾ ĐỘ TỐI (DARK): Chữ trắng rõ, nền đậm đặc ===== */
-      html[data-qltc-theme="cyber"], html[data-qltc-theme="cyber"] body {
-        background-color: #04131c !important;
-        color: #f1f5f9 !important;
+      /* ===== CHUNG: Độ nét cao, KHÔNG mờ chữ, sửa ô chọn ngày trên iOS ===== */
+      html[data-qltc-theme="cyber"],
+      html[data-qltc-theme="oled"],
+      html[data-qltc-theme="emerald"] { color-scheme: dark; }
+      html[data-qltc-theme="light"],
+      html[data-qltc-theme="rose"] { color-scheme: light; }
+
+      /* Tắt mờ chữ trên thẻ kính để số tiền luôn sắc nét */
+      html[data-qltc-theme] .exec-cockpit-card,
+      html[data-qltc-theme] .rounded-2xl {
+        backdrop-filter: none !important;
+        -webkit-backdrop-filter: none !important;
       }
-      html[data-qltc-theme="oled"], html[data-qltc-theme="oled"] body {
-        background-color: #000000 !important;
+
+      /* Ô input / select / date luôn rõ ràng */
+      html[data-qltc-theme] input[type="date"] {
+        min-height: 30px !important;
+        min-width: 122px !important;
+      }
+
+      /* ===== 1. CYBER-TEAL (Xanh đại dương • Nhấn Cyan #22d3ee) ===== */
+      html[data-qltc-theme="cyber"],
+      html[data-qltc-theme="cyber"] body {
+        background: #051120 !important;
+        background-image: radial-gradient(circle at 85% 0%, rgba(34,211,238,0.14), transparent 45%) !important;
+        color: #f0f9ff !important;
+      }
+      html[data-qltc-theme="cyber"] header,
+      html[data-qltc-theme="cyber"] aside,
+      html[data-qltc-theme="cyber"] nav#mobile-bottom-nav,
+      html[data-qltc-theme="cyber"] .qltc-bottom-nav {
+        background-color: #07192e !important;
+        border-color: #1d4368 !important;
+      }
+      html[data-qltc-theme="cyber"] .exec-cockpit-card,
+      html[data-qltc-theme="cyber"] .dark\:bg-slate-900,
+      html[data-qltc-theme="cyber"] .dark\:bg-slate-900\/70,
+      html[data-qltc-theme="cyber"] .dark\:bg-slate-900\/80,
+      html[data-qltc-theme="cyber"] #qltc-simple-dash > div,
+      html[data-qltc-theme="cyber"] #qltc-asset-sync-panel,
+      html[data-qltc-theme="cyber"] #qltc-realized-pnl-panel {
+        background-color: #0c2038 !important;
+        border-color: #1e4b75 !important;
+        color: #f0f9ff !important;
+      }
+      html[data-qltc-theme="cyber"] #qltc-theme-panel {
+        background: #0c2038 !important; color: #f0f9ff !important; border-color: #22d3ee !important;
+      }
+      html[data-qltc-theme="cyber"] input[type="date"] {
+        background: #07192e !important; color: #e0f2fe !important; border-color: #38bdf8 !important;
+      }
+
+      /* ===== 2. MIDNIGHT OLED (Đen tuyền • Nhấn Tím Neon #a78bfa) ===== */
+      html[data-qltc-theme="oled"],
+      html[data-qltc-theme="oled"] body {
+        background: #000000 !important;
         background-image: none !important;
-        color: #f8fafc !important;
+        color: #ffffff !important;
       }
       html[data-qltc-theme="oled"] header,
-      html[data-qltc-theme="oled"] nav,
-      html[data-qltc-theme="oled"] aside {
-        background-color: #07090d !important;
-        border-color: #1f2937 !important;
+      html[data-qltc-theme="oled"] aside,
+      html[data-qltc-theme="oled"] nav#mobile-bottom-nav,
+      html[data-qltc-theme="oled"] .qltc-bottom-nav {
+        background-color: #050508 !important;
+        border-color: #2e2e3a !important;
       }
-      html[data-qltc-theme="emerald"], html[data-qltc-theme="emerald"] body {
-        background-color: #031e17 !important;
-        background-image: none !important;
+      html[data-qltc-theme="oled"] .exec-cockpit-card,
+      html[data-qltc-theme="oled"] .dark\:bg-slate-900,
+      html[data-qltc-theme="oled"] .dark\:bg-slate-900\/70,
+      html[data-qltc-theme="oled"] .dark\:bg-slate-900\/80,
+      html[data-qltc-theme="oled"] #qltc-simple-dash > div,
+      html[data-qltc-theme="oled"] #qltc-asset-sync-panel,
+      html[data-qltc-theme="oled"] #qltc-realized-pnl-panel {
+        background-color: #0d0d14 !important;
+        border-color: #312e4a !important;
+        color: #ffffff !important;
+      }
+      html[data-qltc-theme="oled"] .bg-emerald-600,
+      html[data-qltc-theme="oled"] .dark\:bg-emerald-600 {
+        background-color: #7c3aed !important;
+      }
+      html[data-qltc-theme="oled"] .text-emerald-400,
+      html[data-qltc-theme="oled"] .dark\:text-emerald-400 {
+        color: #a78bfa !important;
+      }
+      html[data-qltc-theme="oled"] .qltc-theme-opt.active {
+        border-color: #a78bfa !important;
+        background: rgba(167,139,250,0.2) !important;
+      }
+      html[data-qltc-theme="oled"] .qltc-mini-chip.active {
+        background: #7c3aed !important;
+      }
+      html[data-qltc-theme="oled"] #qltc-theme-panel {
+        background: #0d0d14 !important; color: #ffffff !important; border-color: #7c3aed !important;
+      }
+      html[data-qltc-theme="oled"] input[type="date"] {
+        background: #000000 !important; color: #f5f3ff !important; border-color: #7c3aed !important;
+      }
+
+      /* ===== 3. EMERALD WEALTH (Rừng xanh sâu • Nhấn Vàng Gold #fbbf24) ===== */
+      html[data-qltc-theme="emerald"],
+      html[data-qltc-theme="emerald"] body {
+        background: #031f16 !important;
+        background-image: radial-gradient(circle at 15% 0%, rgba(251,191,36,0.12), transparent 45%) !important;
         color: #ecfdf5 !important;
       }
       html[data-qltc-theme="emerald"] header,
-      html[data-qltc-theme="emerald"] nav,
-      html[data-qltc-theme="emerald"] aside {
-        background-color: #062c22 !important;
-        border-color: #065f46 !important;
+      html[data-qltc-theme="emerald"] aside,
+      html[data-qltc-theme="emerald"] nav#mobile-bottom-nav,
+      html[data-qltc-theme="emerald"] .qltc-bottom-nav {
+        background-color: #05291d !important;
+        border-color: #166547 !important;
+      }
+      html[data-qltc-theme="emerald"] .exec-cockpit-card,
+      html[data-qltc-theme="emerald"] .dark\:bg-slate-900,
+      html[data-qltc-theme="emerald"] .dark\:bg-slate-900\/70,
+      html[data-qltc-theme="emerald"] .dark\:bg-slate-900\/80,
+      html[data-qltc-theme="emerald"] #qltc-simple-dash > div,
+      html[data-qltc-theme="emerald"] #qltc-asset-sync-panel,
+      html[data-qltc-theme="emerald"] #qltc-realized-pnl-panel {
+        background-color: #093627 !important;
+        border-color: #146b4b !important;
+        color: #ecfdf5 !important;
+      }
+      html[data-qltc-theme="emerald"] .qltc-theme-opt.active {
+        border-color: #fbbf24 !important;
+        background: rgba(251,191,36,0.18) !important;
+      }
+      html[data-qltc-theme="emerald"] .qltc-mini-chip.active {
+        background: #d97706 !important;
+      }
+      html[data-qltc-theme="emerald"] #qltc-theme-panel {
+        background: #093627 !important; color: #ecfdf5 !important; border-color: #fbbf24 !important;
+      }
+      html[data-qltc-theme="emerald"] input[type="date"] {
+        background: #05291d !important; color: #fef3c7 !important; border-color: #fbbf24 !important;
       }
 
-      /* ===== CHẾ ĐỘ SÁNG (LIGHT): Tương phản cao, KHÔNG làm mờ chữ/số liệu ===== */
-      html[data-qltc-theme="light"], html[data-qltc-theme="light"] body {
-        background-color: #f1f5f9 !important;
+      /* ===== 4. SÁNG TỐI GIẢN (Trắng sạch • Tương phản cao • KHÔNG còn nền tối) ===== */
+      html[data-qltc-theme="light"],
+      html[data-qltc-theme="light"] body {
+        background: #eef2f6 !important;
         background-image: none !important;
         color: #0f172a !important;
       }
-      html[data-qltc-theme="rose"], html[data-qltc-theme="rose"] body {
-        background-color: #fff1f5 !important;
-        background-image: none !important;
+      html[data-qltc-theme="light"] header,
+      html[data-qltc-theme="light"] aside,
+      html[data-qltc-theme="light"] nav#mobile-bottom-nav,
+      html[data-qltc-theme="light"] .qltc-bottom-nav {
+        background-color: #ffffff !important;
+        border-color: #cbd5e1 !important;
+        color: #0f172a !important;
+      }
+      html[data-qltc-theme="light"] .exec-cockpit-card,
+      html[data-qltc-theme="light"] #qltc-simple-dash > div,
+      html[data-qltc-theme="light"] #qltc-asset-sync-panel,
+      html[data-qltc-theme="light"] #qltc-realized-pnl-panel {
+        background: #ffffff !important;
+        border: 1px solid #cbd5e1 !important;
+        color: #0f172a !important;
+        box-shadow: 0 2px 10px rgba(15,23,42,0.06) !important;
+      }
+      html[data-qltc-theme="light"] #qltc-simple-dash [style*="rgba(15,23,42"],
+      html[data-qltc-theme="light"] #qltc-asset-sync-panel [style*="rgba(15,23,42"],
+      html[data-qltc-theme="light"] #qltc-realized-pnl-panel [style*="rgba(15,23,42"],
+      html[data-qltc-theme="light"] #qltc-tx-datebar [style*="rgba(30,41,59"] {
+        background: #f8fafc !important;
+        color: #0f172a !important;
+        border-color: #cbd5e1 !important;
+      }
+      html[data-qltc-theme="light"] #qltc-simple-dash [style*="color:#fde047"],
+      html[data-qltc-theme="light"] #qltc-asset-sync-panel [style*="color:#fde047"] {
+        color: #b45309 !important;
+      }
+      html[data-qltc-theme="light"] input,
+      html[data-qltc-theme="light"] select,
+      html[data-qltc-theme="light"] textarea {
+        background-color: #ffffff !important;
+        color: #0f172a !important;
+        border-color: #cbd5e1 !important;
+      }
+      html[data-qltc-theme="light"] .text-slate-400,
+      html[data-qltc-theme="light"] .text-slate-500 {
+        color: #475569 !important;
+      }
+      html[data-qltc-theme="light"] #qltc-theme-panel {
+        background: #ffffff !important; color: #0f172a !important; border-color: #94a3b8 !important;
+      }
+
+      /* ===== 5. HỒNG PHẤN ROSE (Kem hồng dịu • Nhấn Đỏ Hồng Đậm #be123c) ===== */
+      html[data-qltc-theme="rose"],
+      html[data-qltc-theme="rose"] body {
+        background: #fff1f5 !important;
+        background-image: radial-gradient(circle at 85% 0%, rgba(244,114,182,0.22), transparent 50%) !important;
         color: #4c0519 !important;
       }
       html[data-qltc-theme="rose"] header,
       html[data-qltc-theme="rose"] aside,
-      html[data-qltc-theme="rose"] .bg-white {
+      html[data-qltc-theme="rose"] nav#mobile-bottom-nav,
+      html[data-qltc-theme="rose"] .qltc-bottom-nav {
         background-color: #ffffff !important;
-        border-color: #f9a8d4 !important;
+        border-color: #fda4af !important;
+        color: #4c0519 !important;
       }
-      html[data-qltc-theme="rose"] .border-slate-200 {
-        border-color: #fbcfe8 !important;
+      html[data-qltc-theme="rose"] .exec-cockpit-card,
+      html[data-qltc-theme="rose"] .bg-white,
+      html[data-qltc-theme="rose"] #qltc-simple-dash > div,
+      html[data-qltc-theme="rose"] #qltc-asset-sync-panel,
+      html[data-qltc-theme="rose"] #qltc-realized-pnl-panel {
+        background: #ffffff !important;
+        border: 1px solid #fda4af !important;
+        color: #4c0519 !important;
+        box-shadow: 0 2px 10px rgba(190,18,60,0.08) !important;
+      }
+      html[data-qltc-theme="rose"] #qltc-simple-dash [style*="rgba(15,23,42"],
+      html[data-qltc-theme="rose"] #qltc-asset-sync-panel [style*="rgba(15,23,42"],
+      html[data-qltc-theme="rose"] #qltc-realized-pnl-panel [style*="rgba(15,23,42"],
+      html[data-qltc-theme="rose"] #qltc-tx-datebar [style*="rgba(30,41,59"] {
+        background: #fff1f5 !important;
+        color: #4c0519 !important;
+        border-color: #fda4af !important;
+      }
+      html[data-qltc-theme="rose"] #qltc-simple-dash [style*="color:#fde047"],
+      html[data-qltc-theme="rose"] #qltc-asset-sync-panel [style*="color:#fde047"] {
+        color: #be123c !important;
+      }
+      html[data-qltc-theme="rose"] .bg-emerald-600 {
+        background-color: #be123c !important;
       }
       html[data-qltc-theme="rose"] .text-emerald-600,
       html[data-qltc-theme="rose"] .text-teal-600 {
         color: #be123c !important;
+      }
+      html[data-qltc-theme="rose"] .border-slate-200 {
+        border-color: #fbcfe8 !important;
+      }
+      html[data-qltc-theme="rose"] input,
+      html[data-qltc-theme="rose"] select,
+      html[data-qltc-theme="rose"] textarea {
+        background-color: #ffffff !important;
+        color: #4c0519 !important;
+        border-color: #fda4af !important;
+      }
+      html[data-qltc-theme="rose"] .text-slate-400,
+      html[data-qltc-theme="rose"] .text-slate-500 {
+        color: #881337 !important;
+      }
+      html[data-qltc-theme="rose"] #qltc-theme-panel {
+        background: #ffffff !important; color: #4c0519 !important; border-color: #f43f5e !important;
+      }
+
+
+      /* ===== V70 AUDIT FIXES: Chống chữ mờ / trắng trên trắng ở MỌI khung inline & modal ===== */
+      html[data-qltc-theme="light"] #qltc-simple-dash,
+      html[data-qltc-theme="light"] #qltc-simple-dash .qltc-sd-card,
+      html[data-qltc-theme="light"] #qltc-simple-dash .qltc-sd-kpi,
+      html[data-qltc-theme="light"] #qltc-simple-dash .qltc-sd-box,
+      html[data-qltc-theme="light"] #qltc-simple-dash .qltc-sd-row {
+        background: #ffffff !important;
+        color: #0f172a !important;
+        border-color: #cbd5e1 !important;
+      }
+      html[data-qltc-theme="light"] #qltc-simple-dash [style*="color:#f8fafc"],
+      html[data-qltc-theme="light"] #qltc-simple-dash [style*="color: #f8fafc"],
+      html[data-qltc-theme="light"] #qltc-simple-dash [style*="color:#cbd5e1"] {
+        color: #0f172a !important;
+      }
+      html[data-qltc-theme="light"] #qltc-simple-dash [style*="background: rgba(30,41,59"],
+      html[data-qltc-theme="light"] #qltc-simple-dash [style*="background:rgba(30,41,59"] {
+        background: #f1f5f9 !important;
+        color: #0f172a !important;
+        border-color: #cbd5e1 !important;
+      }
+      html[data-qltc-theme="light"] #qltc-reconcile-modal > div {
+        background: #ffffff !important;
+        color: #0f172a !important;
+        border-color: #cbd5e1 !important;
+      }
+      html[data-qltc-theme="light"] #qltc-reconcile-modal input,
+      html[data-qltc-theme="light"] #qltc-reconcile-modal select {
+        background: #f8fafc !important;
+        color: #0f172a !important;
+        border-color: #94a3b8 !important;
+      }
+      html[data-qltc-theme="light"] #qltc-reconcile-modal #qsm-preview,
+      html[data-qltc-theme="light"] #qltc-reconcile-modal #qrm-diff-box {
+        background: #f1f5f9 !important;
+        color: #0f172a !important;
+        border-color: #cbd5e1 !important;
+      }
+      html[data-qltc-theme="light"] #qltc-reconcile-modal button#qsm-cancel,
+      html[data-qltc-theme="light"] #qltc-reconcile-modal button#qsm-close {
+        color: #334155 !important;
+      }
+
+      html[data-qltc-theme="rose"] #qltc-simple-dash,
+      html[data-qltc-theme="rose"] #qltc-simple-dash .qltc-sd-card,
+      html[data-qltc-theme="rose"] #qltc-simple-dash .qltc-sd-kpi,
+      html[data-qltc-theme="rose"] #qltc-simple-dash .qltc-sd-box,
+      html[data-qltc-theme="rose"] #qltc-simple-dash .qltc-sd-row {
+        background: #ffffff !important;
+        color: #4c0519 !important;
+        border-color: #fda4af !important;
+      }
+      html[data-qltc-theme="rose"] #qltc-simple-dash [style*="color:#f8fafc"],
+      html[data-qltc-theme="rose"] #qltc-simple-dash [style*="color: #f8fafc"],
+      html[data-qltc-theme="rose"] #qltc-simple-dash [style*="color:#cbd5e1"] {
+        color: #4c0519 !important;
+      }
+      html[data-qltc-theme="rose"] #qltc-simple-dash [style*="background: rgba(30,41,59"],
+      html[data-qltc-theme="rose"] #qltc-simple-dash [style*="background:rgba(30,41,59"] {
+        background: #ffe4e6 !important;
+        color: #4c0519 !important;
+        border-color: #fda4af !important;
+      }
+      html[data-qltc-theme="rose"] #qltc-reconcile-modal > div {
+        background: #ffffff !important;
+        color: #4c0519 !important;
+        border-color: #fda4af !important;
+      }
+      html[data-qltc-theme="rose"] #qltc-reconcile-modal input,
+      html[data-qltc-theme="rose"] #qltc-reconcile-modal select {
+        background: #fff1f5 !important;
+        color: #4c0519 !important;
+        border-color: #fb7185 !important;
+      }
+      html[data-qltc-theme="rose"] #qltc-reconcile-modal #qsm-preview,
+      html[data-qltc-theme="rose"] #qltc-reconcile-modal #qrm-diff-box {
+        background: #ffe4e6 !important;
+        color: #4c0519 !important;
+        border-color: #fda4af !important;
+      }
+      html[data-qltc-theme="rose"] #qltc-reconcile-modal button#qsm-cancel,
+      html[data-qltc-theme="rose"] #qltc-reconcile-modal button#qsm-close {
+        color: #881337 !important;
+      }
+      /* Giữ tương phản rõ cho nút Đầy đủ/Rút gọn trong header Thêm tiền vào / Bớt tiền ra */
+      html[data-qltc-theme="light"] #qltc-sd-toggle-in,
+      html[data-qltc-theme="light"] #qltc-sd-toggle-out,
+      html[data-qltc-theme="rose"] #qltc-sd-toggle-in,
+      html[data-qltc-theme="rose"] #qltc-sd-toggle-out {
+        background: rgba(15,23,42,0.82) !important;
+        color: #ffffff !important;
       }
 
       /* Ẩn/hiện module */
@@ -89,7 +381,7 @@
       html[data-hide-jar365="1"] #view-jar365,
       html[data-hide-jar365="1"] [onclick*="jar365"] { display: none !important; }
 
-      /* Backdrop mờ sạch phía sau hộp chọn giao diện */
+      /* Backdrop modal chọn giao diện */
       #qltc-theme-backdrop {
         position: fixed; top: 0; left: 0; right: 0; bottom: 0;
         width: 100vw; height: 100vh; height: 100dvh;
@@ -108,47 +400,44 @@
         overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior-y: contain;
         padding: 18px; padding-bottom: max(18px, env(safe-area-inset-bottom));
         border-radius: 18px; box-sizing: border-box;
-        background: #0b1622 !important; color: #f8fafc !important;
-        border: 1px solid #334155 !important;
+        border: 1.5px solid #334155 !important;
         box-shadow: 0 24px 64px rgba(0,0,0,0.65);
-      }
-      html[data-qltc-theme="light"] #qltc-theme-panel {
-        background: #ffffff !important; color: #0f172a !important; border-color: #cbd5e1 !important;
-      }
-      html[data-qltc-theme="rose"] #qltc-theme-panel {
-        background: #ffffff !important; color: #4c0519 !important; border-color: #f9a8d4 !important;
       }
       .qltc-sec-lbl {
         font-size: 11px; font-weight: 800; text-transform: uppercase;
-        letter-spacing: 0.05em; opacity: 0.75; margin: 14px 0 6px;
+        letter-spacing: 0.05em; opacity: 0.85; margin: 14px 0 6px;
       }
       .qltc-theme-opt {
         display: flex; align-items: center; gap: 10px; width: 100%;
         padding: 9px 11px; border-radius: 12px;
-        border: 1.5px solid rgba(148,163,184,0.3);
+        border: 1.5px solid rgba(148,163,184,0.35);
         background: rgba(148,163,184,0.08); color: inherit;
         cursor: pointer; text-align: left; margin-top: 6px;
       }
       .qltc-theme-opt.active {
-        border-color: #14b8a6;
-        background: rgba(20,184,166,0.18);
+        border-color: #22d3ee;
+        background: rgba(34,211,238,0.18);
       }
       html[data-qltc-theme="rose"] .qltc-theme-opt.active {
-        border-color: #e11d48;
-        background: rgba(244,114,182,0.18);
+        border-color: #be123c;
+        background: rgba(244,114,182,0.22);
+      }
+      html[data-qltc-theme="light"] .qltc-theme-opt.active {
+        border-color: #0f766e;
+        background: rgba(15,118,110,0.14);
       }
       .qltc-swatch {
-        width: 28px; height: 28px; border-radius: 8px; flex-shrink: 0;
-        border: 1px solid rgba(148,163,184,0.4);
+        width: 30px; height: 30px; border-radius: 9px; flex-shrink: 0;
+        border: 1.5px solid rgba(255,255,255,0.35);
       }
       .qltc-chip-row { display: flex; gap: 6px; }
       .qltc-mini-chip {
         flex: 1; padding: 6px 10px; border-radius: 10px; font-size: 12px; font-weight: 700;
-        border: 1px solid rgba(148,163,184,0.35); background: transparent;
+        border: 1px solid rgba(148,163,184,0.4); background: transparent;
         color: inherit; cursor: pointer;
       }
       .qltc-mini-chip.active { background: #0d9488; color: #fff; border-color: transparent; }
-      html[data-qltc-theme="rose"] .qltc-mini-chip.active { background: #e11d48; }
+      html[data-qltc-theme="rose"] .qltc-mini-chip.active { background: #be123c; }
       .qltc-toggle-row {
         display: flex; align-items: center; justify-content: space-between;
         font-size: 13px; padding: 6px 0; cursor: pointer;
@@ -183,6 +472,10 @@
     }
 
     syncActiveUI();
+    // Vẽ lại toàn bộ biểu đồ ngay lập tức để màu chữ trục, chú thích & lưới khớp giao diện mới
+    if (typeof window.renderAll === 'function') {
+      try { window.renderAll(); } catch (_) {}
+    }
 
     if (persistRemote && window.SUPABASE_ADAPTER && window.SUPABASE_ADAPTER.enabled && window.SUPABASE_ADAPTER.getUser()) {
       window.SUPABASE_ADAPTER.handleAction('updateSettings', {
