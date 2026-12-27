@@ -3686,6 +3686,7 @@
 
       // Category budgets grid
       const periodKey = getSelectedMonthKey();
+      const curM = (!isNaN(parseInt(periodKey, 10))) ? parseInt(periodKey, 10) : (new Date().getMonth() + 1);
       const monthTx = getFilteredByPeriod(periodKey === 'ALL' ? String(new Date().getMonth() + 1) : periodKey);
       window._expandCatBudgets = Boolean(window._expandCatBudgets);
       window._expandBudget12m = Boolean(window._expandBudget12m);
@@ -3831,7 +3832,6 @@
 
       // 12M Summary (default compact: current/selected month only)
       const series = build12MonthSeries();
-      const curM = (!isNaN(parseInt(periodKey, 10))) ? parseInt(periodKey, 10) : (new Date().getMonth() + 1);
       const showSeries = window._expandBudget12m ? series : series.filter((m) => m.month === curM);
       const btn12m = document.getElementById('btn-toggle-budget-12m');
       if (btn12m) btn12m.textContent = window._expandBudget12m ? 'Thu gọn ▴' : 'Đầy đủ (T1–T12) ▾';
@@ -6978,6 +6978,74 @@
         navigator.serviceWorker.register('./sw.js').catch(() => {});
       });
     }
+  </script>
+
+  <script id="qltc-vnd-live-format">
+    (function () {
+      const MONEY_IDS = new Set([
+        'wiz-goal', 'wiz-side-goal',
+        'tx-amount', 'b-goal-year', 'b-goal-side',
+        'rec-amount', 'debt-amount', 'sim-monthly-add',
+        'new-asset-initial', 'new-asset-market',
+        's-goal', 's-side-goal',
+        'qe-goal', 'qe-side-goal', 'qe-tx-amount',
+        'tr-amount', 'misa-gross-salary', 'misa-loan-principal',
+        'qrm-real', 'qtm-amt', 'qsm-cost', 'qsm-proceeds'
+      ]);
+      const MONEY_ATTRS = [
+        'data-inline-amount',
+        'data-cat-budget-inp',
+        'data-direct-ast-init',
+        'data-direct-ast-mkt',
+        'data-qe-ast-init',
+        'data-qe-ast-mkt'
+      ];
+      function isMoneyInput(el) {
+        if (!el || el.tagName !== 'INPUT') return false;
+        const type = (el.type || 'text').toLowerCase();
+        if (type !== 'text' && type !== 'tel') return false;
+        if (el.id && MONEY_IDS.has(el.id)) return true;
+        for (let i = 0; i < MONEY_ATTRS.length; i++) {
+          if (el.hasAttribute(MONEY_ATTRS[i])) return true;
+        }
+        return false;
+      }
+      function formatDigitsVN(raw) {
+        const digits = String(raw || '').replace(/\D/g, '');
+        if (!digits) return '';
+        const cleaned = digits.replace(/^0+(?=\d)/, '');
+        return cleaned.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+      }
+      function applyFormat(el) {
+        const oldVal = el.value;
+        const selStart = (typeof el.selectionStart === 'number') ? el.selectionStart : oldVal.length;
+        const digitsBefore = oldVal.slice(0, selStart).replace(/\D/g, '').length;
+        const formatted = formatDigitsVN(oldVal);
+        if (formatted === oldVal) return;
+        el.value = formatted;
+        if (typeof el.setSelectionRange === 'function') {
+          let newPos = 0;
+          let seen = 0;
+          while (newPos < formatted.length && seen < digitsBefore) {
+            if (/\d/.test(formatted[newPos])) seen++;
+            newPos++;
+          }
+          if (digitsBefore === 0) newPos = 0;
+          try { el.setSelectionRange(newPos, newPos); } catch (_) {}
+        }
+      }
+      document.addEventListener('focusin', function (e) {
+        const el = e.target;
+        if (!isMoneyInput(el)) return;
+        if (!el.getAttribute('inputmode')) el.setAttribute('inputmode', 'numeric');
+        if (el.value) applyFormat(el);
+      }, true);
+      document.addEventListener('input', function (e) {
+        const el = e.target;
+        if (!isMoneyInput(el)) return;
+        applyFormat(el);
+      }, true);
+    })();
   </script>
 </body>
 </html>
