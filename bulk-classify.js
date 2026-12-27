@@ -93,6 +93,205 @@
     };
   }
 
+
+  // --- v80: Ghi nhớ quy tắc tự phân loại giao dịch ---
+  const RULES_KEY = 'qltc_cat_rules_v1';
+  let rememberChecked = true;
+  let applyingAuto = false;
+
+  function readRules() {
+    let local = [];
+    try { local = JSON.parse(localStorage.getItem(RULES_KEY) || '[]'); } catch (_) { local = []; }
+    if (!Array.isArray(local)) local = [];
+    const remote = (window.appState && window.appState.settings && Array.isArray(window.appState.settings.categoryRules))
+      ? window.appState.settings.categoryRules
+      : [];
+    const map = new Map();
+    for (const r of [...remote, ...local]) {
+      if (!r || !r.keyword || !r.category) continue;
+      const kw = normVi(r.keyword);
+      if (kw.length < 3) continue;
+      map.set(kw, { keyword: kw, type: r.type === 'income' ? 'income' : 'expense', category: r.category, createdAt: r.createdAt || '' });
+    }
+    return Array.from(map.values());
+  }
+
+  function saveRules(rules) {
+    try { localStorage.setItem(RULES_KEY, JSON.stringify(rules.slice(-200))); } catch (_) {}
+    if (window.appState && window.appState.settings) {
+      window.appState.settings.categoryRules = rules;
+    }
+    if (window.SUPABASE_ADAPTER && window.SUPABASE_ADAPTER.enabled && window.SUPABASE_ADAPTER.getUser && window.SUPABASE_ADAPTER.getUser()) {
+      try {
+        window.SUPABASE_ADAPTER.handleAction('updateSettings', { settings: { categoryRules: rules } }).catch(() => {});
+      } catch (_) {}
+    }
+    renderRulesSettingsBtn();
+  }
+
+  function extractKeyword(note) {
+    let s = normVi(note);
+    // Remove long transaction reference numbers (6+ digits) so rules match repeated payments
+    s = s.replace(/\b\d{6,}\b/g, ' ').replace(/\s+/g, ' ').trim();
+    if (s.length > 60) s = s.slice(0, 60).trim();
+    return s;
+  }
+
+  function learnRulesFromTxs(txList, typeKey, catVal) {
+    const rules = readRules();
+    const map = new Map(rules.map((r) => [normVi(r.keyword), r]));
+    let added = 0;
+    for (const tx of txList) {
+      const kw = extractKeyword(tx.note || '');
+      if (kw.length < 3) continue;
+      if (!map.has(kw) || map.get(kw).category !== catVal || map.get(kw).type !== typeKey) {
+        map.set(kw, { keyword: kw, type: typeKey, category: catVal, createdAt: new Date().toLocaleDateString('vi-VN') });
+        added++;
+      }
+    }
+    if (added > 0) saveRules(Array.from(map.values()));
+    return added;
+  }
+
+  async function autoApplyRules() {
+    if (applyingAuto || !window.appState || !Array.isArray(window.appState.transactions)) return 0;
+    const rules = readRules();
+    if (!rules.length) return 0;
+    applyingAuto = true;
+    const matched = [];
+    for (const tx of window.appState.transactions) {
+      if (!isUnclass(tx)) continue;
+      const n = normVi(tx.note || '');
+      if (!n) continue;
+      const hit = rules.find((r) => n.includes(r.keyword));
+      if (hit) {
+        tx.type = hit.type;
+        tx.category = hit.category;
+        matched.push(tx);
+      }
+    }
+    if (matched.length > 0) {
+      if (typeof window.saveAppState === 'function') window.saveAppState();
+      if (typeof window.postGasAction === 'function') {
+        for (const tx of matched) {
+          try { window.postGasAction('updateTransaction', { transaction: tx }, false); } catch (_) {}
+        }
+      }
+      notify(`Đã tự phân loại ${matched.length} giao dịch theo quy tắc đã nhớ!`, 'success');
+      if (typeof window.renderAll === 'function') {
+        setTimeout(() => { try { window.renderAll(); } catch (_) {} }, 30);
+      }
+    }
+    applyingAuto = false;
+    return matched.length;
+  }
+
+  function openRulesModal() {
+    const old = document.getElementById('qltc-rules-modal');
+    if (old) old.remove();
+    const overlay = document.createElement('div');
+    overlay.id = 'qltc-rules-modal';
+    overlay.style.cssText = 'position:fixed;inset:0;z-index:10055;background:rgba(2,6,23,0.65);display:flex;align-items:center;justify-content:center;padding:14px;';
+    const isDark = document.documentElement.classList.contains('dark');
+    const bg = isDark ? '#0f172a' : '#ffffff';
+    const fg = isDark ? '#f1f5f9' : '#0f172a';
+    const bd = isDark ? '#334155' : '#cbd5e1';
+    const rules = readRules();
+    const cats = getCategoryOptions();
+
+    const card = document.createElement('div');
+    card.style.cssText = `width:100%;max-width:440px;max-height:82vh;overflow:auto;border-radius:18px;padding:16px;background:${bg};color:${fg};border:1px solid ${bd};box-shadow:0 20px 50px rgba(0,0,0,0.4);font-size:13px;`;
+    card.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;">
+        <div style="font-weight:800;font-size:15px;">🧠 Quy tắc tự phân loại (${rules.length})</div>
+        <button type="button" id="qr-close" style="border:0;background:transparent;color:inherit;font-size:18px;cursor:pointer;">✕</button>
+      </div>
+      <div style="font-size:11.5px;opacity:0.8;margin-bottom:10px;">Giao dịch mới có nội dung chứa <b>từ khóa</b> dưới đây sẽ tự được gán đúng danh mục, không báo lại là Chưa phân loại nữa.</div>
+      <div style="display:grid;gap:6px;margin-bottom:12px;padding:10px;border-radius:12px;border:1px solid ${bd};">
+        <input id="qr-kw" type="text" placeholder="Từ khóa nội dung (VD: money pot, netflix...)" style="padding:8px 10px;border-radius:10px;border:1px solid ${bd};background:${isDark ? '#1e293b' : '#f8fafc'};color:${fg};font-size:12.5px;" />
+        <div style="display:flex;gap:6px;">
+          <select id="qr-type" style="padding:7px;border-radius:10px;border:1px solid ${bd};background:${isDark ? '#1e293b' : '#f8fafc'};color:${fg};font-size:12px;">
+            <option value="expense">Chi</option>
+            <option value="income">Thu</option>
+          </select>
+          <select id="qr-cat" style="flex:1;padding:7px;border-radius:10px;border:1px solid ${bd};background:${isDark ? '#1e293b' : '#f8fafc'};color:${fg};font-size:12px;"></select>
+          <button type="button" id="qr-add" style="border:0;border-radius:10px;padding:7px 12px;background:#0f766e;color:#fff;font-weight:700;font-size:12px;cursor:pointer;">+ Thêm</button>
+        </div>
+      </div>
+      <div id="qr-list" style="display:grid;gap:6px;"></div>
+    `;
+
+    const typeSel = card.querySelector('#qr-type');
+    const catSel = card.querySelector('#qr-cat');
+    const fillCats = () => {
+      const arr = typeSel.value === 'income' ? cats.inc : cats.exp;
+      catSel.innerHTML = arr.map((c) => `<option value="${escHtml(c)}">${escHtml(c)}</option>`).join('');
+    };
+    fillCats();
+    typeSel.addEventListener('change', fillCats);
+
+    const drawList = () => {
+      const cur = readRules();
+      card.querySelector('#qr-list').innerHTML = cur.length ? cur.map((r, i) => `
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:10px;border:1px solid ${bd};">
+          <div style="min-width:0;">
+            <div style="font-weight:700;word-break:break-word;">“${escHtml(r.keyword)}”</div>
+            <div style="font-size:11px;opacity:0.8;">${r.type === 'income' ? 'Thu' : 'Chi'} → <b>${escHtml(r.category)}</b></div>
+          </div>
+          <button type="button" data-qr-del="${i}" style="border:0;border-radius:8px;padding:5px 9px;background:#e11d48;color:#fff;font-size:11px;font-weight:700;cursor:pointer;shrink:0;">Xóa</button>
+        </div>
+      `).join('') : '<div style="text-align:center;opacity:0.7;font-size:12px;padding:12px;">Chưa có quy tắc nào được ghi nhớ.</div>';
+      card.querySelectorAll('[data-qr-del]').forEach((btn) => btn.addEventListener('click', () => {
+        const idx = Number(btn.dataset.qrDel);
+        const list = readRules();
+        list.splice(idx, 1);
+        saveRules(list);
+        drawList();
+        renderBars();
+      }));
+    };
+    drawList();
+
+    card.querySelector('#qr-add').addEventListener('click', () => {
+      const kw = extractKeyword(card.querySelector('#qr-kw').value);
+      if (kw.length < 3) return notify('Từ khóa cần ít nhất 3 ký tự.', 'warn');
+      const list = readRules().filter((r) => normVi(r.keyword) !== kw);
+      list.unshift({ keyword: kw, type: typeSel.value, category: catSel.value, createdAt: new Date().toLocaleDateString('vi-VN') });
+      saveRules(list);
+      card.querySelector('#qr-kw').value = '';
+      drawList();
+      autoApplyRules();
+      renderBars();
+    });
+
+    card.querySelector('#qr-close').addEventListener('click', () => overlay.remove());
+    overlay.addEventListener('click', (e) => { if (e.target === overlay) overlay.remove(); });
+    overlay.appendChild(card);
+    document.body.appendChild(overlay);
+  }
+
+  function renderRulesSettingsBtn() {
+    const view = document.getElementById('view-assets');
+    if (!view) return;
+    let bar = document.getElementById('qltc-rules-settings-card');
+    const isDark = document.documentElement.classList.contains('dark');
+    if (!bar) {
+      bar = document.createElement('div');
+      bar.id = 'qltc-rules-settings-card';
+      bar.style.cssText = 'border-radius:16px;padding:12px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12.5px;';
+      view.appendChild(bar);
+    }
+    bar.style.background = isDark ? 'rgba(15,23,42,0.9)' : '#ffffff';
+    bar.style.color = isDark ? '#f1f5f9' : '#0f172a';
+    bar.style.border = `1px solid ${isDark ? 'rgba(148,163,184,0.28)' : '#cbd5e1'}`;
+    const cnt = readRules().length;
+    bar.innerHTML = `
+      <div><b>🧠 Quy tắc tự phân loại</b><div style="font-size:11px;opacity:0.75;">Tự gán danh mục cho giao dịch lặp lại (${cnt} quy tắc)</div></div>
+      <button type="button" id="qltc-open-rules-btn" style="border:0;border-radius:10px;padding:8px 12px;background:#0f766e;color:#fff;font-weight:700;font-size:12px;cursor:pointer;white-space:nowrap;">Quản lý</button>
+    `;
+    bar.querySelector('#qltc-open-rules-btn').addEventListener('click', openRulesModal);
+  }
+
   async function applyBulk(typeKey, catVal) {
     const set = typeKey === 'income' ? selectedInc : selectedExp;
     if (!set.size) {
@@ -121,7 +320,11 @@
         try { await window.postGasAction('updateTransaction', { transaction: tx }, false); } catch (_) {}
       }
     }
-    notify(`Đã phân loại ${updated.length} khoản ${typeKey === 'income' ? 'Thu' : 'Chi'} → ${catVal}!`, 'success');
+    let learned = 0;
+    if (rememberChecked && updated.length) {
+      learned = learnRulesFromTxs(updated, typeKey, catVal);
+    }
+    notify(`Đã phân loại ${updated.length} khoản ${typeKey === 'income' ? 'Thu' : 'Chi'} → ${catVal}${learned > 0 ? ` (đã nhớ ${learned} quy tắc mới)` : ''}!`, 'success');
     renderBars();
   }
 
@@ -245,6 +448,26 @@
       });
     }
 
+    // Thanh ghi nhớ quy tắc cho lần sau
+    let rBar = document.getElementById('qltc-bulk-remember-bar');
+    if (wrap && !rBar) {
+      rBar = document.createElement('div');
+      rBar.id = 'qltc-bulk-remember-bar';
+      rBar.style.cssText = 'grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:7px 10px;border-radius:10px;background:rgba(15,118,110,0.14);border:1px solid rgba(16,185,129,0.35);font-size:12px;';
+      wrap.appendChild(rBar);
+    }
+    if (rBar) {
+      const cnt = readRules().length;
+      rBar.innerHTML = `
+        <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-weight:600;">
+          <input type="checkbox" id="qltc-remember-chk" ${rememberChecked ? 'checked' : ''} style="width:16px;height:16px;accent-color:#10b981;" />
+          <span>Ghi nhớ cho lần sau (tự phân loại nếu gặp lại)</span>
+        </label>
+        <button type="button" id="qltc-bulk-rules-btn" style="border:0;border-radius:8px;padding:5px 10px;background:#0f766e;color:#fff;font-size:11.5px;font-weight:700;cursor:pointer;">Quy tắc (${cnt})</button>
+      `;
+      rBar.querySelector('#qltc-remember-chk').addEventListener('change', (e) => { rememberChecked = Boolean(e.target.checked); });
+      rBar.querySelector('#qltc-bulk-rules-btn').addEventListener('click', openRulesModal);
+    }
     injectCheckboxes();
   }
 
@@ -322,9 +545,21 @@
 
   function init() {
     hook();
-    setTimeout(() => { hook(); renderBars(); }, 900);
-    setTimeout(renderBars, 1800);
+    setTimeout(() => { hook(); autoApplyRules(); renderBars(); renderRulesSettingsBtn(); }, 900);
+    setTimeout(() => { autoApplyRules(); renderBars(); renderRulesSettingsBtn(); }, 2000);
+    if (typeof window.renderAll === 'function' && !window.renderAll.__rulesWrapped) {
+      const origRA = window.renderAll;
+      const wrappedRA = function (...args) {
+        const r = origRA.apply(this, args);
+        setTimeout(() => { autoApplyRules(); renderRulesSettingsBtn(); }, 80);
+        return r;
+      };
+      wrappedRA.__rulesWrapped = true;
+      window.renderAll = wrappedRA;
+    }
   }
+
+  window.TC_CAT_RULES = { readRules, autoApplyRules, openRulesModal };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
