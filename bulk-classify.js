@@ -186,79 +186,214 @@
     return matched.length;
   }
 
+  function openQuickRememberModal(tx) {
+    if (!tx) return;
+    const old = document.getElementById('qltc-quick-remember-modal');
+    if (old) old.remove();
+    const isDark = document.documentElement.classList.contains('dark');
+    const bg = isDark ? '#0f172a' : '#ffffff';
+    const fg = isDark ? '#f1f5f9' : '#0f172a';
+    const bd = isDark ? '#334155' : '#cbd5e1';
+    const inpBg = isDark ? '#1e293b' : '#f8fafc';
+    const cats = getCategoryOptions();
+    const initType = tx.type === 'income' ? 'income' : 'expense';
+    const kwInit = extractKeyword(tx.note || '') || normVi(tx.account || '');
+
+    const overlay = document.createElement('div');
+    overlay.id = 'qltc-quick-remember-modal';
+    overlay.style.cssText = 'position:fixed;inset:0;z-index:10060;background:rgba(2,6,23,0.68);display:flex;align-items:center;justify-content:center;padding:14px;box-sizing:border-box;';
+    const card = document.createElement('div');
+    card.style.cssText = `width:100%;max-width:400px;box-sizing:border-box;border-radius:18px;padding:16px;background:${bg};color:${fg};border:1px solid ${bd};box-shadow:0 20px 50px rgba(0,0,0,0.45);font-size:13px;`;
+    card.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
+        <div style="font-weight:800;font-size:14.5px;">🧠 Ghi nhớ phân loại cho giao dịch này</div>
+        <button type="button" id="qqr-close" style="border:0;background:transparent;color:inherit;font-size:18px;cursor:pointer;padding:2px 6px;">✕</button>
+      </div>
+      <div style="font-size:11.5px;opacity:0.8;margin-bottom:10px;">
+        Lần sau hễ có giao dịch mới chứa từ khóa dưới đây, app sẽ tự gán đúng danh mục — không báo <b>Chưa phân loại</b> nữa.
+      </div>
+      <div style="display:grid;gap:8px;">
+        <div>
+          <div style="font-size:11px;font-weight:700;opacity:0.8;margin-bottom:3px;">Từ khóa nhận diện (có thể rút gọn cho dễ khớp):</div>
+          <input id="qqr-kw" type="text" value="${escHtml(kwInit)}" placeholder="VD: money pot, netflix..." style="width:100%;box-sizing:border-box;padding:9px 10px;border-radius:10px;border:1px solid ${bd};background:${inpBg};color:${fg};font-size:13px;" />
+        </div>
+        <div style="display:grid;grid-template-columns:90px minmax(0,1fr);gap:8px;">
+          <select id="qqr-type" style="width:100%;box-sizing:border-box;padding:9px 8px;border-radius:10px;border:1px solid ${bd};background:${inpBg};color:${fg};font-size:13px;">
+            <option value="expense" ${initType === 'expense' ? 'selected' : ''}>Chi</option>
+            <option value="income" ${initType === 'income' ? 'selected' : ''}>Thu</option>
+          </select>
+          <select id="qqr-cat" style="width:100%;min-width:0;box-sizing:border-box;padding:9px 8px;border-radius:10px;border:1px solid ${bd};background:${inpBg};color:${fg};font-size:13px;"></select>
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:4px;">
+          <button type="button" id="qqr-cancel" style="border:0;border-radius:10px;padding:9px 14px;background:rgba(148,163,184,0.22);color:inherit;font-weight:700;font-size:12.5px;cursor:pointer;">Hủy</button>
+          <button type="button" id="qqr-save" style="border:0;border-radius:10px;padding:9px 14px;background:#0f766e;color:#fff;font-weight:800;font-size:12.5px;cursor:pointer;">Lưu & phân loại</button>
+        </div>
+      </div>
+    `;
+    const typeSel = card.querySelector('#qqr-type');
+    const catSel = card.querySelector('#qqr-cat');
+    const fillCats = () => {
+      const arr = typeSel.value === 'income' ? cats.inc : cats.exp;
+      catSel.innerHTML = arr.map((c) => `<option value="${escHtml(c)}">${escHtml(c)}</option>`).join('');
+      if (tx.category && arr.includes(tx.category)) catSel.value = tx.category;
+    };
+    fillCats();
+    typeSel.addEventListener('change', fillCats);
+
+    card.querySelector('#qqr-save').addEventListener('click', async () => {
+      const kw = extractKeyword(card.querySelector('#qqr-kw').value);
+      if (kw.length < 3) return notify('Từ khóa cần ít nhất 3 ký tự.', 'warn');
+      const tp = typeSel.value === 'income' ? 'income' : 'expense';
+      const ct = catSel.value;
+      if (!ct) return notify('Hãy chọn danh mục.', 'warn');
+
+      // 1. Save rule
+      const list = readRules().filter((r) => normVi(r.keyword) !== kw);
+      list.unshift({ keyword: kw, type: tp, category: ct, createdAt: new Date().toLocaleDateString('vi-VN') });
+      saveRules(list);
+
+      // 2. Apply to current tx immediately
+      tx.type = tp;
+      tx.category = ct;
+      if (typeof window.saveAppState === 'function') window.saveAppState();
+      if (typeof window.postGasAction === 'function') {
+        try { window.postGasAction('updateTransaction', { transaction: tx }, false); } catch (_) {}
+      }
+
+      // 3. Also auto-apply to any other matching unclassified txs
+      overlay.remove();
+      const extra = await autoApplyRules();
+      if (typeof window.renderAll === 'function') window.renderAll();
+      renderBars();
+      notify(`Đã ghi nhớ “${kw}” → ${ct}${extra > 0 ? ` (+tự phân loại thêm ${extra} GD)` : ''}!`, 'success');
+    });
+
+    card.querySelector('#qqr-close').addEventListener('click', () => overlay.remove());
+    card.querySelector('#qqr-cancel').addEventListener('click', () => overlay.remove());
+    overlay.addEventListener('click', (e) => { if (e.target === overlay) overlay.remove(); });
+    overlay.appendChild(card);
+    document.body.appendChild(overlay);
+  }
+
   function openRulesModal() {
     const old = document.getElementById('qltc-rules-modal');
     if (old) old.remove();
     const overlay = document.createElement('div');
     overlay.id = 'qltc-rules-modal';
-    overlay.style.cssText = 'position:fixed;inset:0;z-index:10055;background:rgba(2,6,23,0.65);display:flex;align-items:center;justify-content:center;padding:14px;';
+    overlay.style.cssText = 'position:fixed;inset:0;z-index:10055;background:rgba(2,6,23,0.68);display:flex;align-items:center;justify-content:center;padding:14px;box-sizing:border-box;';
     const isDark = document.documentElement.classList.contains('dark');
     const bg = isDark ? '#0f172a' : '#ffffff';
     const fg = isDark ? '#f1f5f9' : '#0f172a';
     const bd = isDark ? '#334155' : '#cbd5e1';
-    const rules = readRules();
+    const inpBg = isDark ? '#1e293b' : '#f8fafc';
     const cats = getCategoryOptions();
+    let editIdx = -1;
 
     const card = document.createElement('div');
-    card.style.cssText = `width:100%;max-width:440px;max-height:82vh;overflow:auto;border-radius:18px;padding:16px;background:${bg};color:${fg};border:1px solid ${bd};box-shadow:0 20px 50px rgba(0,0,0,0.4);font-size:13px;`;
+    card.style.cssText = `width:100%;max-width:440px;max-height:84vh;overflow:auto;box-sizing:border-box;border-radius:18px;padding:16px;background:${bg};color:${fg};border:1px solid ${bd};box-shadow:0 20px 50px rgba(0,0,0,0.45);font-size:13px;`;
     card.innerHTML = `
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;">
-        <div style="font-weight:800;font-size:15px;">🧠 Quy tắc tự phân loại (${rules.length})</div>
-        <button type="button" id="qr-close" style="border:0;background:transparent;color:inherit;font-size:18px;cursor:pointer;">✕</button>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
+        <div id="qr-title" style="font-weight:800;font-size:15px;">🧠 Quy tắc đã ghi nhớ</div>
+        <button type="button" id="qr-close" style="border:0;background:transparent;color:inherit;font-size:18px;cursor:pointer;padding:2px 6px;">✕</button>
       </div>
-      <div style="font-size:11.5px;opacity:0.8;margin-bottom:10px;">Giao dịch mới có nội dung chứa <b>từ khóa</b> dưới đây sẽ tự được gán đúng danh mục, không báo lại là Chưa phân loại nữa.</div>
-      <div style="display:grid;gap:6px;margin-bottom:12px;padding:10px;border-radius:12px;border:1px solid ${bd};">
-        <input id="qr-kw" type="text" placeholder="Từ khóa nội dung (VD: money pot, netflix...)" style="padding:8px 10px;border-radius:10px;border:1px solid ${bd};background:${isDark ? '#1e293b' : '#f8fafc'};color:${fg};font-size:12.5px;" />
-        <div style="display:flex;gap:6px;">
-          <select id="qr-type" style="padding:7px;border-radius:10px;border:1px solid ${bd};background:${isDark ? '#1e293b' : '#f8fafc'};color:${fg};font-size:12px;">
+      <div style="font-size:11.5px;opacity:0.8;margin-bottom:10px;">Nơi quản lý, <b>sửa đổi</b> hoặc <b>xóa</b> các quy tắc bạn đã bấm ghi nhớ trực tiếp trên giao dịch Chưa phân loại.</div>
+      <div style="display:grid;gap:8px;margin-bottom:12px;padding:10px;border-radius:12px;border:1px solid ${bd};box-sizing:border-box;">
+        <input id="qr-kw" type="text" placeholder="Từ khóa nội dung (VD: money pot, netflix...)" style="width:100%;box-sizing:border-box;padding:8px 10px;border-radius:10px;border:1px solid ${bd};background:${inpBg};color:${fg};font-size:12.5px;" />
+        <div style="display:grid;grid-template-columns:76px minmax(0,1fr);gap:6px;">
+          <select id="qr-type" style="width:100%;box-sizing:border-box;padding:8px 6px;border-radius:10px;border:1px solid ${bd};background:${inpBg};color:${fg};font-size:12px;">
             <option value="expense">Chi</option>
             <option value="income">Thu</option>
           </select>
-          <select id="qr-cat" style="flex:1;padding:7px;border-radius:10px;border:1px solid ${bd};background:${isDark ? '#1e293b' : '#f8fafc'};color:${fg};font-size:12px;"></select>
-          <button type="button" id="qr-add" style="border:0;border-radius:10px;padding:7px 12px;background:#0f766e;color:#fff;font-weight:700;font-size:12px;cursor:pointer;">+ Thêm</button>
+          <select id="qr-cat" style="width:100%;min-width:0;box-sizing:border-box;padding:8px 6px;border-radius:10px;border:1px solid ${bd};background:${inpBg};color:${fg};font-size:12px;"></select>
+        </div>
+        <div style="display:flex;gap:6px;justify-content:flex-end;">
+          <button type="button" id="qr-cancel-edit" style="display:none;border:0;border-radius:10px;padding:7px 12px;background:rgba(148,163,184,0.22);color:inherit;font-weight:700;font-size:12px;cursor:pointer;">Hủy sửa</button>
+          <button type="button" id="qr-add" style="border:0;border-radius:10px;padding:7px 14px;background:#0f766e;color:#fff;font-weight:800;font-size:12px;cursor:pointer;white-space:nowrap;">+ Thêm quy tắc</button>
         </div>
       </div>
       <div id="qr-list" style="display:grid;gap:6px;"></div>
     `;
 
+    const kwInp = card.querySelector('#qr-kw');
     const typeSel = card.querySelector('#qr-type');
     const catSel = card.querySelector('#qr-cat');
-    const fillCats = () => {
+    const addBtn = card.querySelector('#qr-add');
+    const cancelEditBtn = card.querySelector('#qr-cancel-edit');
+    const fillCats = (preferCat) => {
       const arr = typeSel.value === 'income' ? cats.inc : cats.exp;
       catSel.innerHTML = arr.map((c) => `<option value="${escHtml(c)}">${escHtml(c)}</option>`).join('');
+      if (preferCat && arr.includes(preferCat)) catSel.value = preferCat;
     };
     fillCats();
-    typeSel.addEventListener('change', fillCats);
+    typeSel.addEventListener('change', () => fillCats());
+
+    const resetForm = () => {
+      editIdx = -1;
+      kwInp.value = '';
+      addBtn.textContent = '+ Thêm quy tắc';
+      cancelEditBtn.style.display = 'none';
+    };
+    cancelEditBtn.addEventListener('click', resetForm);
 
     const drawList = () => {
       const cur = readRules();
+      card.querySelector('#qr-title').textContent = `🧠 Quy tắc đã ghi nhớ (${cur.length})`;
       card.querySelector('#qr-list').innerHTML = cur.length ? cur.map((r, i) => `
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:10px;border:1px solid ${bd};">
-          <div style="min-width:0;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:10px;border:1px solid ${bd};box-sizing:border-box;">
+          <div style="min-width:0;flex:1;">
             <div style="font-weight:700;word-break:break-word;">“${escHtml(r.keyword)}”</div>
             <div style="font-size:11px;opacity:0.8;">${r.type === 'income' ? 'Thu' : 'Chi'} → <b>${escHtml(r.category)}</b></div>
           </div>
-          <button type="button" data-qr-del="${i}" style="border:0;border-radius:8px;padding:5px 9px;background:#e11d48;color:#fff;font-size:11px;font-weight:700;cursor:pointer;shrink:0;">Xóa</button>
+          <div style="display:flex;gap:5px;flex-shrink:0;">
+            <button type="button" data-qr-edit="${i}" style="border:0;border-radius:8px;padding:5px 8px;background:rgba(14,165,233,0.22);color:${isDark ? '#7dd3fc' : '#0369a1'};font-size:11px;font-weight:700;cursor:pointer;">Sửa</button>
+            <button type="button" data-qr-del="${i}" style="border:0;border-radius:8px;padding:5px 8px;background:#e11d48;color:#fff;font-size:11px;font-weight:700;cursor:pointer;">Xóa</button>
+          </div>
         </div>
-      `).join('') : '<div style="text-align:center;opacity:0.7;font-size:12px;padding:12px;">Chưa có quy tắc nào được ghi nhớ.</div>';
+      `).join('') : '<div style="text-align:center;opacity:0.7;font-size:12px;padding:12px;">Chưa có quy tắc nào. Hãy bấm nút <b>Ghi nhớ</b> ngay trên giao dịch Chưa phân loại!</div>';
+
+      card.querySelectorAll('[data-qr-edit]').forEach((btn) => btn.addEventListener('click', () => {
+        const idx = Number(btn.dataset.qrEdit);
+        const r = readRules()[idx];
+        if (!r) return;
+        editIdx = idx;
+        kwInp.value = r.keyword;
+        typeSel.value = r.type === 'income' ? 'income' : 'expense';
+        fillCats(r.category);
+        addBtn.textContent = 'Lưu thay đổi';
+        cancelEditBtn.style.display = 'inline-block';
+        kwInp.focus();
+      }));
+
       card.querySelectorAll('[data-qr-del]').forEach((btn) => btn.addEventListener('click', () => {
         const idx = Number(btn.dataset.qrDel);
         const list = readRules();
         list.splice(idx, 1);
         saveRules(list);
+        if (editIdx === idx) resetForm();
         drawList();
         renderBars();
       }));
     };
     drawList();
 
-    card.querySelector('#qr-add').addEventListener('click', () => {
-      const kw = extractKeyword(card.querySelector('#qr-kw').value);
+    addBtn.addEventListener('click', () => {
+      const kw = extractKeyword(kwInp.value);
       if (kw.length < 3) return notify('Từ khóa cần ít nhất 3 ký tự.', 'warn');
-      const list = readRules().filter((r) => normVi(r.keyword) !== kw);
-      list.unshift({ keyword: kw, type: typeSel.value, category: catSel.value, createdAt: new Date().toLocaleDateString('vi-VN') });
+      const list = readRules();
+      if (editIdx >= 0 && editIdx < list.length) {
+        list[editIdx] = { keyword: kw, type: typeSel.value, category: catSel.value, createdAt: list[editIdx].createdAt || new Date().toLocaleDateString('vi-VN') };
+      } else {
+        const filtered = list.filter((r) => normVi(r.keyword) !== kw);
+        filtered.unshift({ keyword: kw, type: typeSel.value, category: catSel.value, createdAt: new Date().toLocaleDateString('vi-VN') });
+        saveRules(filtered);
+        resetForm();
+        drawList();
+        autoApplyRules();
+        renderBars();
+        return;
+      }
       saveRules(list);
-      card.querySelector('#qr-kw').value = '';
+      resetForm();
       drawList();
       autoApplyRules();
       renderBars();
@@ -508,11 +643,50 @@
       if (host) host.insertBefore(wrap, host.firstChild);
     };
 
+    const attachRememberBtn = (node, id, isMobile) => {
+      const oldBtn = node.querySelector('.qltc-inline-remember-btn');
+      const tx = id ? getTxById(id) : null;
+      if (!tx || !isUnclass(tx)) {
+        if (oldBtn) oldBtn.remove();
+        return;
+      }
+      if (oldBtn) return;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'qltc-inline-remember-btn';
+      btn.textContent = '🧠 Ghi nhớ';
+      btn.title = 'Ghi nhớ từ khóa giao dịch này để lần sau tự phân loại';
+      btn.style.cssText = isMobile
+        ? 'margin-top:6px;margin-left:auto;display:inline-flex;align-items:center;gap:4px;border:1px solid rgba(16,185,129,0.5);background:rgba(15,118,110,0.2);color:#34d399;border-radius:8px;padding:4px 9px;font-size:11px;font-weight:700;cursor:pointer;'
+        : 'margin-left:6px;display:inline-flex;align-items:center;gap:3px;border:1px solid rgba(16,185,129,0.5);background:rgba(15,118,110,0.2);color:#34d399;border-radius:7px;padding:3px 7px;font-size:10.5px;font-weight:700;cursor:pointer;white-space:nowrap;';
+      btn.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        openQuickRememberModal(tx);
+      });
+      const sel = node.querySelector('select[data-inline-cat]');
+      if (isMobile) {
+        if (!document.documentElement.classList.contains('dark')) {
+          btn.style.color = '#047857';
+          btn.style.background = '#ecfdf5';
+        }
+        node.appendChild(btn);
+      } else if (sel && sel.parentNode) {
+        if (!document.documentElement.classList.contains('dark')) {
+          btn.style.color = '#047857';
+          btn.style.background = '#ecfdf5';
+        }
+        sel.parentNode.appendChild(btn);
+      }
+    };
+
     const tbody = document.getElementById('tx-tbody');
     if (tbody) {
       tbody.querySelectorAll('tr').forEach((tr) => {
         const sel = tr.querySelector('select[data-inline-cat]');
-        attach(tr, sel ? sel.getAttribute('data-inline-cat') : '', false);
+        const txId = sel ? sel.getAttribute('data-inline-cat') : '';
+        attach(tr, txId, false);
+        attachRememberBtn(tr, txId, false);
       });
     }
 
@@ -520,7 +694,9 @@
     if (mob) {
       Array.from(mob.children).forEach((card) => {
         const sel = card.querySelector('select[data-inline-cat]');
-        attach(card, sel ? sel.getAttribute('data-inline-cat') : '', true);
+        const txId = sel ? sel.getAttribute('data-inline-cat') : '';
+        attach(card, txId, true);
+        attachRememberBtn(card, txId, true);
       });
     }
   }
