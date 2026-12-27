@@ -964,8 +964,10 @@
     const outListHtml = renderMiniList(d.recentOut, false);
     const sdToday = getVnTodayStr();
     const sdYest = getVnYesterdayStr();
-    const sdChip = (active) =>
-      `padding:4px 9px;border-radius:999px;border:1px solid ${active ? '#10b981' : 'rgba(148,163,184,0.3)'};background:${active ? 'rgba(16,185,129,0.2)' : 'rgba(30,41,59,0.45)'};color:${active ? '#34d399' : 'inherit'};font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap;`;
+    const isDarkNow = document.documentElement.classList.contains('dark');
+    const sdChip = (active) => isDarkNow
+      ? `padding:4px 10px;border-radius:999px;border:1px solid ${active ? '#10b981' : 'rgba(148,163,184,0.38)'};background:${active ? 'rgba(16,185,129,0.24)' : 'rgba(30,41,59,0.72)'};color:${active ? '#34d399' : '#e2e8f0'};font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap;`
+      : `padding:4px 10px;border-radius:999px;border:1px solid ${active ? '#059669' : '#cbd5e1'};background:${active ? '#d1fae5' : '#f1f5f9'};color:${active ? '#065f46' : '#1e293b'};font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap;`;
     const sdNet = d.recentInTotal - d.recentOutTotal;
 
     box.innerHTML = `
@@ -1011,7 +1013,7 @@
             <button type="button" data-qsd-d="" style="${sdChip(!sdDateFilter)}">Tất cả</button>
             <button type="button" data-qsd-d="${sdToday}" style="${sdChip(sdDateFilter === sdToday)}">Hôm nay</button>
             <button type="button" data-qsd-d="${sdYest}" style="${sdChip(sdDateFilter === sdYest)}">Hôm qua</button>
-            <input id="qltc-sd-date-input" type="date" value="${esc(sdDateFilter)}" style="padding:3px 7px;border-radius:8px;border:1px solid rgba(148,163,184,0.35);background:rgba(15,23,42,0.85);color:#f8fafc;font-size:11px;font-weight:600;" />
+            <label style="display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;opacity:0.85;">📅<input id="qltc-sd-date-input" type="date" value="${esc(sdDateFilter)}" style="padding:3px 7px;border-radius:8px;border:1px solid rgba(148,163,184,0.45);font-size:11px;font-weight:600;" /></label>
           </div>
           ${sdDateFilter ? `
             <div style="padding:7px 10px;border-radius:10px;background:rgba(56,189,248,0.1);border:1px solid rgba(56,189,248,0.28);margin-bottom:8px;font-size:11.5px;font-weight:700;display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
@@ -1023,22 +1025,22 @@
           ` : ''}
           <div class="qltc-sd-split">
             <div style="padding:8px 10px;border-radius:12px;background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.22);">
-              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin:-8px -10px 8px;padding:9px 11px;border-radius:11px 11px 0 0;background:rgba(16,185,129,0.24);border-bottom:1.5px solid rgba(110,231,183,0.48);">
+              <div class="qltc-sd-in-hdr" style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin:-8px -10px 8px;padding:9px 11px;border-radius:11px 11px 0 0;background:#047857;border-bottom:1.5px solid #10b981;">
                 <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-                  <span style="font-size:13px;font-weight:800;color:#ecfdf5;">➕ Thêm tiền vào (${d.recentInAllCount})</span>
-                  ${d.recentInAllCount > SD_MINI_LIMIT ? `<button id="qltc-sd-toggle-in" type="button" style="padding:2px 8px;border-radius:999px;border:1px solid rgba(110,231,183,0.55);background:rgba(15,23,42,0.45);color:#ecfdf5;font-size:10.5px;font-weight:700;cursor:pointer;white-space:nowrap;">${sdExpandIn ? 'Rút gọn ▴' : 'Đầy đủ ▾'}</button>` : ''}
+                  <span class="qltc-sd-in-lbl" style="font-size:13px;font-weight:800;color:#ffffff;">➕ Thêm tiền vào (${d.recentInAllCount})</span>
+                  ${d.recentInAllCount > SD_MINI_LIMIT ? `<button id="qltc-sd-toggle-in" type="button" style="padding:2px 8px;border-radius:999px;border:1px solid rgba(255,255,255,0.65);background:rgba(0,0,0,0.28);color:#ffffff;font-size:10.5px;font-weight:700;cursor:pointer;white-space:nowrap;">${sdExpandIn ? 'Rút gọn ▴' : 'Đầy đủ ▾'}</button>` : ''}
                 </div>
-                <span class="money-val" style="font-size:15.5px;font-weight:900;color:#fde047;letter-spacing:0.2px;font-variant-numeric:tabular-nums;white-space:nowrap;">+${fmtMoney(d.recentInTotal)}</span>
+                <span class="money-val qltc-sd-in-total" style="font-size:15.5px;font-weight:900;color:#fef08a;letter-spacing:0.2px;font-variant-numeric:tabular-nums;white-space:nowrap;">+${fmtMoney(d.recentInTotal)}</span>
               </div>
               ${inListHtml}
             </div>
             <div style="padding:8px 10px;border-radius:12px;background:rgba(244,63,94,0.08);border:1px solid rgba(244,63,94,0.22);">
-              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin:-8px -10px 8px;padding:9px 11px;border-radius:11px 11px 0 0;background:rgba(244,63,94,0.24);border-bottom:1.5px solid rgba(253,164,175,0.48);">
+              <div class="qltc-sd-out-hdr" style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin:-8px -10px 8px;padding:9px 11px;border-radius:11px 11px 0 0;background:#be123c;border-bottom:1.5px solid #fb7185;">
                 <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-                  <span style="font-size:13px;font-weight:800;color:#fff1f2;">➖ Bớt tiền ra (${d.recentOutAllCount})</span>
-                  ${d.recentOutAllCount > SD_MINI_LIMIT ? `<button id="qltc-sd-toggle-out" type="button" style="padding:2px 8px;border-radius:999px;border:1px solid rgba(253,164,175,0.55);background:rgba(15,23,42,0.45);color:#fff1f2;font-size:10.5px;font-weight:700;cursor:pointer;white-space:nowrap;">${sdExpandOut ? 'Rút gọn ▴' : 'Đầy đủ ▾'}</button>` : ''}
+                  <span class="qltc-sd-out-lbl" style="font-size:13px;font-weight:800;color:#ffffff;">➖ Bớt tiền ra (${d.recentOutAllCount})</span>
+                  ${d.recentOutAllCount > SD_MINI_LIMIT ? `<button id="qltc-sd-toggle-out" type="button" style="padding:2px 8px;border-radius:999px;border:1px solid rgba(255,255,255,0.65);background:rgba(0,0,0,0.28);color:#ffffff;font-size:10.5px;font-weight:700;cursor:pointer;white-space:nowrap;">${sdExpandOut ? 'Rút gọn ▴' : 'Đầy đủ ▾'}</button>` : ''}
                 </div>
-                <span class="money-val" style="font-size:15.5px;font-weight:900;color:#fde047;letter-spacing:0.2px;font-variant-numeric:tabular-nums;white-space:nowrap;">-${fmtMoney(d.recentOutTotal)}</span>
+                <span class="money-val qltc-sd-out-total" style="font-size:15.5px;font-weight:900;color:#fef08a;letter-spacing:0.2px;font-variant-numeric:tabular-nums;white-space:nowrap;">-${fmtMoney(d.recentOutTotal)}</span>
               </div>
               ${outListHtml}
             </div>
