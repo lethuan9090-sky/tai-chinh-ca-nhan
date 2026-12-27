@@ -6,7 +6,7 @@
  * 4. Trung tâm Hỗ trợ / Báo lỗi 1 chạm, Sao lưu JSON & Chế độ mượt cho máy yếu
  */
 (function () {
-  const APP_VERSION = 'v78';
+  const APP_VERSION = 'v79';
   const DUP_DISMISS_KEY = 'qltc_dup_dismissed_v1';
   const BACKUP_TS_KEY = 'qltc_last_backup_ts_v1';
   const SNAPSHOT_KEY = 'qltc_monthly_snapshots_v1';
@@ -431,14 +431,13 @@
     }
 
     const allSnaps = Object.values(readSnapshots()).sort((a, b) => String(b.ym).localeCompare(String(a.ym)));
-    const dupCount = detectDuplicates().length;
     const privacyOn = Boolean(window.appState.settings && window.appState.settings.privacyMode);
     const mask = (s) => (privacyOn ? '••••••' : s);
 
     card.innerHTML = `
       <div class="tc-bp-title">
         <span>🏦 Tổng kết tháng ${m}/${y}</span>
-        ${dupCount > 0 ? `<span class="tc-bp-pill" style="background:#f59e0b;color:#111827;">⚠️ ${dupCount} nghi trùng</span>` : `<span class="tc-bp-pill" style="background:rgba(16,185,129,0.2);color:#10b981;">Tự chốt sổ</span>`}
+        <span class="tc-bp-pill" style="background:rgba(16,185,129,0.2);color:#10b981;">Tự chốt sổ</span>
       </div>
       <div class="tc-bp-row">
         <span class="tc-bp-muted">1. Thu nhập thực nhận</span>
@@ -677,7 +676,7 @@
 
   function renderAllPro() {
     try { renderMonthlySummaryCard(); } catch (e) { console.error('[banking-pro monthly]', e); }
-    try { renderDuplicateBanner(); } catch (e) { console.error('[banking-pro dup]', e); }
+    try { const oldDup = document.getElementById('tc-dup-alert-box'); if (oldDup) oldDup.remove(); } catch (_) {}
     try { renderSupportCard(); } catch (e) { console.error('[banking-pro support]', e); }
   }
 
@@ -703,7 +702,7 @@
   window.TC_BANKING_PRO = {
     version: APP_VERSION,
     refresh: renderAllPro,
-    detectDuplicates,
+
     readSnapshots,
     setLiteMode,
     isLiteModeOn
