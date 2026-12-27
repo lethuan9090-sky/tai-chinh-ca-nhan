@@ -1,4 +1,50 @@
 (function () {
+  if (!document.getElementById('qltc-auto-guide-collapse-style')) {
+    const _st = document.createElement('style');
+    _st.id = 'qltc-auto-guide-collapse-style';
+    _st.textContent = `
+      details.qltc-guide-fold > summary {
+        list-style: none;
+        display: flex !important;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 4px 2px;
+        cursor: pointer;
+      }
+      details.qltc-guide-fold > summary::-webkit-details-marker { display: none; }
+      details.qltc-guide-fold > summary::after {
+        content: 'Mở rộng ▾';
+        flex-shrink: 0;
+        font-size: 10.5px;
+        font-weight: 800;
+        padding: 3px 8px;
+        border-radius: 999px;
+        background: rgba(56, 189, 248, 0.16);
+        color: #38bdf8;
+        border: 1px solid rgba(56, 189, 248, 0.35);
+        white-space: nowrap;
+      }
+      html:not(.dark) details.qltc-guide-fold > summary::after {
+        background: #e0f2fe;
+        color: #0369a1;
+        border-color: #7dd3fc;
+      }
+      details.qltc-guide-fold[open] > summary::after {
+        content: 'Thu gọn ▴';
+        background: rgba(148, 163, 184, 0.18);
+        color: #cbd5e1;
+        border-color: rgba(148, 163, 184, 0.35);
+      }
+      html:not(.dark) details.qltc-guide-fold[open] > summary::after {
+        background: #f1f5f9;
+        color: #334155;
+        border-color: #cbd5e1;
+      }
+    `;
+    document.head.appendChild(_st);
+  }
+
   const MODE_KEY = 'qltc_auto_sync_method_v1'; // 'gmail' | 'notify'
   const RPC_URL = 'https://ervqeejnzufxosvtecwe.supabase.co/rest/v1/rpc/ingest_raw_sms';
 
@@ -398,7 +444,7 @@
           <div style="font-weight:800;color:#818cf8;">📧 Hướng dẫn cài Gmail tự động (cho người mới — làm 1 lần)</div>
           <a href="./gmail-to-supabase.gs" download="gmail-to-supabase.gs" style="display:inline-flex;align-items:center;gap:5px;padding:6px 12px;border-radius:10px;background:#6366f1;color:#fff;font-size:11.5px;font-weight:700;text-decoration:none;cursor:pointer;">⬇️ Tải code gmail-to-supabase.gs</a>
         </div>
-        <details id="qltc-supported-banks-list" style="margin-top:8px;padding:8px 10px;border-radius:10px;background:rgba(15,23,42,0.55);border:1px solid rgba(99,102,241,0.32);font-size:11.5px;">
+        <details class="qltc-guide-fold" id="qltc-supported-banks-list" style="margin-top:8px;padding:8px 10px;border-radius:10px;background:rgba(15,23,42,0.55);border:1px solid rgba(99,102,241,0.32);font-size:11.5px;">
           <summary style="cursor:pointer;font-weight:800;color:#a5b4fc;">🏦 Danh sách 17 ngân hàng tự động quét (không cần điền BANK_EMAILS)</summary>
           <div style="margin-top:6px;line-height:1.55;opacity:0.9;">
             <strong>1. Timo:</strong> support@timo.vn, care@timo.vn, no-reply@timo.vn<br>
@@ -422,7 +468,7 @@
           </div>
         </details>
 
-        <details open style="margin-bottom:8px;">
+        <details class="qltc-guide-fold" style="margin-bottom:8px;">
           <summary style="cursor:pointer;font-weight:700;color:#a5b4fc;">🚀 4 bước cài nhanh (chỉ mất ~2 phút)</summary>
           <div style="padding:6px 0 0 10px;opacity:0.94;line-height:1.65;">
             <strong>Bước 1 — Bật email biến động số dư trong app NH:</strong><br>
@@ -452,7 +498,7 @@
         <div style="padding:8px 10px;border-radius:10px;background:rgba(16,185,129,0.14);border:1px solid rgba(16,185,129,0.38);margin-bottom:10px;">
           <strong>Tiết kiệm 100% phí SMS:</strong> Trên <strong>Android</strong>, bạn cứ <strong>tắt SMS Banking</strong> (đỡ mất 700đ/tin) và chỉ bật <strong>Thông báo OTT / Push miễn phí</strong> trên app ngân hàng. <em>(Khách dùng iPhone: hãy chọn mục <strong>Gmail</strong> ở bên trái vì Apple khóa quyền đọc thông báo app ngoài.)</em>
         </div>
-        <details open style="margin-bottom:8px;">
+        <details class="qltc-guide-fold" style="margin-bottom:8px;">
           <summary style="cursor:pointer;font-weight:700;color:#10b981;">🏦 Bước 1: Cách bật trong app từng ngân hàng &amp; ví</summary>
           <div style="padding:6px 0 0 10px;opacity:0.92;">
             • <strong>Vietcombank (VCB Digibank):</strong> <em>Cài đặt → Cài đặt thông báo</em> → bật <strong>Thông báo OTT</strong> (miễn phí).<br>
@@ -468,7 +514,7 @@
         <div style="padding:7px 10px;border-radius:10px;background:rgba(16,185,129,0.12);border:1px solid rgba(16,185,129,0.32);margin-bottom:8px;font-size:11.5px;">
           🔒 <strong>Cam kết an toàn:</strong> Không hỏi mật khẩu ngân hàng • Không thu thập OTP • Tự tách số tiền &amp; ngân hàng ngay trên Supabase (mỗi máy chỉ cần gửi <strong>2 dòng</strong>: <code>p_token</code> + nguyên văn tin nhắn).
         </div>
-        <details open style="margin-top:4px;">
+        <details class="qltc-guide-fold" style="margin-top:4px;">
           <summary style="cursor:pointer;font-weight:800;color:#34d399;">⚙️ Bước 2: Mở thông tin kết nối 2 dòng (chỉ copy 1 lần)</summary>
           <div style="padding-top:8px;">
         <div style="font-size:11px;opacity:0.8;margin-bottom:4px;">1) URL Endpoint:</div>
@@ -491,7 +537,7 @@
         <pre id="qltc-sample-json" style="margin:0;padding:8px 10px;border-radius:10px;background:rgba(2,6,23,0.55);color:#cbd5e1;font-size:10.5px;overflow-x:auto;">{}</pre>
           </div>
         </details>
-        <details open style="margin-top:8px;padding:8px 10px;border-radius:10px;background:rgba(56,189,248,0.08);border:1px solid rgba(56,189,248,0.32);">
+        <details class="qltc-guide-fold" style="margin-top:8px;padding:8px 10px;border-radius:10px;background:rgba(56,189,248,0.08);border:1px solid rgba(56,189,248,0.32);">
           <summary style="cursor:pointer;font-weight:800;color:#38bdf8;">⚡ Cách nhanh nhất: Import file mẫu .macro vào MacroDroid</summary>
           <div style="padding:6px 0 0 10px;opacity:0.95;line-height:1.65;">
             1. Cài <strong>MacroDroid</strong> (miễn phí trên CH Play) và bấm nút <strong>⬇️ Tải file mẫu .macro</strong> ở mục <em>Bước 2</em> phía trên.<br>
@@ -501,7 +547,7 @@
             &nbsp;&nbsp;• <strong>Action → HTTP Request:</strong> đổi <code>DAN_ANON_KEY_CUA_BAN_VAO_DAY</code> ở dòng <code>apikey</code> thành mã từ nút <em>Copy apikey (anon)</em>, và đổi <code>DAN_MA_CUA_BAN_VAO_DAY</code> trong <em>Content Body</em> thành mã <code>p_token</code> riêng (nút <em>🔑 Tạo / Đổi mã</em>).
           </div>
         </details>
-        <details open style="margin-top:8px;padding:8px 10px;border-radius:10px;background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.32);">
+        <details class="qltc-guide-fold" style="margin-top:8px;padding:8px 10px;border-radius:10px;background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.32);">
           <summary style="cursor:pointer;font-weight:800;color:#fbbf24;">✅ Checklist bắt buộc để Android quét được thông báo ngân hàng</summary>
           <div style="padding:6px 0 0 10px;opacity:0.95;line-height:1.65;">
             • <strong>Cấp quyền đọc thông báo:</strong> <em>Cài đặt ĐT → Quyền truy cập thông báo (Notification Access)</em> → bật cho <strong>MacroDroid</strong>.<br>
@@ -511,7 +557,7 @@
             • <strong>Kiểm tra nhanh 1 lần:</strong> Chuyển thử 1.000đ giữa 2 tài khoản → mở tab <em>Sổ Thu &amp; Chi</em> xem giao dịch có tự nhảy vào chưa.
           </div>
         </details>
-        <details style="margin-top:8px;">
+        <details class="qltc-guide-fold" style="margin-top:8px;">
           <summary style="cursor:pointer;font-weight:800;color:#94a3b8;">🛠️ Cách tự tạo thủ công (chỉ dùng nếu máy báo lỗi khi Import .macro)</summary>
           <div style="padding:6px 0 0 12px;opacity:0.95;line-height:1.65;">
             <strong>Bước A — Tải app:</strong> Cài <strong>MacroDroid</strong> (miễn phí trên CH Play) → bấm <em>Cấp quyền truy cập thông báo (Notification Access)</em>.<br>

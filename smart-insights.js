@@ -280,10 +280,10 @@
     Object.keys(budgets).forEach((cat) => {
       const limit = Number(budgets[cat]) || 0;
       if (limit <= 0) return;
-      const base = norm(cat.replace(/\(.*?\)/g, ''));
+      const base = normVi(cat.replace(/\(.*?\)/g, ''));
       if (!base) return;
       const spent = monthTx
-        .filter((t) => t.type !== 'income' && norm(t.category || '').includes(base))
+        .filter((t) => t.type !== 'income' && normVi(t.category || '').includes(base))
         .reduce((s, t) => s + (Number(t.amount) || 0), 0);
       if (spent <= 0) return;
       const pct = Math.round((spent / limit) * 100);

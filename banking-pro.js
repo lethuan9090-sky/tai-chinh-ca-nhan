@@ -6,7 +6,7 @@
  * 4. Trung tâm Hỗ trợ / Báo lỗi 1 chạm, Sao lưu JSON & Chế độ mượt cho máy yếu
  */
 (function () {
-  const APP_VERSION = 'v79';
+  const APP_VERSION = 'v83';
   const DUP_DISMISS_KEY = 'qltc_dup_dismissed_v1';
   const BACKUP_TS_KEY = 'qltc_last_backup_ts_v1';
   const SNAPSHOT_KEY = 'qltc_monthly_snapshots_v1';
@@ -161,10 +161,7 @@
 
   function isLiteModeOn() {
     try {
-      const saved = localStorage.getItem(LITE_MODE_KEY);
-      if (saved === '1') return true;
-      if (saved === '0') return false;
-      return detectLowEndDevice();
+      return localStorage.getItem(LITE_MODE_KEY) === '1';
     } catch (_) {
       return false;
     }
@@ -182,7 +179,7 @@
     applyLiteMode(on);
     renderSupportCard();
     if (typeof window.tcToast === 'function') {
-      window.tcToast(on ? 'Đã bật Chế độ mượt cho máy yếu (tắt hiệu ứng nặng & animation biểu đồ).' : 'Đã bật lại hiệu ứng đầy đủ.', 'success');
+      window.tcToast(on ? 'Đã bật Chế độ tiết kiệm cho máy yếu (tắt hiệu ứng nặng).' : 'Đã bật Chế độ đẹp nhất (mặc định).', 'success');
     }
   }
 
@@ -617,60 +614,31 @@
       view.appendChild(card);
     }
 
-    const errs = getErrorLog();
     const queueCnt = window.TC_OFFLINE && typeof window.TC_OFFLINE.getCount === 'function' ? window.TC_OFFLINE.getCount() : 0;
     const liteOn = isLiteModeOn();
     const lastBackup = Number(localStorage.getItem(BACKUP_TS_KEY) || 0);
     const daysSinceBackup = lastBackup > 0 ? Math.floor((Date.now() - lastBackup) / 86400000) : null;
     const backupHint = daysSinceBackup === null
-      ? 'Chưa từng sao lưu JSON từ máy này — nên tải 1 bản/tháng.'
+      ? 'Chưa sao lưu JSON từ máy này — nên tải 1 bản/tháng.'
       : (daysSinceBackup >= 30 ? `Đã ${daysSinceBackup} ngày chưa sao lưu JSON — nên dự phòng ngay.` : `Lần sao lưu gần nhất: ${daysSinceBackup === 0 ? 'Hôm nay' : daysSinceBackup + ' ngày trước'}.`);
 
     card.innerHTML = `
       <div class="tc-bp-title">
-        <span>🛟 Hỗ trợ, Chế độ mượt & Sao lưu</span>
+        <span>⚡ Hiệu năng & Sao lưu dự phòng</span>
         <span class="tc-bp-pill" style="background:rgba(14,165,233,0.18);color:#38bdf8;">TC ${APP_VERSION}</span>
       </div>
-      <div style="font-size:12px;opacity:0.86;line-height:1.45;">
-        Trạng thái: <b>${navigator.onLine ? 'Trực tuyến' : 'Ngoại tuyến'}</b> • Chờ đồng bộ: <b>${queueCnt}</b> • Lỗi: <b>${errs.length}</b><br/>
-        Hiệu năng: <b>${liteOn ? 'Chế độ mượt (máy yếu)' : 'Hiệu ứng đầy đủ'}</b><br/>
+      <div style="font-size:12px;opacity:0.86;line-height:1.5;">
+        Hiển thị: <b>${liteOn ? 'Chế độ tiết kiệm (Máy yếu)' : 'Chế độ đẹp nhất (Mặc định)'}</b>${queueCnt > 0 ? ` • Chờ đồng bộ: <b>${queueCnt}</b>` : ''}<br/>
+        <span style="opacity:0.78;">Mặc định luôn mở giao diện đẹp nhất. Chỉ cần bật <b>Chế độ tiết kiệm</b> nếu điện thoại đời cũ bị giật lag hoặc tốn pin.</span><br/>
         ${backupHint}
       </div>
       <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;">
-        <button type="button" id="tc-btn-toggle-lite" class="tc-bp-btn ${liteOn ? 'tc-bp-btn-primary' : 'tc-bp-btn-soft'}">${liteOn ? '⚡ Đang bật Chế độ mượt' : '⚡ Bật Chế độ mượt'}</button>
-        <button type="button" id="tc-btn-copy-support" class="tc-bp-btn tc-bp-btn-primary">📋 Sao chép hỗ trợ</button>
-        <button type="button" id="tc-btn-view-errlog" class="tc-bp-btn tc-bp-btn-soft">🐞 Lỗi (${errs.length})</button>
+        <button type="button" id="tc-btn-toggle-lite" class="tc-bp-btn ${liteOn ? 'tc-bp-btn-primary' : 'tc-bp-btn-soft'}">${liteOn ? 'Tắt chế độ tiết kiệm (về mặc định)' : 'Chế độ tiết kiệm (Máy yếu)'}</button>
         <button type="button" id="tc-btn-quick-backup" class="tc-bp-btn tc-bp-btn-soft">💾 Sao lưu JSON</button>
       </div>
     `;
 
     card.querySelector('#tc-btn-toggle-lite').addEventListener('click', () => setLiteMode(!isLiteModeOn()));
-
-    card.querySelector('#tc-btn-copy-support').addEventListener('click', async () => {
-      const user = window.SUPABASE_ADAPTER && typeof window.SUPABASE_ADAPTER.getUser === 'function' ? window.SUPABASE_ADAPTER.getUser() : null;
-      const txsCnt = window.appState && Array.isArray(window.appState.transactions) ? window.appState.transactions.length : 0;
-      const report = [
-        `=== BÁO CÁO HỖ TRỢ TC ${APP_VERSION} ===`,
-        `Thời gian: ${new Date().toLocaleString('vi-VN')}`,
-        `Tài khoản: ${user ? user.email : 'Chưa đăng nhập'}`,
-        `Mạng: ${navigator.onLine ? 'Online' : 'Offline'} | Hàng đợi offline: ${queueCnt}`,
-        `Chế độ mượt: ${liteOn ? 'ON' : 'OFF'} | Số GD: ${txsCnt}`,
-        `Thiết bị: ${navigator.userAgent}`,
-        `Lỗi gần đây (${errs.length}):`,
-        errs.length ? errs.map((e, i) => `  ${i + 1}. [${e.t}] (${e.type}) ${e.msg} ${e.src ? '@ ' + e.src : ''}`).join('\n') : '  Không có lỗi nào.'
-      ].join('\n');
-      try {
-        await navigator.clipboard.writeText(report);
-        if (typeof window.tcToast === 'function') window.tcToast('Đã sao chép thông tin hỗ trợ — dán gửi Zalo/Email cho quản trị viên.', 'success');
-      } catch (_) {
-        if (typeof window.tcAlert === 'function') window.tcAlert(report, 'Sao chép thủ công');
-      }
-    });
-
-    card.querySelector('#tc-btn-view-errlog').addEventListener('click', () => {
-      if (typeof window.showTCErrorLog === 'function') window.showTCErrorLog();
-    });
-
     card.querySelector('#tc-btn-quick-backup').addEventListener('click', exportJsonBackup);
   }
 
