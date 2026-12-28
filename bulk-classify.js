@@ -14,6 +14,35 @@
       .trim();
   }
 
+  const RULE_STOPWORDS = new Set(['va', 'cua', 'cho', 'tu', 'den', 'to', 'for', 'the', 'in', 'on', 'at', 'of', 'gd', 'ck']);
+  function normMatch(s) {
+    return normVi(s)
+      .replace(/[^a-z0-9]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+  function matchesRule(noteRaw, kwRaw) {
+    const nNorm = normMatch(noteRaw);
+    if (!nNorm) return false;
+    const nTokens = new Set(nNorm.split(' ').filter(Boolean));
+    const parts = String(kwRaw || '').split(/[,;|]+/).map((p) => normMatch(p)).filter((p) => p.length >= 2);
+    for (const part of parts) {
+      // 1. Substring phrase match (accent/punctuation/spacing insensitive)
+      if (nNorm.includes(part)) return true;
+      // 2. Flexible word-bag match so minor bank text changes still hit
+      const kWords = part.split(' ').filter((w) => w.length >= 2 && !RULE_STOPWORDS.has(w));
+      if (kWords.length >= 2) {
+        let hitCount = 0;
+        for (const w of kWords) {
+          if (nTokens.has(w) || nNorm.includes(w)) hitCount++;
+        }
+        const need = kWords.length >= 4 ? Math.max(3, Math.ceil(kWords.length * 0.6)) : kWords.length;
+        if (hitCount >= need) return true;
+      }
+    }
+    return false;
+  }
+
   function escHtml(s) {
     return String(s || '')
       .replace(/&/g, '&amp;')
@@ -21,6 +50,65 @@
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;')
       .replace(/'/g, '&#39;');
+  }
+
+  const BUILTIN_CAT_KEYWORDS = {
+    income: [
+      { code: 'l', catHints: ['luong'], kws: ['luong', 'salary', 'payroll', 'tra luong', 'thanh toan luong', 'tam ung luong', 'phu cap'] },
+      { code: 'th', catHints: ['thuong'], kws: ['thuong', 'bonus', 'kpi', 'thang 13', 'thuong tet', 'li xi', 'lixi', 'hoa hong', 'commission'] },
+      { code: 'bh', catHints: ['ban hang'], kws: ['ban hang', 'thanh toan don', 'don hang', 'cod', 'doanh thu', 'tien hang', 'coc hang', 'chot don', 'khach ck', 'giao hang tiet kiem', 'ghtk', 'ghn'] },
+      { code: 'k', catHints: ['khac'], kws: ['hoan tien', 'refund', 'cashback', 'lai tien gui', 'lai suat', 'co tuc', 'dividend', 'trung thuong'] }
+    ],
+    expense: [
+      { code: 'tk', catHints: ['tiet kiem'], kws: ['tiet kiem', 'money pot', 'auto recurring', 'du phong', 'quy du phong', 'gui tiet kiem', 'tich luy', 'heo dat', 'tui than tai', 'sinh loi tu dong', 'saving', 'savings'] },
+      { code: 'dtu', catHints: ['dau tu'], kws: ['dau tu', 'chung khoan', 'vps', 'ssi', 'vndirect', 'tcbs', 'dnse', 'fmarket', 'chung chi quy', 'ccq', 'etf', 'mua vang', 'sjc', 'doji', 'pnj', 'bao tin minh chau', 'crypto', 'binance', 'usdt', 'dragon capital', 'vinacapital'] },
+      { code: 'bm', catHints: ['bieu bo me'], kws: ['bieu bo me', 'bieu ba me', 'gui me', 'gui bo', 'bieu me', 'bieu bo', 'chu cap', 'bao hieu'] },
+      { code: 'xxcv', catHints: ['xang xe cong viec'], kws: ['xang cong viec', 'xang cv', 'di cong tac xang'] },
+      { code: 'ctp', catHints: ['cong tac phi'], kws: ['cong tac phi', 'cong tac', 'khach san', 'tiep khach'] },
+      { code: 'sc', catHints: ['sua chua'], kws: ['sua chua', 'bao duong', 'thay nhot', 'thay lop', 'lop xe', 'sua xe', 'sua dieu hoa', 'sua dien', 'sua nuoc', 'tho sua'] },
+      { code: 'td', catHints: ['tra da'], kws: ['tra da', 'nuoc mia', 'nuoc ngot', 'sting', 'bo huc', 'redbull'] },
+      { code: 'au', catHints: ['an uong'], kws: ['an uong', 'com trua', 'com toi', 'com sang', 'com binh dan', 'com van phong', 'quan com', 'an com', 'pho', 'bun', 'banh mi', 'lau', 'nuong', 'quan an', 'nha hang', 'buffet', 'winmart', 'bach hoa xanh', 'bhx', 'coopmart', 'aeon', 'big c', 'lotte mart', 'circle k', 'gs25', 'grabfood', 'shopeefood', 'befood', 'highlands', 'phuc long', 'katinat', 'starbucks', 'gong cha', 'mixue', 'cafe', 'ca phe', 'coffee', 'tra sua', 'kfc', 'lotteria', 'jollibee'] },
+      { code: 'tn', catHints: ['thue nha'], kws: ['thue nha', 'tien nha', 'tien phong', 'tien tro', 'chung cu', 'dat coc nha', 'tien dien', 'evn', 'tien nuoc', 'sawaco', 'cap nuoc', 'phi dich vu', 'phi quan ly', 'internet', 'fpt telecom', 'vnpt', 'viettel home'] },
+      { code: 'dt', catHints: ['dien thoai'], kws: ['dien thoai', 'nap the', '4g', '5g', 'viettel', 'vinaphone', 'mobifone', 'vietnamobile', 'cuoc dien thoai', 'goi data'] },
+      { code: 'kb', catHints: ['kham benh', 'thuoc'], kws: ['kham benh', 'benh vien', 'phong kham', 'nha khoa', 'xet nghiem', 'tiem chung', 'nha thuoc', 'long chau', 'pharmacity', 'an khang', 'thuoc', 'vitamin', 'bao hiem y te'] },
+      { code: 'xx', catHints: ['xang xe'], kws: ['xang', 'petrolimex', 'pvoil', 'do xang', 'gui xe', 've xe', 'phi cau duong', 'vetc', 'epass', 'grab', 'be bike', 'be car', 'xanh sm', 'taxi', 've tau', 've may bay', 'rua xe'] },
+      { code: 'qt', catHints: ['qua tang'], kws: ['qua tang', 'sinh nhat', 'mung cuoi', 'dam cuoi', 'tien mung', 'phong bi', 'hoa tuoi', 'qua tet', 'valentine'] },
+      { code: 'gt', catHints: ['giai tri'], kws: ['giai tri', 'xem phim', 'cgv', 'lotte cinema', 'galaxy cinema', 'bhd', 'netflix', 'spotify', 'youtube premium', 'apple music', 'icloud', 'steam', 'game', 'du lich', 'resort', 'homestay', 'karaoke', 'bi a', 'billiard', 'massage', 'gym', 'fitness'] },
+      { code: 'ms', catHints: ['mua sam'], kws: ['mua sam', 'shopee', 'lazada', 'tiki', 'tiktok', 'uniqlo', 'zara', 'decathlon', 'dien may', 'tgdd', 'the gioi di dong', 'cellphones', 'fpt shop', 'my pham', 'guardian', 'hasaki', 'watsons', 'gia dung', 'quan ao', 'giay dep'] }
+    ]
+  };
+
+  function resolveUserCategory(typeKey, entry) {
+    const opts = getCategoryOptions();
+    const pool = typeKey === 'income' ? opts.inc : opts.exp;
+    if (!pool.length) return null;
+    const codeTag = '(' + entry.code + ')';
+    let hit = pool.find((c) => normVi(c).includes(codeTag));
+    if (hit) return hit;
+    for (const h of entry.catHints) {
+      hit = pool.find((c) => normMatch(c).includes(h));
+      if (hit) return hit;
+    }
+    return null;
+  }
+
+  function matchBuiltinCategory(tx) {
+    const typeKey = tx && tx.type === 'income' ? 'income' : 'expense';
+    const nNorm = normMatch(tx && tx.note || '');
+    if (!nNorm) return null;
+    const nPad = ' ' + nNorm + ' ';
+    const list = BUILTIN_CAT_KEYWORDS[typeKey] || [];
+    for (const entry of list) {
+      for (const kw of entry.kws) {
+        const k = normMatch(kw);
+        if (!k) continue;
+        if (k.includes(' ') ? nNorm.includes(k) : nPad.includes(' ' + k + ' ')) {
+          const cat = resolveUserCategory(typeKey, entry);
+          if (cat) return { type: typeKey, category: cat };
+        }
+      }
+    }
+    return null;
   }
 
   function isUnclass(tx) {
@@ -131,9 +219,19 @@
 
   function extractKeyword(note) {
     let s = normVi(note);
-    // Remove long transaction reference numbers (6+ digits) so rules match repeated payments
-    s = s.replace(/\b\d{6,}\b/g, ' ').replace(/\s+/g, ' ').trim();
-    if (s.length > 60) s = s.slice(0, 60).trim();
+    // Remove dates, times, bank reference codes, and long numbers so saved rules stay clean & reusable
+    s = s
+      .replace(/\b\d{1,2}[\/\-]\d{1,2}([\/\-]\d{2,4})?\b/g, ' ')
+      .replace(/\b\d{1,2}:\d{2}(:\d{2})?\b/g, ' ')
+      .replace(/\b(mbvcb|vcb|tcb|acb|bidv|vietin|icb|ft|gd|ref|ma gd|stk|tk)\.?\d*[a-z0-9]*\b/gi, ' ')
+      .replace(/\b\d{4,}\b/g, ' ')
+      .replace(/\bthang\s*\d{1,2}\b/g, ' ')
+      .replace(/\bt\d{1,2}\b/g, ' ')
+      .replace(/[^a-z0-9,\s]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    // If note contains a specific known multi-brand/category keyword phrase, keep it short & focused
+    if (s.length > 48) s = s.slice(0, 48).replace(/\s+\S*$/, '').trim();
     return s;
   }
 
@@ -156,14 +254,13 @@
   async function autoApplyRules() {
     if (applyingAuto || !window.appState || !Array.isArray(window.appState.transactions)) return 0;
     const rules = readRules();
-    if (!rules.length) return 0;
     applyingAuto = true;
     const matched = [];
     for (const tx of window.appState.transactions) {
       if (!isUnclass(tx)) continue;
       const n = normVi(tx.note || '');
       if (!n) continue;
-      const hit = rules.find((r) => n.includes(r.keyword));
+      const hit = rules.find((r) => matchesRule(tx.note || '', r.keyword)) || matchBuiltinCategory(tx);
       if (hit) {
         tx.type = hit.type;
         tx.category = hit.category;
@@ -238,7 +335,12 @@
     const fillCats = () => {
       const arr = typeSel.value === 'income' ? cats.inc : cats.exp;
       catSel.innerHTML = arr.map((c) => `<option value="${escHtml(c)}">${escHtml(c)}</option>`).join('');
-      if (tx.category && arr.includes(tx.category)) catSel.value = tx.category;
+      if (tx.category && arr.includes(tx.category) && !isUnclass(tx)) {
+        catSel.value = tx.category;
+      } else {
+        const autoHit = matchBuiltinCategory({ type: typeSel.value, note: tx.note || '' });
+        if (autoHit && arr.includes(autoHit.category)) catSel.value = autoHit.category;
+      }
     };
     fillCats();
     typeSel.addEventListener('change', fillCats);
@@ -307,9 +409,9 @@
         <div id="qr-title" style="font-weight:800;font-size:15px;">🧠 Quy tắc đã ghi nhớ</div>
         <button type="button" id="qr-close" style="border:0;background:transparent;color:inherit;font-size:18px;cursor:pointer;padding:2px 6px;">✕</button>
       </div>
-      <div style="font-size:11.5px;opacity:0.8;margin-bottom:10px;">Nơi quản lý, <b>sửa đổi</b> hoặc <b>xóa</b> các quy tắc bạn đã bấm ghi nhớ trực tiếp trên giao dịch Chưa phân loại.</div>
+      <div style="font-size:11.5px;opacity:0.8;margin-bottom:10px;">Không cần khớp chính xác 100% — chỉ cần giao dịch sau chứa <b>cụm từ khóa</b> (tự bỏ dấu, ký tự <code>-</code>, khoảng trắng thừa). Có thể ngăn cách nhiều cụm bằng dấu phẩy <code>,</code>.</div>
       <div style="display:grid;gap:8px;margin-bottom:12px;padding:10px;border-radius:12px;border:1px solid ${bd};box-sizing:border-box;">
-        <input id="qr-kw" type="text" placeholder="Từ khóa nội dung (VD: money pot, netflix...)" style="width:100%;box-sizing:border-box;padding:8px 10px;border-radius:10px;border:1px solid ${bd};background:${inpBg};color:${fg};font-size:12.5px;" />
+        <input id="qr-kw" type="text" placeholder="Cụm từ khóa (VD: money pot, netflix, winmart...)" style="width:100%;box-sizing:border-box;padding:8px 10px;border-radius:10px;border:1px solid ${bd};background:${inpBg};color:${fg};font-size:12.5px;" />
         <div style="display:grid;grid-template-columns:76px minmax(0,1fr);gap:6px;">
           <select id="qr-type" style="width:100%;box-sizing:border-box;padding:8px 6px;border-radius:10px;border:1px solid ${bd};background:${inpBg};color:${fg};font-size:12px;">
             <option value="expense">Chi</option>
