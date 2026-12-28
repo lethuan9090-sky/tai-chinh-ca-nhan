@@ -222,13 +222,17 @@ function getConfig_() {
   var anonKey = String(props.getProperty("SUPABASE_ANON_KEY") || "").trim();
   var email = String(props.getProperty("SUPABASE_EMAIL") || "").trim();
   var password = String(props.getProperty("SUPABASE_PASSWORD") || "");
+  var ingestToken = String(props.getProperty("INGEST_TOKEN") || props.getProperty("NOTIFY_TOKEN") || "").trim();
   var rawBanks = String(props.getProperty("BANK_EMAILS") || "").trim();
   var triggerToken = String(props.getProperty("TRIGGER_TOKEN") || "").trim();
   var ownerLabel = String(props.getProperty("OWNER_LABEL") || "").trim();
   var householdId = String(props.getProperty("HOUSEHOLD_ID") || "").trim().toLowerCase();
 
-  if (!url || !anonKey || !email || !password) {
-    throw new Error("Thiếu cấu hình trong Script Properties (SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_EMAIL, SUPABASE_PASSWORD).");
+  if (!url || !anonKey) {
+    throw new Error("Thiếu SUPABASE_URL hoặc SUPABASE_ANON_KEY trong Script Properties.");
+  }
+  if (!ingestToken && (!email || !password)) {
+    throw new Error("Thiếu xác thực: điền INGEST_TOKEN (khuyên dùng cho tài khoản đăng nhập Google) HOẶC cặp SUPABASE_EMAIL + SUPABASE_PASSWORD.");
   }
 
   // Luôn tự gộp sẵn toàn bộ địa chỉ email của 17 ngân hàng VN + các email tùy chỉnh (nếu có) trong BANK_EMAILS
@@ -247,7 +251,7 @@ function getConfig_() {
       if (addr.indexOf("@") > -1 && !bankSet[addr]) { bankSet[addr] = true; bankEmails.push(addr); }
     });
   }
-  return { url: url, anonKey: anonKey, email: email, password: password, bankEmails: bankEmails, triggerToken: triggerToken, ownerLabel: ownerLabel, householdId: householdId };
+  return { url: url, anonKey: anonKey, email: email, password: password, ingestToken: ingestToken, bankEmails: bankEmails, triggerToken: triggerToken, ownerLabel: ownerLabel, householdId: householdId };
 }
 
 function jsonOut_(obj) {
@@ -461,24 +465,50 @@ function quetGmailDayLenSupabase() {
       return { ok: true, count: 0, message: "Không có giao dịch hợp lệ mới." };
     }
 
-    var auth = signInSupabase_(cfg);
-    var payload = rowsToPush.map(function (r) { r.user_id = auth.userId; if (cfg.householdId) r.household_id = cfg.householdId; return r; });
+    if (cfg.ingestToken) {
+      // Cách 1 (Khuyên dùng cho tài khoản Google Login): gửi thẳng bằng mã INGEST_TOKEN qua RPC ingest_raw_sms (KHÔNG cần mật khẩu)
+      for (var ri = 0; ri < rowsToPush.length; ri++) {
+        var r = rowsToPush[ri];
+        var sign = r.type === "income" ? "+" : "-";
+        var rawText = r.account + " " + sign + r.amount + " VND " + r.note;
+        var resTok = UrlFetchApp.fetch(cfg.url + "/rest/v1/rpc/ingest_raw_sms", {
+          method: "post",
+          contentType: "application/json",
+          headers: {
+            apikey: cfg.anonKey,
+            Authorization: "Bearer " + cfg.anonKey
+          },
+          payload: JSON.stringify({ p_token: cfg.ingestToken, p_raw_text: rawText }),
+          muteHttpExceptions: true
+        });
+        var tokCode = resTok.getResponseCode();
+        var tokBody = {};
+        try { tokBody = JSON.parse(resTok.getContentText() || "{}"); } catch (_) {}
+        if (tokCode < 200 || tokCode >= 300 || tokBody.ok === false) {
+          throw new Error("Đẩy bằng INGEST_TOKEN thất bại (" + tokCode + "): " + (tokBody.error || resTok.getContentText()));
+        }
+      }
+    } else {
+      // Cách 2 (Tài khoản đăng ký bằng Email + Mật khẩu Supabase)
+      var auth = signInSupabase_(cfg);
+      var payload = rowsToPush.map(function (r) { r.user_id = auth.userId; if (cfg.householdId) r.household_id = cfg.householdId; return r; });
 
-    var res = UrlFetchApp.fetch(cfg.url + "/rest/v1/transactions?on_conflict=user_id,id", {
-      method: "post",
-      contentType: "application/json",
-      headers: {
-        apikey: cfg.anonKey,
-        Authorization: "Bearer " + auth.accessToken,
-        Prefer: "resolution=merge-duplicates,return=minimal"
-      },
-      payload: JSON.stringify(payload),
-      muteHttpExceptions: true
-    });
+      var res = UrlFetchApp.fetch(cfg.url + "/rest/v1/transactions?on_conflict=user_id,id", {
+        method: "post",
+        contentType: "application/json",
+        headers: {
+          apikey: cfg.anonKey,
+          Authorization: "Bearer " + auth.accessToken,
+          Prefer: "resolution=merge-duplicates,return=minimal"
+        },
+        payload: JSON.stringify(payload),
+        muteHttpExceptions: true
+      });
 
-    var code = res.getResponseCode();
-    if (code < 200 || code >= 300) {
-      throw new Error("Đẩy Supabase thất bại (" + code + "): " + res.getContentText());
+      var code = res.getResponseCode();
+      if (code < 200 || code >= 300) {
+        throw new Error("Đẩy Supabase thất bại (" + code + "): " + res.getContentText());
+      }
     }
 
     for (var m = 0; m < messagesToMark.length; m++) {

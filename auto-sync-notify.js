@@ -475,12 +475,11 @@
             &nbsp;&nbsp;• <strong>Timo (khuyên dùng):</strong> <em>Hồ sơ / Cài đặt → Thông báo</em> → bật <strong>Email biến động số dư</strong> (miễn phí).<br>
             &nbsp;&nbsp;• <strong>TPBank / ACB / VPBank / Techcombank / MB Bank:</strong> <em>Cài đặt → Thông báo</em> → bật gửi <strong>Email thông báo giao dịch</strong> (nếu gói tài khoản có hỗ trợ).<br>
             <strong>Bước 2 — Dán code vào Google Apps Script:</strong> Bấm nút <strong>⬇️ Tải code gmail-to-supabase.gs</strong> ở trên → mở <a href="https://script.google.com" target="_blank" rel="noopener" style="color:#818cf8;text-decoration:underline;">script.google.com</a> → <strong>Dự án mới (New project)</strong> → xóa code cũ, dán toàn bộ file vừa tải → nhấn <strong>Ctrl + S</strong> lưu.<br>
-            <strong>Bước 3 — Điền 5 dòng trong <em>Project Settings → Script Properties</em>:</strong><br>
-            &nbsp;&nbsp;• <code>SUPABASE_URL</code> → bấm nút <em>Copy URL Supabase</em> bên dưới<br>
+            <strong>Bước 3 — Điền đúng 3 dòng trong <em>Project Settings → Script Properties</em> (dùng cho mọi tài khoản, KHÔNG cần mật khẩu):</strong><br>
+            &nbsp;&nbsp;• <code>SUPABASE_URL</code> → bấm nút <em>Copy SUPABASE_URL</em> bên dưới<br>
             &nbsp;&nbsp;• <code>SUPABASE_ANON_KEY</code> → bấm nút <em>Copy SUPABASE_ANON_KEY</em> bên dưới<br>
-            &nbsp;&nbsp;• <code>SUPABASE_EMAIL</code> → Gmail bạn dùng đăng nhập web app<br>
-            &nbsp;&nbsp;• <code>SUPABASE_PASSWORD</code> → Mật khẩu đăng nhập web app<br>
-            &nbsp;&nbsp;• <code>BANK_EMAILS</code> → VD: <code>support@timo.vn</code> (nhiều NH cách nhau dấu phẩy)<br>
+            &nbsp;&nbsp;• <code>INGEST_TOKEN</code> → mã token riêng của bạn ở mục <strong>🤖 Tự động từ thông báo điện thoại</strong> (bấm tạo token 1 lần là dùng chung được cho cả Gmail lẫn Android OTT).<br>
+            &nbsp;&nbsp;• <em>Tùy chọn</em> <code>BANK_EMAILS</code> → đã có sẵn 17 ngân hàng VN; chỉ điền thêm nếu cần quét ngân hàng khác.<br>
             <strong>Bước 4 — Bật lịch chạy tự động:</strong> Chọn hàm <strong><code>setupTrigger15Phut</code></strong> → bấm <strong>Run</strong> đúng 1 lần (chọn <em>Review Permissions → Advanced → Allow</em>).<br>
             &nbsp;&nbsp;• <em>Tùy chọn giữ Gmail sạch:</em> Chọn thêm hàm <strong><code>setupTriggerDonDepHangThang</code></strong> → bấm <strong>Run</strong> để tự đưa email đã quét (&gt;30 ngày) vào Thùng rác vào mùng 1 hàng tháng.
           </div>
