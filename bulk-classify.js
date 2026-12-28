@@ -14,7 +14,7 @@
       .trim();
   }
 
-  const RULE_STOPWORDS = new Set(['va', 'cua', 'cho', 'tu', 'den', 'to', 'for', 'the', 'in', 'on', 'at', 'of', 'gd', 'ck']);
+  const RULE_STOPWORDS = new Set(['va', 'cua', 'cho', 'tu', 'den', 'to', 'for', 'the', 'in', 'on', 'at', 'of', 'gd', 'ck', 'chuyen', 'khoan', 'tien', 'napas', 'ibft', 'qr', 'vietqr', 'thanh', 'toan', 'noi', 'dung', 'gui', 'nhan']);
   function normMatch(s) {
     return normVi(s)
       .replace(/[^a-z0-9]+/g, ' ')
