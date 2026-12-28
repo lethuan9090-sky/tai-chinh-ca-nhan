@@ -147,13 +147,14 @@
     return h === c.hash;
   }
 
-  // ---------- MODE STATE (DEFAULT: SIMPLE) ----------
+  // ---------- MODE STATE (DEFAULT: FULL) ----------
   function getMode() {
     try {
       const m = sessionStorage.getItem(SESSION_MODE_KEY);
+      if (m === 'simple') return 'simple';
       if (m === 'full') return 'full';
     } catch (_) {}
-    return 'simple';
+    return 'full';
   }
 
   function setMode(mode) {
@@ -219,25 +220,56 @@
     if (!tx || tx.type !== 'income') return false;
     const cat = normVi(tx.category);
     const note = normVi(tx.note || tx.description || tx.title || '');
-    // Exclude clearly hidden/private income labels
-    if (
+    // 1. Explicitly exclude side / extra / passive / bonus / refund incomes from Simple Mode
+    const isSideOrPassive =
       cat.includes('quy den') ||
       cat.includes('tay trai') ||
+      cat.includes('thu nhap phu') ||
+      cat.includes('thu nhap them') ||
+      cat.includes('(tnp)') ||
+      cat === 'tnp' ||
+      cat.includes('lam them') ||
+      cat.includes('ban hang phu') ||
+      cat.includes('ban hang them') ||
+      cat.includes('(bhp)') ||
+      cat === 'bhp' ||
+      cat.includes('thuong') ||
+      cat.includes('bonus') ||
+      cat.includes('kpi') ||
+      cat.includes('cho thue') ||
       cat.includes('dau tu') ||
       cat.includes('co tuc') ||
       cat.includes('lai tiet kiem') ||
-      cat.includes('tiet kiem')
-    ) return false;
-    // Allow main income: Lương, Bán hàng
+      cat.includes('lai suat') ||
+      cat.includes('tiet kiem') ||
+      cat.includes('tien hoan') ||
+      note.includes('thu nhap phu') ||
+      note.includes('thu nhap them') ||
+      note.includes('ban hang phu') ||
+      note.includes('ban hang them') ||
+      note.includes('tay trai') ||
+      note.includes('lam them');
+    if (isSideOrPassive) return false;
+
+    // 2. Allow ONLY main incomes in Simple Mode: Lương, Kinh doanh, Bán hàng chính
     return (
       cat.includes('luong') ||
-      cat.includes('ban hang') ||
+      cat.includes('(l)') ||
       cat === 'l' ||
-      cat === 'bh' ||
       cat.includes('salary') ||
-      note.includes('luong')
+      cat.includes('kinh doanh') ||
+      cat.includes('(kd)') ||
+      cat === 'kd' ||
+      cat.includes('ban hang') ||
+      cat.includes('(bh)') ||
+      cat.includes('(bhc)') ||
+      cat === 'bh' ||
+      cat === 'bhc' ||
+      note.includes('tra luong')
     );
   }
+  window.isMainIncomeTx = isMainIncomeTx;
+  window.isMainIncomeCat = (cat) => isMainIncomeTx({ type: 'income', category: cat, note: '' });
 
   function isExpenseVisibleInSimple(tx) {
     if (!tx || tx.type !== 'expense') return false;
@@ -991,7 +1023,7 @@
 
       <div class="qltc-sd-grid">
         <div class="qltc-sd-kpi">
-          <div style="font-size:11px;opacity:0.72;font-weight:600;">Thu chính (Lương / BH)</div>
+          <div style="font-size:11px;opacity:0.72;font-weight:600;">Thu chính (Lương / KD / BH)</div>
           <div class="money-val qltc-sd-kpi-num" style="font-size:20px;font-weight:800;color:#10b981;margin-top:3px;">${fmtMoney(d.totalIn)}</div>
         </div>
         <div class="qltc-sd-kpi">
@@ -1133,7 +1165,7 @@
     btn.className = 'qltc-vault-discreet-link';
     btn.innerHTML = `
       <span>Tùy chọn hiển thị nâng cao</span>
-      <span id="qltc-vault-entry-state" style="font-size:11px;opacity:0.75;">Rút gọn</span>
+      <span id="qltc-vault-entry-state" style="font-size:11px;opacity:0.75;">Đầy đủ</span>
     `;
     btn.addEventListener('click', () => openVaultModal('mode'));
     viewAssets.appendChild(btn);

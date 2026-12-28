@@ -270,8 +270,9 @@
   <script src="./pro-upgrades.js?v=94"></script>
   <script src="./admin-approval.js?v=98"></script>
   <script src="./auto-sync-notify.js?v=97"></script>
-  <script src="./privacy-vault.js?v=108"></script>
-  <script src="./bulk-classify.js?v=102"></script>
+  <script src="./privacy-vault.js?v=114"></script>
+  <script src="./feature-toggles.js?v=116"></script>
+  <script src="./bulk-classify.js?v=113"></script>
   <script src="./reimbursements.js?v=110"></script>
   <script src="./asset-sync.js"></script>
   <script src="./year-manager.js"></script>
@@ -1824,8 +1825,11 @@
                 </form>
               </div>
               <div class="space-y-2.5">
-                <div class="text-xs font-bold uppercase text-emerald-600 dark:text-emerald-400">Danh mục Thu nhập (<span id="count-inc-cats">0</span>)</div>
-                <div id="ref-income-cats" class="flex flex-wrap gap-1.5"></div>
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div class="text-xs font-bold uppercase text-emerald-600 dark:text-emerald-400">Danh mục Thu nhập (<span id="count-inc-cats">0</span>)</div>
+                  <button id="btn-seed-inc-cats" type="button" class="px-2 py-1 rounded-lg text-[11px] font-semibold bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 hover:bg-emerald-500/20 cursor-pointer">+ Thêm mẫu thu chuẩn</button>
+                </div>
+                <div id="ref-income-cats" class="space-y-2"></div>
                 <form id="form-add-inc-cat" class="flex gap-2">
                   <input id="inp-new-inc-cat" type="text" placeholder="VD: Cổ tức (ct)" class="flex-1 px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs" />
                   <button type="submit" class="px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-semibold cursor-pointer">+ Thêm</button>
@@ -2125,7 +2129,19 @@
       '📦 Tiền chi khác (ck)', '💼 Công tác phí (ctp)', '🚗 Xăng xe công việc (xxcv)', '💰 Tiết kiệm (tk)',
       '📈 Đầu tư (dtu)', '❓ Chưa phân loại (cpl)', '🎉 Giải trí (gt)', '🛠️ Sửa chữa (sc)'
     ];
-    const DEFAULT_INCOME_CATEGORIES = ['💼 Lương (l)', '💸 Thưởng (th)', '🎁 Bán hàng (bh)', '📈 Khác (k)'];
+    const DEFAULT_INCOME_CATEGORIES = [
+      // Thu chính (hiện ở cả Đơn giản & Đầy đủ)
+      '💼 Lương (l)',
+      '🏪 Kinh doanh (kd)',
+      '🛒 Bán hàng chính (bh)',
+      // Thu ngoài các khoản chính (chỉ hiện ở Đầy đủ)
+      '➕ Thu nhập phụ (tnp)',
+      '💸 Thưởng (th)',
+      '🏠 Cho thuê nhà (ctn)',
+      '🏦 Lãi tiết kiệm (ltk)',
+      '📈 Cổ tức / Đầu tư (ct)',
+      '📦 Khác (k)'
+    ];
 
     function getDefaultAssets() {
       return [
@@ -4125,20 +4141,96 @@
 
       document.getElementById('count-exp-cats').textContent = String(appState.expenseCategories.length);
       document.getElementById('count-inc-cats').textContent = String(appState.incomeCategories.length);
+      const isMainIncCatFn = (cat) => {
+        if (typeof window.isMainIncomeCat === 'function') return window.isMainIncomeCat(cat);
+        const n = chuanHoaChuoi(cat);
+        if (/(thu nhap phu|thu nhap them|\(tnp\)|^tnp$|lam them|ban hang phu|ban hang them|\(bhp\)|^bhp$|tay trai|thuong|bonus|kpi|cho thue|dau tu|co tuc|lai tiet kiem|lai suat|tiet kiem|tien hoan|quy den)/.test(n)) return false;
+        return /(luong|\(l\)|^l$|salary|kinh doanh|\(kd\)|^kd$|ban hang|\(bh\)|\(bhc\)|^bh$|^bhc$)/.test(n);
+      };
+      const renameCategoryAt = async (kind, idx) => {
+        const list = kind === 'income' ? appState.incomeCategories : appState.expenseCategories;
+        const oldName = list[idx];
+        if (!oldName) return;
+        const nextRaw = window.prompt('Đổi tên danh mục:', oldName);
+        if (nextRaw === null) return;
+        const nextName = String(nextRaw).trim();
+        if (!nextName || nextName === oldName) return;
+        if (list.some((x, i) => i !== idx && chuanHoaChuoi(x) === chuanHoaChuoi(nextName))) {
+          if (typeof window.tcToast === 'function') window.tcToast('Tên danh mục đã tồn tại.', 'warn');
+          return;
+        }
+        list[idx] = nextName;
+        const matchTxs = (appState.transactions || []).filter((t) => t.type === kind && t.category === oldName);
+        if (matchTxs.length > 0) {
+          const okSync = typeof window.tcConfirm === 'function'
+            ? await window.tcConfirm(`Có ${matchTxs.length} giao dịch cũ đang dùng "${oldName}". Cập nhật sang "${nextName}" luôn nhé?`)
+            : window.confirm(`Có ${matchTxs.length} giao dịch cũ đang dùng "${oldName}". Cập nhật sang "${nextName}" luôn nhé?`);
+          if (okSync) matchTxs.forEach((t) => { t.category = nextName; });
+        }
+        saveAppState(); renderAll();
+        postGasAction('updateCategories', { expenseCategories: appState.expenseCategories, incomeCategories: appState.incomeCategories }, false);
+        if (typeof window.tcToast === 'function') window.tcToast(`Đã đổi tên thành "${nextName}".`, 'success');
+      };
+
       const expBox = document.getElementById('ref-expense-cats');
-      expBox.innerHTML = appState.expenseCategories.map((c, idx) => `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium bg-rose-500/10 text-rose-700 dark:text-rose-300">${escapeHtml(c)}<button data-rm-exp-cat="${idx}" type="button" class="text-rose-400 hover:text-rose-600 cursor-pointer">×</button></span>`).join('');
+      expBox.innerHTML = appState.expenseCategories.map((c, idx) => `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium bg-rose-500/10 text-rose-700 dark:text-rose-300">${escapeHtml(c)}<button data-ed-exp-cat="${idx}" type="button" title="Đổi tên" class="ml-0.5 opacity-60 hover:opacity-100 cursor-pointer">✏️</button><button data-rm-exp-cat="${idx}" type="button" title="Xóa" class="text-rose-400 hover:text-rose-600 cursor-pointer">×</button></span>`).join('');
+      expBox.querySelectorAll('[data-ed-exp-cat]').forEach((btn) => btn.addEventListener('click', () => renameCategoryAt('expense', Number(btn.dataset.edExpCat))));
       expBox.querySelectorAll('[data-rm-exp-cat]').forEach((btn) => btn.addEventListener('click', () => {
         appState.expenseCategories.splice(Number(btn.dataset.rmExpCat), 1);
         saveAppState(); renderAll();
         postGasAction('updateCategories', { expenseCategories: appState.expenseCategories, incomeCategories: appState.incomeCategories }, false);
       }));
+
       const incBox = document.getElementById('ref-income-cats');
-      incBox.innerHTML = appState.incomeCategories.map((c, idx) => `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">${escapeHtml(c)}<button data-rm-inc-cat="${idx}" type="button" class="text-emerald-400 hover:text-rose-500 cursor-pointer">×</button></span>`).join('');
+      const mainIncChips = [];
+      const extraIncChips = [];
+      appState.incomeCategories.forEach((c, idx) => {
+        const isMain = isMainIncCatFn(c);
+        const cls = isMain
+          ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+          : 'bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/20';
+        const html = `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium ${cls}">${escapeHtml(c)}<button data-ed-inc-cat="${idx}" type="button" title="Đổi tên" class="ml-0.5 opacity-60 hover:opacity-100 cursor-pointer">✏️</button><button data-rm-inc-cat="${idx}" type="button" title="Xóa" class="opacity-60 hover:text-rose-500 hover:opacity-100 cursor-pointer">×</button></span>`;
+        if (isMain) mainIncChips.push(html); else extraIncChips.push(html);
+      });
+      incBox.innerHTML = `
+        <div>
+          <div class="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 mb-1">🟢 Thu chính (hiện cả Đơn giản &amp; Đầy đủ)</div>
+          <div class="flex flex-wrap gap-1.5">${mainIncChips.length ? mainIncChips.join('') : '<span class="text-[11px] opacity-60">Chưa có danh mục thu chính nào.</span>'}</div>
+        </div>
+        <div>
+          <div class="text-[11px] font-semibold text-amber-600 dark:text-amber-400 mb-1">🟡 Thu ngoài khoản chính (chỉ hiện ở Đầy đủ)</div>
+          <div class="flex flex-wrap gap-1.5">${extraIncChips.length ? extraIncChips.join('') : '<span class="text-[11px] opacity-60">Chưa có danh mục thu ngoài chính nào.</span>'}</div>
+        </div>`;
+      incBox.querySelectorAll('[data-ed-inc-cat]').forEach((btn) => btn.addEventListener('click', () => renameCategoryAt('income', Number(btn.dataset.edIncCat))));
       incBox.querySelectorAll('[data-rm-inc-cat]').forEach((btn) => btn.addEventListener('click', () => {
         appState.incomeCategories.splice(Number(btn.dataset.rmIncCat), 1);
         saveAppState(); renderAll();
         postGasAction('updateCategories', { expenseCategories: appState.expenseCategories, incomeCategories: appState.incomeCategories }, false);
       }));
+
+      const seedBtn = document.getElementById('btn-seed-inc-cats');
+      if (seedBtn && !seedBtn.dataset.bound) {
+        seedBtn.dataset.bound = '1';
+        seedBtn.addEventListener('click', async () => {
+          const existing = appState.incomeCategories.map((x) => chuanHoaChuoi(x));
+          const existingCodes = existing.map((x) => { const m = x.match(/\(([a-z0-9]+)\)/); return m ? m[1] : ''; }).filter(Boolean);
+          let added = 0;
+          DEFAULT_INCOME_CATEGORIES.forEach((defCat) => {
+            const dn = chuanHoaChuoi(defCat);
+            const mc = dn.match(/\(([a-z0-9]+)\)/);
+            const code = mc ? mc[1] : '';
+            const already = existing.some((e) => e === dn || (code && existingCodes.includes(code)));
+            if (!already) { appState.incomeCategories.push(defCat); added++; }
+          });
+          if (added > 0) {
+            saveAppState(); renderAll();
+            await postGasAction('updateCategories', { expenseCategories: appState.expenseCategories, incomeCategories: appState.incomeCategories }, true);
+            if (typeof window.tcToast === 'function') window.tcToast(`Đã bổ sung ${added} danh mục thu mẫu.`, 'success');
+          } else {
+            if (typeof window.tcToast === 'function') window.tcToast('Bạn đã có đủ các danh mục thu mẫu rồi.', 'info');
+          }
+        });
+      }
       if (window.lucide) lucide.createIcons();
     }
 
@@ -6443,7 +6535,7 @@
             if (!smartCat) {
               const alias = {
                 'di chuyen': 'xang', 'nha o': 'thue nha', 'hoa don': 'dien thoai',
-                'suc khoe': 'kham benh', 'gia dinh': 'bieu bo me', 'thu nhap phu': 'ban hang',
+                'suc khoe': 'kham benh', 'gia dinh': 'bieu bo me', 'thu nhap phu': 'khac',
                 'hoan tien': 'khac', 'thu khac': 'khac', 'chi khac': 'chua phan loai'
               }[targetNorm];
               if (alias) smartCat = pool.find((c) => chuanHoaChuoi(c).includes(alias)) || '';

@@ -54,10 +54,15 @@
 
   const BUILTIN_CAT_KEYWORDS = {
     income: [
+      { code: 'tnp', catHints: ['thu nhap phu', 'thu nhap them', 'tay trai', 'ban hang them', 'ban hang phu'], kws: ['thu nhap phu', 'thu nhap them', 'tay trai', 'lam them', 'ban hang phu', 'ban hang them', 'tnp', 'bh phu'] },
+      { code: 'ctn', catHints: ['cho thue nha', 'cho thue'], kws: ['cho thue nha', 'tien cho thue', 'khach thue nha'] },
       { code: 'l', catHints: ['luong'], kws: ['luong', 'salary', 'payroll', 'tra luong', 'thanh toan luong', 'tam ung luong', 'phu cap'] },
       { code: 'th', catHints: ['thuong'], kws: ['thuong', 'bonus', 'kpi', 'thang 13', 'thuong tet', 'li xi', 'lixi', 'hoa hong', 'commission'] },
-      { code: 'bh', catHints: ['ban hang'], kws: ['ban hang', 'thanh toan don', 'don hang', 'cod', 'doanh thu', 'tien hang', 'coc hang', 'chot don', 'khach ck', 'giao hang tiet kiem', 'ghtk', 'ghn'] },
-      { code: 'k', catHints: ['khac'], kws: ['hoan tien', 'refund', 'cashback', 'lai tien gui', 'lai suat', 'co tuc', 'dividend', 'trung thuong'] }
+      { code: 'kd', catHints: ['kinh doanh'], kws: ['kinh doanh', 'doanh thu kd', 'loi nhuan kd'] },
+      { code: 'bh', catHints: ['ban hang chinh', 'ban hang'], kws: ['ban hang', 'thanh toan don', 'don hang', 'cod', 'doanh thu', 'tien hang', 'coc hang', 'chot don', 'khach ck', 'giao hang tiet kiem', 'ghtk', 'ghn'] },
+      { code: 'ltk', catHints: ['lai tiet kiem', 'lai ngan hang', 'lai suat'], kws: ['lai tiet kiem', 'lai tien gui', 'lai suat', 'tra lai', 'interest'] },
+      { code: 'ct', catHints: ['co tuc', 'dau tu'], kws: ['co tuc', 'dividend', 'loi nhuan dau tu', 'ban co phieu', 'lai chung khoan'] },
+      { code: 'k', catHints: ['khac'], kws: ['hoan tien', 'refund', 'cashback', 'trung thuong'] }
     ],
     expense: [
       { code: 'tk', catHints: ['tiet kiem'], kws: ['tiet kiem', 'money pot', 'auto recurring', 'du phong', 'quy du phong', 'gui tiet kiem', 'tich luy', 'heo dat', 'tui than tai', 'sinh loi tu dong', 'saving', 'savings'] },
