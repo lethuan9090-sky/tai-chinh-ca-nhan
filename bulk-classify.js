@@ -62,7 +62,8 @@
       { code: 'bh', catHints: ['ban hang chinh', 'ban hang'], kws: ['ban hang', 'thanh toan don', 'don hang', 'cod', 'doanh thu', 'tien hang', 'coc hang', 'chot don', 'khach ck', 'giao hang tiet kiem', 'ghtk', 'ghn'] },
       { code: 'ltk', catHints: ['lai tiet kiem', 'lai ngan hang', 'lai suat'], kws: ['lai tiet kiem', 'lai tien gui', 'lai suat', 'tra lai', 'interest'] },
       { code: 'ct', catHints: ['co tuc', 'dau tu'], kws: ['co tuc', 'dividend', 'loi nhuan dau tu', 'ban co phieu', 'lai chung khoan'] },
-      { code: 'k', catHints: ['khac'], kws: ['hoan tien', 'refund', 'cashback', 'trung thuong'] }
+      { code: 'thl', catHints: ['tien hoan lai', 'tien hoan', 'hoan tien'], kws: ['hoan tien', 'tien hoan', 'refund', 'cashback', 'hoan lai'] },
+      { code: 'k', catHints: ['khac'], kws: ['trung thuong'] }
     ],
     expense: [
       { code: 'tk', catHints: ['tiet kiem'], kws: ['tiet kiem', 'money pot', 'auto recurring', 'du phong', 'quy du phong', 'gui tiet kiem', 'tich luy', 'heo dat', 'tui than tai', 'sinh loi tu dong', 'saving', 'savings'] },

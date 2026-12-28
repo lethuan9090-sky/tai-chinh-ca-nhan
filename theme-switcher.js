@@ -442,6 +442,39 @@
         display: flex; align-items: center; justify-content: space-between;
         font-size: 13px; padding: 6px 0; cursor: pointer;
       }
+
+      /* Fix mobile transaction card contrast across all dark themes */
+      html[data-qltc-theme="cyber"] #tx-mobile-list > div {
+        background-color: #0c2038 !important;
+        border-color: #1e4b75 !important;
+        color: #f0f9ff !important;
+      }
+      html[data-qltc-theme="oled"] #tx-mobile-list > div {
+        background-color: #111118 !important;
+        border-color: #27273a !important;
+        color: #f8fafc !important;
+      }
+      html[data-qltc-theme="emerald"] #tx-mobile-list > div {
+        background-color: #093627 !important;
+        border-color: #135d44 !important;
+        color: #ecfdf5 !important;
+      }
+      html[data-qltc-theme="cyber"] #tx-mobile-list button[data-edit-tx],
+      html[data-qltc-theme="oled"] #tx-mobile-list button[data-edit-tx],
+      html[data-qltc-theme="emerald"] #tx-mobile-list button[data-edit-tx] {
+        background-color: rgba(148, 163, 184, 0.2) !important;
+        color: #e2e8f0 !important;
+      }
+      html[data-qltc-theme="light"] #tx-mobile-list > div {
+        background-color: #f8fafc !important;
+        border-color: #e2e8f0 !important;
+        color: #0f172a !important;
+      }
+      html[data-qltc-theme="rose"] #tx-mobile-list > div {
+        background-color: #fff1f5 !important;
+        border-color: #fecdd3 !important;
+        color: #4c0519 !important;
+      }
     `;
     document.head.appendChild(style);
   }

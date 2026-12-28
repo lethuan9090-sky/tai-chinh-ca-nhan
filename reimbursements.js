@@ -49,10 +49,11 @@
   function getIncomeRefundCat() {
     const st = window.appState || {};
     const inc = Array.isArray(st.incomeCategories) ? st.incomeCategories : [];
-    const hit = inc.find((c) => normCat(c).includes('hoan'));
-    if (hit) return hit;
-    const other = inc.find((c) => normCat(c).includes('khac') || normCat(c).includes('(k)'));
-    return other || 'Khác (k)';
+    const hit = inc.find((c) => {
+      const n = normCat(c);
+      return n.includes('hoan') || n.includes('(thl)') || n === 'thl';
+    });
+    return hit || '↩️ Tiền hoàn lại (thl)';
   }
 
   function getAccountList() {

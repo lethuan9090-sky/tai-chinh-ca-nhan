@@ -242,6 +242,9 @@
       cat.includes('lai suat') ||
       cat.includes('tiet kiem') ||
       cat.includes('tien hoan') ||
+      cat.includes('hoan tien') ||
+      cat.includes('(thl)') ||
+      cat === 'thl' ||
       note.includes('thu nhap phu') ||
       note.includes('thu nhap them') ||
       note.includes('ban hang phu') ||
