@@ -238,6 +238,19 @@
     const oldCard = document.getElementById('qltc-couple-cfg-card');
     if (!isHouseholdShared()) {
       if (oldCard) oldCard.remove();
+      const promo = document.createElement('div');
+      promo.id = 'qltc-couple-cfg-card';
+      promo.className = 'p-4 rounded-2xl bg-white dark:bg-slate-900 border border-pink-500/25 space-y-1.5 mt-3';
+      promo.innerHTML = `
+        <div class="flex items-center justify-between gap-2">
+          <div class="font-extrabold text-sm">💑 Chế độ Cặp vợ chồng / Gia đình</div>
+          <span class="px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-pink-500/15 text-pink-400 border border-pink-500/30 shrink-0">Dùng riêng</span>
+        </div>
+        <div class="text-[11.5px] text-slate-500 dark:text-slate-400 leading-relaxed">
+          App có hỗ trợ dùng chung 2 người (tách rõ tab <b>Tổng / Vợ / Chồng / Chung</b>, dữ liệu riêng tư theo mã gia đình độc lập). Vui lòng liên hệ người bán để chuyển sang chế độ vợ chồng.
+        </div>
+      `;
+      view.appendChild(promo);
       return;
     }
     if (oldCard) oldCard.remove();
