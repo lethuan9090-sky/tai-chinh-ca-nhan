@@ -406,17 +406,33 @@
       const ty = getTxYear(tx);
       return getTxMonth(tx) === m && (!ty || ty === activeY);
     });
-    const mainIn = monthTxs.filter(isMainIncomeTx);
+    const isRef = (tx) => (typeof window.isRefundTx === 'function') ? window.isRefundTx(tx) : /^\[HOÀN:\s*[^\]]+\]/i.test(String((tx && tx.note) || ''));
+    const refCat = (tx) => {
+      if (typeof window.getRefundTargetCat === 'function') return window.getRefundTargetCat(tx);
+      const mCat = String((tx && tx.note) || '').match(/^\[HOÀN:\s*([^\]]+)\]/i);
+      return mCat ? mCat[1].trim() : '';
+    };
+    const mainIn = monthTxs.filter((tx) => isMainIncomeTx(tx) && !isRef(tx));
+    const refunds = monthTxs.filter(isRef);
     const exp = monthTxs.filter(isExpenseVisibleInSimple);
     const totalIn = mainIn.reduce((s, t) => s + (Number(t.amount) || 0), 0);
-    const totalExp = exp.reduce((s, t) => s + (Number(t.amount) || 0), 0);
+    const grossExp = exp.reduce((s, t) => s + (Number(t.amount) || 0), 0);
+    const totalRefund = refunds.reduce((s, t) => s + (Number(t.amount) || 0), 0);
+    const totalExp = grossExp - totalRefund;
 
     const catMap = {};
     exp.forEach((t) => {
       const k = String(t.category || 'Chi tiêu khác').trim();
       catMap[k] = (catMap[k] || 0) + (Number(t.amount) || 0);
     });
+    refunds.forEach((t) => {
+      const target = String(refCat(t) || '').trim();
+      if (target && catMap[target] !== undefined) {
+        catMap[target] = catMap[target] - (Number(t.amount) || 0);
+      }
+    });
     const topCats = Object.entries(catMap)
+      .filter(([, v]) => v !== 0)
       .sort((a, b) => b[1] - a[1])
       .slice(0, 6);
 
@@ -425,7 +441,7 @@
       ? all.filter((tx) => toIsoDate(tx.date) === sdDateFilter)
       : monthTxs;
 
-    const recentInAll = baseForRecent.filter(isMainIncomeTx).sort(compareTxVnDesc);
+    const recentInAll = baseForRecent.filter((tx) => isMainIncomeTx(tx) && !isRef(tx)).sort(compareTxVnDesc);
     const recentOutAll = baseForRecent.filter(isExpenseVisibleInSimple).sort(compareTxVnDesc);
 
     const recentInTotal = recentInAll.reduce((s, t) => s + (Number(t.amount) || 0), 0);
@@ -443,7 +459,7 @@
       })
       .reduce((s, t) => s + (Number(t.amount) || 0), 0);
     return {
-      month: m, prevMonth: prevM, totalIn, totalExp, prevExp, remain: totalIn - totalExp,
+      month: m, prevMonth: prevM, totalIn, totalExp, totalRefund, prevExp, remain: totalIn - totalExp,
       topCats, recentIn, recentOut, recentInAllCount: recentInAll.length, recentOutAllCount: recentOutAll.length,
       recentInTotal, recentOutTotal,
     };
@@ -980,7 +996,7 @@
         </div>
         <div class="qltc-sd-kpi">
           <div style="font-size:11px;opacity:0.72;font-weight:600;">Chi tiêu T${d.month}</div>
-          <div class="money-val qltc-sd-kpi-num" style="font-size:20px;font-weight:800;color:#f43f5e;margin-top:3px;">${fmtMoney(d.totalExp)}</div>
+          <div class="money-val qltc-sd-kpi-num" style="font-size:20px;font-weight:800;color:#f43f5e;margin-top:3px;">${fmtMoney(d.totalExp)}</div>${d.totalRefund > 0 ? `<div style="font-size:10px;color:#22d3ee;font-weight:700;margin-top:1px;">↩️ Đã trừ hoàn: -${fmtMoney(d.totalRefund)}</div>` : ""}
           <div style="font-size:10.5px;margin-top:2px;opacity:0.85;">${
             d.prevExp > 0
               ? (() => {

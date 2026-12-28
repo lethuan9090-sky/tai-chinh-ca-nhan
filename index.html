@@ -1,6 +1,44 @@
 <!DOCTYPE html>
 <html lang="vi" class="dark">
 <head>
+  <script>
+    window.vnTodayIso = function (d) {
+      try {
+        const dt = d ? (d instanceof Date ? d : new Date(d)) : new Date();
+        if (isNaN(dt.getTime())) return '';
+        const parts = new Intl.DateTimeFormat('en-CA', {
+          timeZone: 'Asia/Ho_Chi_Minh',
+          year: 'numeric',
+          month: '2-digit',
+          day: '2-digit'
+        }).formatToParts(dt);
+        const y = (parts.find((p) => p.type === 'year') || {}).value;
+        const m = (parts.find((p) => p.type === 'month') || {}).value;
+        const day = (parts.find((p) => p.type === 'day') || {}).value;
+        if (y && m && day) return `${y}-${m}-${day}`;
+      } catch (_) {}
+      const x = d ? new Date(d) : new Date();
+      return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
+    };
+    window.isRefundTx = function (t) {
+      if (!t || t.type !== 'income') return false;
+      const note = String(t.note || '');
+      if (/^\[HOÀN:\s*[^\]]+\]/i.test(note)) return true;
+      const list = (window.appState && window.appState.settings && Array.isArray(window.appState.settings.reimbursements))
+        ? window.appState.settings.reimbursements : [];
+      if (!list.length) return false;
+      return list.some((r) => String(r.txId) === String(t.id));
+    };
+    window.getRefundTargetCat = function (t) {
+      if (!t) return '';
+      const m = String(t.note || '').match(/^\[HOÀN:\s*([^\]]+)\]/i);
+      if (m && m[1]) return m[1].trim();
+      const list = (window.appState && window.appState.settings && Array.isArray(window.appState.settings.reimbursements))
+        ? window.appState.settings.reimbursements : [];
+      const hit = list.find((r) => String(r.txId) === String(t.id));
+      return hit ? (hit.refundForCat || '') : '';
+    };
+  </script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>TC</title>
@@ -232,8 +270,9 @@
   <script src="./pro-upgrades.js?v=94"></script>
   <script src="./admin-approval.js?v=98"></script>
   <script src="./auto-sync-notify.js?v=97"></script>
-  <script src="./privacy-vault.js"></script>
+  <script src="./privacy-vault.js?v=108"></script>
   <script src="./bulk-classify.js?v=102"></script>
+  <script src="./reimbursements.js?v=110"></script>
   <script src="./asset-sync.js"></script>
   <script src="./year-manager.js"></script>
   <script src="./version-manager.js"></script>
@@ -2071,7 +2110,7 @@
       const selfTransfer = isSelfTransfer_(note, appState.settings.userFullName);
       const pool = isIncome ? appState.incomeCategories : appState.expenseCategories;
       const category = (!isIncome && selfTransfer) ? '📦 Tiền chi khác (ck)' : findMatchedCategory_(note, pool);
-      const nowIso = new Date().toISOString().slice(0, 10);
+      const nowIso = window.vnTodayIso();
       const duplicate = isDuplicateTransaction_(appState.transactions, amount, `${nowIso}T${new Date().toTimeString().slice(0, 8)}`, note);
       return { valid: true, bankName: bank.shortName, type, amount, note, category, selfTransfer, duplicate, sheetName: isIncome ? 'Thu' : 'Chi tieu nhap lieu' };
     }
@@ -2279,7 +2318,7 @@
         return {
           id: item.id || `gas-${idx}-${Date.now()}`,
           type: item.type === 'income' ? 'income' : 'expense',
-          date: isoDate || new Date().toISOString().slice(0, 10),
+          date: isoDate || window.vnTodayIso(),
           timestamp: item.timestamp || isoDate || new Date().toISOString(),
           category: item.category || '❓ Chưa phân loại (cpl)',
           account: item.account || 'Google Sheet',
@@ -2669,7 +2708,7 @@
       const now = new Date();
       const activeYrStr = String(appState.settings.year || now.getFullYear());
       const yearTxs = appState.transactions.filter((tx) => !tx.date || tx.date.slice(0, 4) === activeYrStr);
-      const todayIso = now.toISOString().slice(0, 10);
+      const todayIso = window.vnTodayIso(now);
       if (!periodKey || periodKey === 'ALL') return yearTxs;
       if (periodKey === 'TODAY') return appState.transactions.filter((tx) => tx.date === todayIso);
       if (periodKey === 'WEEK') {
@@ -2692,7 +2731,7 @@
       const initialTotal = rawInitialTotal > 0 ? rawInitialTotal : marketTotal;
       const liquidTotal = appState.assets.filter((a) => chuanHoaChuoi(a.type || '').includes('thanh khoan') || chuanHoaChuoi(a.type || '').includes('tiet kiem')).reduce((s, a) => s + (Number(a.marketValue) || 0), 0);
 
-      const totalIncomeAll = appState.transactions.filter((t) => t.type === 'income').reduce((s, t) => s + (Number(t.amount) || 0), 0);
+      const totalIncomeAll = appState.transactions.filter((t) => t.type === 'income' && !window.isRefundTx(t)).reduce((s, t) => s + (Number(t.amount) || 0), 0);
       const totalLivingExpenseAll = appState.transactions.filter((t) => {
         if (t.type !== 'expense') return false;
         const c = chuanHoaChuoi(t.category || '');
@@ -2702,7 +2741,7 @@
       const yrTxs = appState.transactions.filter((t) => !t.date || t.date.slice(0, 4) === activeYrStr);
       const totalSavingsAll = yrTxs.filter((t) => t.type === 'expense' && chuanHoaChuoi(t.category || '').includes('tiet kiem')).reduce((s, t) => s + (Number(t.amount) || 0), 0);
       const totalInvestAll = yrTxs.filter((t) => t.type === 'expense' && chuanHoaChuoi(t.category || '').includes('dau tu')).reduce((s, t) => s + (Number(t.amount) || 0), 0);
-      const totalSideIncomeAll = yrTxs.filter((t) => t.type === 'income' && !chuanHoaChuoi(t.category || '').includes('luong')).reduce((s, t) => s + (Number(t.amount) || 0), 0);
+      const totalSideIncomeAll = yrTxs.filter((t) => t.type === 'income' && !window.isRefundTx(t) && !chuanHoaChuoi(t.category || '').includes('luong')).reduce((s, t) => s + (Number(t.amount) || 0), 0);
 
       const base = marketTotal > 0 ? marketTotal : initialTotal;
       const currentNetWorth = base + totalIncomeAll - totalLivingExpenseAll;
@@ -2827,8 +2866,8 @@
         const m = idx + 1;
         const mm = String(m).padStart(2, '0');
         const items = appState.transactions.filter((tx) => tx.date && tx.date.slice(5, 7) === mm);
-        const salary = items.filter((t) => t.type === 'income' && chuanHoaChuoi(t.category || '').includes('luong')).reduce((s, t) => s + (Number(t.amount) || 0), 0);
-        const sideIncome = items.filter((t) => t.type === 'income' && !chuanHoaChuoi(t.category || '').includes('luong')).reduce((s, t) => s + (Number(t.amount) || 0), 0);
+        const salary = items.filter((t) => t.type === 'income' && !window.isRefundTx(t) && chuanHoaChuoi(t.category || '').includes('luong')).reduce((s, t) => s + (Number(t.amount) || 0), 0);
+        const sideIncome = items.filter((t) => t.type === 'income' && !window.isRefundTx(t) && !chuanHoaChuoi(t.category || '').includes('luong')).reduce((s, t) => s + (Number(t.amount) || 0), 0);
         const livingExpense = items.filter((t) => {
           if (t.type !== 'expense') return false;
           const c = chuanHoaChuoi(t.category || '');
@@ -2903,14 +2942,20 @@
         }
       }
 
-      const salaryTx = list.filter((t) => t.type === 'income' && chuanHoaChuoi(t.category || '').includes('luong')).reduce((s, t) => s + (Number(t.amount) || 0), 0);
-      const sideIncTx = list.filter((t) => t.type === 'income' && !chuanHoaChuoi(t.category || '').includes('luong')).reduce((s, t) => s + (Number(t.amount) || 0), 0);
+      const salaryTx = list.filter((t) => t.type === 'income' && !window.isRefundTx(t) && chuanHoaChuoi(t.category || '').includes('luong')).reduce((s, t) => s + (Number(t.amount) || 0), 0);
+      const sideIncTx = list.filter((t) => t.type === 'income' && !window.isRefundTx(t) && !chuanHoaChuoi(t.category || '').includes('luong')).reduce((s, t) => s + (Number(t.amount) || 0), 0);
       const totalIncTx = salaryTx + sideIncTx;
-      const livingExpTx = list.filter((t) => {
+      const livingExpGrossTx = list.filter((t) => {
         if (t.type !== 'expense') return false;
         const c = chuanHoaChuoi(t.category || '');
         return !c.includes('tiet kiem') && !c.includes('dau tu');
       }).reduce((s, t) => s + (Number(t.amount) || 0), 0);
+      const livingRefundTx = list.filter((t) => {
+        if (!window.isRefundTx(t)) return false;
+        const tc = chuanHoaChuoi(window.getRefundTargetCat(t) || '');
+        return !tc.includes('tiet kiem') && !tc.includes('dau tu');
+      }).reduce((s, t) => s + (Number(t.amount) || 0), 0);
+      const livingExpTx = livingExpGrossTx - livingRefundTx;
       const cashflow = totalIncTx - livingExpTx;
       const savingsRate = totalIncTx > 0 ? Math.max(0, (cashflow / totalIncTx) * 100) : 0;
       const avgMonthlyExp = totalLivingExpenseAll > 0 ? (totalLivingExpenseAll / Math.max(1, now.getMonth() + 1)) : 0;
@@ -3092,8 +3137,8 @@
       const coachBox = document.getElementById('daily-coach-banner');
       const coachBody = document.getElementById('daily-coach-body');
       if (coachBox && coachBody) {
-        const todayIsoStr = now.toISOString().slice(0, 10);
-        const todayInc = appState.transactions.filter((t) => t.type === 'income' && t.date === todayIsoStr).reduce((s, t) => s + (Number(t.amount) || 0), 0);
+        const todayIsoStr = window.vnTodayIso(now);
+        const todayInc = appState.transactions.filter((t) => t.type === 'income' && !window.isRefundTx(t) && t.date === todayIsoStr).reduce((s, t) => s + (Number(t.amount) || 0), 0);
         const bigToday = appState.transactions.filter((t) => t.type === 'expense' && t.date === todayIsoStr && (Number(t.amount) || 0) > 500000);
         const bigRecent = bigToday.length ? bigToday : appState.transactions.filter((t) => {
           if (t.type !== 'expense' || (Number(t.amount) || 0) <= 500000 || !t.date) return false;
@@ -3156,7 +3201,7 @@
       if (!incCatsRender.some((c) => chuanHoaChuoi(c).includes('chua phan loai'))) incCatsRender.push('❓ Chưa phân loại (cpl)');
       const incRowsAll = incCatsRender.map((catFull) => {
         const base = chuanHoaChuoi(getCategoryParts_(catFull).baseName);
-        const sumCat = list.filter((t) => t.type === 'income' && base && chuanHoaChuoi(t.category).includes(base)).reduce((s, t) => s + (Number(t.amount) || 0), 0);
+        const sumCat = list.filter((t) => t.type === 'income' && !window.isRefundTx(t) && base && chuanHoaChuoi(t.category).includes(base)).reduce((s, t) => s + (Number(t.amount) || 0), 0);
         return { catFull, base, sumCat, pct: totalIncTx > 0 ? (sumCat / totalIncTx) * 100 : 0 };
       }).sort((a, b) => b.sumCat - a.sumCat);
       const incHiddenCnt = incRowsAll.filter((r) => r.sumCat <= 0).length;
@@ -3358,7 +3403,7 @@
       document.getElementById('chart-inc-title').textContent = `Thu nhập (${periodLabel})`;
       const incTotals = appState.incomeCategories.map((catFull) => {
         const base = chuanHoaChuoi(getCategoryParts_(catFull).baseName);
-        const val = list.filter((t) => t.type === 'income' && base && chuanHoaChuoi(t.category).includes(base)).reduce((s, t) => s + (Number(t.amount) || 0), 0);
+        const val = list.filter((t) => t.type === 'income' && !window.isRefundTx(t) && base && chuanHoaChuoi(t.category).includes(base)).reduce((s, t) => s + (Number(t.amount) || 0), 0);
         return { label: getCategoryParts_(catFull).baseName || catFull, val };
       }).filter((x) => x.val > 0).sort((a, b) => b.val - a.val);
       renderMini('monthInc', 'chartMonthlyIncome', incTotals, 'Chưa có thu', ['#10b981', '#22d3ee', '#34d399', '#38bdf8', '#a3e635']);
@@ -3469,7 +3514,7 @@
     function evaluateSmartAlerts() {
       const note = document.getElementById('tx-note').value || '';
       const amount = parseVND(document.getElementById('tx-amount').value);
-      const dateStr = document.getElementById('tx-date').value || new Date().toISOString().slice(0, 10);
+      const dateStr = document.getElementById('tx-date').value || window.vnTodayIso();
       const editId = document.getElementById('tx-edit-id').value;
       const txType = document.getElementById('tx-type').value;
       const box = document.getElementById('tx-smart-alerts');
@@ -4269,7 +4314,7 @@
           : 'qe-tab-btn px-2 py-2 rounded-xl text-[11px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 cursor-pointer';
       });
 
-      const today = new Date().toISOString().slice(0, 10);
+      const today = window.vnTodayIso();
       if (mode === 'goal') {
         bodyEl.innerHTML = `
           <div><label class="block text-xs text-slate-500 mb-1">Mục tiêu năm (Tiết kiệm + Đầu tư, ₫)</label><input id="qe-goal" type="text" value="${formatVND(appState.settings.targetAccumulation).replace(' ₫', '')}" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-bold tabular-nums" /></div>
@@ -4335,7 +4380,7 @@
       } else if (mode === 'income') {
         const amt = parseVND(document.getElementById('qe-tx-amount').value);
         if (amt <= 0) { showToast('Vui lòng nhập số tiền hợp lệ.', 'warn'); return; }
-        const dateVal = document.getElementById('qe-tx-date').value || new Date().toISOString().slice(0, 10);
+        const dateVal = document.getElementById('qe-tx-date').value || window.vnTodayIso();
         const catVal = document.getElementById('qe-tx-cat').value;
         const noteVal = document.getElementById('qe-tx-note').value.trim() || catVal;
         const newTx = { id: `tx-${Date.now()}`, date: dateVal, timestamp: `${dateVal}T${new Date().toTimeString().slice(0, 8)}`, type: 'income', category: catVal, amount: amt, note: noteVal, account: 'Web App' };
@@ -4441,7 +4486,7 @@
 
       document.getElementById('btn-quick-add-top').addEventListener('click', () => {
         switchView('transactions');
-        document.getElementById('tx-date').value = new Date().toISOString().slice(0, 10);
+        document.getElementById('tx-date').value = window.vnTodayIso();
         setTimeout(() => document.getElementById('tx-amount').focus(), 80);
       });
 
@@ -4552,7 +4597,7 @@
         try {
           const editId = document.getElementById('tx-edit-id').value;
           const type = document.getElementById('tx-type').value;
-          const date = document.getElementById('tx-date').value || new Date().toISOString().slice(0, 10);
+          const date = document.getElementById('tx-date').value || window.vnTodayIso();
           const category = document.getElementById('tx-category').value;
           const account = document.getElementById('tx-account').value.trim() || 'Web App';
           const note = document.getElementById('tx-note').value.trim();
@@ -4619,7 +4664,7 @@
       document.getElementById('btn-parse-commit').addEventListener('click', async () => {
         const parsed = parseBankEmail_(document.getElementById('gm-test-subject').value, document.getElementById('gm-test-body').value, document.getElementById('gm-test-bank').value);
         if (!parsed.valid) { showToast(parsed.reason || 'Email không hợp lệ.', 'warn'); return; }
-        const today = new Date().toISOString().slice(0, 10);
+        const today = window.vnTodayIso();
         const newTx = { id: `gm-${Date.now()}`, type: parsed.type, date: today, timestamp: `${today}T${new Date().toTimeString().slice(0, 8)}`, category: parsed.category, account: `Gmail (${parsed.bankName})`, amount: parsed.amount, note: parsed.note };
         appState.transactions.unshift(newTx); saveAppState(); renderAll();
         await postGasAction('addTransaction', { transaction: newTx }, true);
@@ -4771,7 +4816,7 @@
 
       document.getElementById('btn-export-json').addEventListener('click', () => {
         const blob = new Blob([JSON.stringify(appState, null, 2)], { type: 'application/json' });
-        const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `qltc-2026-backup-${new Date().toISOString().slice(0, 10)}.json`; a.click();
+        const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `qltc-2026-backup-${window.vnTodayIso()}.json`; a.click();
         showToast('Đã tải file sao lưu JSON!');
       });
       document.getElementById('input-import-json').addEventListener('change', (e) => {
@@ -4826,7 +4871,7 @@
       bindAllEvents();
 
       const now = new Date();
-      document.getElementById('tx-date').value = now.toISOString().slice(0, 10);
+      document.getElementById('tx-date').value = window.vnTodayIso(now);
       document.getElementById('select-month').value = String(now.getMonth() + 1);
 
       renderAbbrChipsAndLegend();
@@ -4855,7 +4900,7 @@
         const dNum = parseInt(t.date.slice(8, 10), 10);
         if (!dayMap[dNum]) dayMap[dNum] = { inc: 0, exp: 0, items: [] };
         const amt = Number(t.amount) || 0;
-        if (t.type === 'income') { dayMap[dNum].inc += amt; sumInc += amt; }
+        if (t.type === 'income' && !window.isRefundTx(t)) { dayMap[dNum].inc += amt; sumInc += amt; }
         else { dayMap[dNum].exp += amt; sumExp += amt; }
         dayMap[dNum].items.push(t);
       });
@@ -4870,7 +4915,7 @@
       const firstDay = new Date(calYear, calMonth - 1, 1);
       const startOffset = (firstDay.getDay() + 6) % 7; // Monday = 0
       const totalDays = new Date(calYear, calMonth, 0).getDate();
-      const todayIso = new Date().toISOString().slice(0, 10);
+      const todayIso = window.vnTodayIso();
 
       let cells = '';
       for (let e = 0; e < startOffset; e++) {
@@ -4908,7 +4953,7 @@
       const p = dateIso.split('-');
       document.getElementById('cal-day-modal-title').textContent = `Chi tiết ngày ${p[2]}/${p[1]}/${p[0]}`;
       const items = appState.transactions.filter((t) => t.date === dateIso);
-      const inc = items.filter((t) => t.type === 'income').reduce((s, t) => s + (Number(t.amount) || 0), 0);
+      const inc = items.filter((t) => t.type === 'income' && !window.isRefundTx(t)).reduce((s, t) => s + (Number(t.amount) || 0), 0);
       const exp = items.filter((t) => t.type === 'expense').reduce((s, t) => s + (Number(t.amount) || 0), 0);
       document.getElementById('cal-day-inc').textContent = formatVND(inc);
       document.getElementById('cal-day-exp').textContent = formatVND(exp);
@@ -5149,7 +5194,7 @@
           closeReconcileModal();
           return;
         }
-        const todayIso = new Date().toISOString().slice(0, 10);
+        const todayIso = window.vnTodayIso();
         const userNote = document.getElementById('reconcile-note').value.trim();
         const isPos = diff > 0;
         const newTx = {
@@ -5350,7 +5395,7 @@
       if (typeof switchView === 'function') switchView('transactions');
       const amtEl = document.getElementById('tx-amount');
       const dateEl = document.getElementById('tx-date');
-      if (dateEl && !dateEl.value) dateEl.value = new Date().toISOString().slice(0, 10);
+      if (dateEl && !dateEl.value) dateEl.value = window.vnTodayIso();
       if (amtEl) setTimeout(() => amtEl.focus(), 120);
     };
 
@@ -5365,7 +5410,7 @@
         const catEl = document.getElementById('tx-category');
         if (catEl) catEl.value = catName;
         const dateEl = document.getElementById('tx-date');
-        if (dateEl && !dateEl.value) dateEl.value = new Date().toISOString().slice(0, 10);
+        if (dateEl && !dateEl.value) dateEl.value = window.vnTodayIso();
         const amtEl = document.getElementById('tx-amount');
         if (amtEl) amtEl.focus();
       }, 60);
@@ -5440,7 +5485,7 @@
       fromSel.innerHTML = opts;
       toSel.innerHTML = opts;
       if (assets.length > 1) toSel.selectedIndex = 1;
-      document.getElementById('tr-date').value = new Date().toISOString().slice(0, 10);
+      document.getElementById('tr-date').value = window.vnTodayIso();
       document.getElementById('tr-amount').value = '';
       document.getElementById('tr-note').value = '';
       renderTransfersHistory_();
@@ -5548,7 +5593,7 @@
           const fromIdx = Number(document.getElementById('tr-from').value);
           const toIdx = Number(document.getElementById('tr-to').value);
           const amt = parseVND(document.getElementById('tr-amount').value);
-          const date = document.getElementById('tr-date').value || new Date().toISOString().slice(0, 10);
+          const date = document.getElementById('tr-date').value || window.vnTodayIso();
           const note = document.getElementById('tr-note').value.trim();
           if (fromIdx === toIdx) { showToast('Vui lòng chọn 2 ví khác nhau.', 'warning'); return; }
           if (amt <= 0) { showToast('Số tiền chuyển phải lớn hơn 0.', 'warning'); return; }
@@ -5679,7 +5724,7 @@
       if (!box || typeof getSelectedMonthKey !== 'function' || typeof getFilteredByPeriod !== 'function') return;
       const periodKey = getSelectedMonthKey();
       const monthTx = getFilteredByPeriod(periodKey === 'ALL' ? String(new Date().getMonth() + 1) : periodKey);
-      const totalInc = monthTx.filter((t) => t.type === 'income').reduce((s, t) => s + (Number(t.amount) || 0), 0);
+      const totalInc = monthTx.filter((t) => t.type === 'income' && !window.isRefundTx(t)).reduce((s, t) => s + (Number(t.amount) || 0), 0);
       const essentialKw = ['an uong', 'thue nha', 'bieu bo me', 'dien thoai', 'kham benh', 'xang xe', 'cong tac phi', 'sua chua'];
       let essential = 0, wants = 0, savings = 0;
       monthTx.filter((t) => t.type === 'expense').forEach((t) => {
@@ -6515,7 +6560,7 @@
       voiceSaving_ = true;
       setTimeout(() => { voiceSaving_ = false; }, 800);
       const now = new Date();
-      const today = now.toISOString().slice(0, 10);
+      const today = window.vnTodayIso(now);
       const newTx = { id: `voice-${Date.now()}`, type: p.type, date: today, timestamp: `${today}T${now.toTimeString().slice(0, 8)}`, category: p.category, account: 'Tiền mặt', amount: p.amount, note: p.note };
       appState.transactions.unshift(newTx);
       saveAppState(); renderAll(); closeVoiceTxModal();
@@ -6529,7 +6574,7 @@
     let jarTodayIndex_ = 1;
 
     function loadJarState_() {
-      const defStart = new Date().toISOString().slice(0, 10);
+      const defStart = window.vnTodayIso();
       const def = { started: false, startDate: defStart, completed: {}, bank: 'VCB', acc: '', name: '' };
       try {
         const raw = localStorage.getItem(JAR_STORAGE_KEY);
@@ -6554,7 +6599,7 @@
     };
     window.startJar365 = function () {
       jarState.started = true;
-      jarState.startDate = new Date().toISOString().slice(0, 10);
+      jarState.startDate = window.vnTodayIso();
       saveJarState_(); renderJar365();
       showToast('Đã mở Hũ Tiết Kiệm 365 Ngày! Nhắc nhở mỗi 20:00 tối.', 'success');
     };
@@ -6599,7 +6644,7 @@
       document.getElementById('vqr-bank').value = jarState.bank || 'VCB';
       document.getElementById('vqr-acc').value = jarState.acc || '';
       document.getElementById('vqr-name').value = jarState.name || '';
-      document.getElementById('vqr-start').value = jarState.startDate || new Date().toISOString().slice(0, 10);
+      document.getElementById('vqr-start').value = jarState.startDate || window.vnTodayIso();
       const m = document.getElementById('vietqr-cfg-modal'); m.classList.remove('hidden'); m.classList.add('flex');
     };
     window.closeVietQrCfgModal = function () {
@@ -6607,7 +6652,7 @@
     };
 
     window.downloadJar365Ics = function () {
-      const s = (jarState.startDate || new Date().toISOString().slice(0, 10)).replace(/-/g, '');
+      const s = (jarState.startDate || window.vnTodayIso()).replace(/-/g, '');
       const ics = [
         'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//TaiChinh2026//HuTietKiem365//VI',
         'BEGIN:VEVENT', `UID:hu365-${s}@taichinh2026`, `DTSTART:${s}T200000`, `DTEND:${s}T201500`,
@@ -6741,7 +6786,7 @@
         const c = chuanHoaChuoi(t.category || '');
         const amt = Number(t.amount) || 0;
         if (t.type === 'expense' && (c.includes('tiet kiem') || c.includes('dau tu'))) tkDtuYear += amt;
-        if (t.type === 'income' && !c.includes('luong')) sideYear += amt;
+        if (t.type === 'income' && !window.isRefundTx(t) && !c.includes('luong')) sideYear += amt;
       });
       const yrPct = yearGoal > 0 ? (tkDtuYear / yearGoal) * 100 : 0;
       const sdPct = sideGoal > 0 ? (sideYear / sideGoal) * 100 : 0;
@@ -6828,7 +6873,7 @@
       pTx.forEach((t) => {
         const c = chuanHoaChuoi(t.category || '');
         const amt = Number(t.amount) || 0;
-        if (t.type === 'income') pInc += amt;
+        if (t.type === 'income' && !window.isRefundTx(t)) pInc += amt;
         else {
           if (c.includes('tiet kiem') || c.includes('dau tu')) pSav += amt;
           else {
@@ -6952,7 +6997,7 @@
         const c = chuanHoaChuoi(t.category || '');
         const amt = Number(t.amount) || 0;
         if (t.type === 'expense' && (c.includes('tiet kiem') || c.includes('dau tu'))) tkY += amt;
-        if (t.type === 'income' && !c.includes('luong')) sideY += amt;
+        if (t.type === 'income' && !window.isRefundTx(t) && !c.includes('luong')) sideY += amt;
       });
       setNeedle('needle-arc-year', 'needle-line-year', 'needle-txt-year', 'needle-sub-year', tkY, Number(appState.settings.targetAccumulation) || 20000000, '#f59e0b');
       setNeedle('needle-arc-side', 'needle-line-side', 'needle-txt-side', 'needle-sub-side', sideY, Number(appState.settings.sideGoal) || 10000000, '#22d3ee');

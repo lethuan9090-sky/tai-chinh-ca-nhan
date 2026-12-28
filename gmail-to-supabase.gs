@@ -389,7 +389,7 @@ function quetGmailDayLenSupabase() {
       return { ok: true, count: 0, message: "Không có email ngân hàng mới." };
     }
 
-    var tz = Session.getScriptTimeZone() || "Asia/Ho_Chi_Minh";
+    var tz = "Asia/Ho_Chi_Minh";
     var doneLabel = getOrCreateLabel_(DONE_LABEL);
     var bankLabelCache = {};
     var rowsToPush = [];
