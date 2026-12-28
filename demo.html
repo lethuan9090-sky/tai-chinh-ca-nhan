@@ -1,0 +1,818 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>TC — Bản Dùng Thử (Dữ liệu mẫu)</title>
+  <meta name="theme-color" content="#04131c" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root { color-scheme: dark; }
+    * { -webkit-tap-highlight-color: transparent; }
+    body {
+      font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+      background:
+        radial-gradient(900px 500px at 15% -10%, rgba(16, 185, 129, 0.16), transparent 60%),
+        radial-gradient(800px 420px at 90% 0%, rgba(34, 211, 238, 0.14), transparent 55%),
+        #04131c;
+      color: #f1f5f9;
+      min-height: 100vh;
+      padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+    }
+    .card {
+      background: rgba(11, 27, 38, 0.86);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      border-radius: 20px;
+      box-shadow: 0 10px 28px -18px rgba(0, 0, 0, 0.7);
+    }
+    .card-accent {
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.14), rgba(6, 182, 212, 0.10));
+      border: 1px solid rgba(34, 211, 238, 0.30);
+    }
+    .glass-nav {
+      background: rgba(7, 22, 32, 0.90);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border-top: 1px solid rgba(148, 163, 184, 0.18);
+    }
+    .tab-pill.active {
+      background: linear-gradient(135deg, #10b981, #06b6d4);
+      color: #04131c;
+      font-weight: 800;
+    }
+    .mode-btn.active {
+      background: linear-gradient(135deg, #10b981, #22d3ee);
+      color: #04131c;
+      font-weight: 800;
+      box-shadow: 0 6px 16px -6px rgba(16, 185, 129, 0.6);
+    }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    .fade-in { animation: fadeUp 0.22s ease-out both; }
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .hide-scroll::-webkit-scrollbar { display: none; }
+    .hide-scroll { -ms-overflow-style: none; scrollbar-width: none; }
+    .full-only { display: none; }
+    body.mode-full .full-only { display: block; }
+    body.mode-full .full-only-grid { display: grid; }
+    body.mode-simple .full-only-grid { display: none; }
+    body.mode-full .full-only-flex { display: flex; }
+    body.mode-simple .full-only-flex { display: none; }
+  </style>
+</head>
+<body class="mode-full">
+
+  <!-- Banner thông báo bản mẫu -->
+  <div class="bg-gradient-to-r from-emerald-600/25 via-cyan-600/20 to-teal-600/25 border-b border-emerald-400/25">
+    <div class="max-w-4xl mx-auto px-4 py-2 flex flex-wrap items-center justify-between gap-2 text-[12px]">
+      <div class="flex items-center gap-2 text-emerald-200 font-semibold">
+        <span class="inline-flex h-2 w-2 rounded-full bg-emerald-400 animate-pulse"></span>
+        <span>Bản xem trước có sẵn <b>dữ liệu mẫu</b> — khi bạn tạo tài khoản thật, dữ liệu sẽ <b>trắng 100%</b>.</span>
+      </div>
+      <a href="./index.html" class="px-3 py-1 rounded-full bg-emerald-400 text-slate-950 font-extrabold hover:bg-emerald-300 transition shrink-0">
+        Tạo tài khoản ngay →
+      </a>
+    </div>
+  </div>
+
+  <!-- Header -->
+  <header class="sticky top-0 z-30 backdrop-blur-md bg-[#04131c]/85 border-b border-slate-700/40">
+    <div class="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-emerald-400 to-cyan-400 flex items-center justify-center shadow-lg shadow-emerald-500/20 shrink-0 text-slate-950 font-black text-base">
+          TC
+        </div>
+        <div class="min-w-0">
+          <div class="font-extrabold text-[15px] leading-tight truncate">TC • Tài Chính Cá Nhân</div>
+          <div class="text-[11px] text-emerald-300/90 font-medium">Tháng 12/2026 • Dữ liệu minh họa</div>
+        </div>
+      </div>
+
+      <!-- Chuyển 2 chế độ: Đơn giản / Đầy đủ -->
+      <div class="inline-flex p-1 rounded-full bg-slate-900/90 border border-slate-700/70 shrink-0 text-[11.5px]">
+        <button id="btn-mode-simple" type="button" class="mode-btn px-3 py-1.5 rounded-full text-slate-300 font-bold transition">
+          Đơn giản
+        </button>
+        <button id="btn-mode-full" type="button" class="mode-btn active px-3 py-1.5 rounded-full text-slate-300 font-bold transition">
+          Đầy đủ
+        </button>
+      </div>
+    </div>
+
+    <!-- Thanh tab chính (Desktop + Mobile scroll) -->
+    <div class="max-w-4xl mx-auto px-4 pb-2.5">
+      <div class="flex gap-1.5 overflow-x-auto hide-scroll">
+        <button data-tab="overview" class="tab-pill active px-3.5 py-1.5 rounded-full text-xs bg-slate-800/80 text-slate-200 border border-slate-700/60 shrink-0">📊 Tổng quan</button>
+        <button data-tab="ledger" class="tab-pill px-3.5 py-1.5 rounded-full text-xs bg-slate-800/80 text-slate-200 border border-slate-700/60 shrink-0">⇄ Thu / Chi</button>
+        <button data-tab="budget" class="tab-pill px-3.5 py-1.5 rounded-full text-xs bg-slate-800/80 text-slate-200 border border-slate-700/60 shrink-0">🎯 Ngân sách &amp; Tài sản</button>
+        <button data-tab="features" class="tab-pill px-3.5 py-1.5 rounded-full text-xs bg-slate-800/80 text-slate-200 border border-slate-700/60 shrink-0">✨ 7 Tính năng</button>
+        <button data-tab="start" class="tab-pill px-3.5 py-1.5 rounded-full text-xs bg-amber-500/20 text-amber-200 border border-amber-400/40 font-bold shrink-0">🚀 Bắt đầu</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-4xl mx-auto px-4 pt-4 space-y-4">
+
+    <!-- ================= TAB 1: TỔNG QUAN ================= -->
+    <section id="tab-overview" class="space-y-4 fade-in">
+      <!-- KPI cards -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div class="card p-3.5">
+          <div class="text-[11px] text-slate-400 font-semibold">Tổng Thu nhập T12</div>
+          <div id="kpi-income" class="text-lg sm:text-xl font-extrabold text-emerald-400 tabular-nums mt-1">0 đ</div>
+          <div class="text-[10.5px] text-slate-400 mt-0.5">Lương • Thưởng • Bán hàng</div>
+        </div>
+        <div class="card p-3.5">
+          <div class="text-[11px] text-slate-400 font-semibold">Tổng Chi tiêu T12</div>
+          <div id="kpi-expense" class="text-lg sm:text-xl font-extrabold text-rose-400 tabular-nums mt-1">0 đ</div>
+          <div id="kpi-cap-note" class="text-[10.5px] text-amber-300 mt-0.5">Kiểm soát tốt</div>
+        </div>
+        <div class="card p-3.5">
+          <div class="text-[11px] text-slate-400 font-semibold">Tiết kiệm &amp; Đầu tư</div>
+          <div id="kpi-invest" class="text-lg sm:text-xl font-extrabold text-cyan-300 tabular-nums mt-1">0 đ</div>
+          <div id="kpi-save-rate" class="text-[10.5px] text-cyan-200/80 mt-0.5">Tỷ lệ tích lũy</div>
+        </div>
+        <div class="card p-3.5">
+          <div class="text-[11px] text-slate-400 font-semibold">Còn lại trong tháng</div>
+          <div id="kpi-balance" class="text-lg sm:text-xl font-extrabold text-white tabular-nums mt-1">0 đ</div>
+          <div class="text-[10.5px] text-emerald-300/90 mt-0.5">Sẵn sàng chi / tích lũy</div>
+        </div>
+      </div>
+
+      <!-- Gợi ý đang ở chế độ nào -->
+      <div class="card card-accent px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-[12px]">
+        <div id="mode-banner-text" class="text-slate-200">
+          Đang xem <b>Chế độ Đầy đủ</b>: hiện trọn bộ biểu đồ, trần chi tiêu 60%, ngân sách danh mục, tài sản &amp; tính năng vợ chồng.
+        </div>
+        <button id="btn-try-add" type="button" class="px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs shrink-0 transition">
+          + Ghi thử giao dịch
+        </button>
+      </div>
+
+      <!-- Chế độ Đầy đủ: Bộ lọc Vợ / Chồng / Chung minh họa -->
+      <div class="card p-3.5 full-only">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="text-xs font-extrabold text-pink-300">💑 Minh họa chế độ Cặp vợ chồng (Dùng chung gia đình)</div>
+          <div class="flex gap-1.5 text-[11px]">
+            <button data-owner="all" class="owner-pill px-2.5 py-1 rounded-lg bg-pink-500 text-white font-bold">Tổng</button>
+            <button data-owner="Mình" class="owner-pill px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 font-semibold">Chồng</button>
+            <button data-owner="Vợ" class="owner-pill px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 font-semibold">Vợ</button>
+            <button data-owner="Chung" class="owner-pill px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 font-semibold">Chung</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Biểu đồ -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="card p-4">
+          <div class="flex items-center justify-between mb-2">
+            <h3 class="font-extrabold text-sm text-rose-300">Cơ cấu Chi tiêu (T12)</h3>
+            <span class="text-[11px] text-slate-400">Bấm từng phần để xem</span>
+          </div>
+          <div class="h-60 flex items-center justify-center">
+            <canvas id="chart-expense"></canvas>
+          </div>
+        </div>
+
+        <div class="card p-4 full-only">
+          <div class="flex items-center justify-between mb-2">
+            <h3 class="font-extrabold text-sm text-emerald-300">Thu vs Chi &amp; Tích lũy (6 tháng)</h3>
+            <span class="text-[11px] text-slate-400">Triệu đồng</span>
+          </div>
+          <div class="h-60">
+            <canvas id="chart-trend"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Thanh tiến độ trần chi tiêu cá nhân 60% (Full only) -->
+      <div class="card p-4 full-only space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div class="font-extrabold text-sm text-amber-300">⚡ Trần chi tiêu sinh hoạt cá nhân (60% thu nhập)</div>
+            <div class="text-[11.5px] text-slate-400">Tự loại trừ Biếu bố mẹ, Tiết kiệm, Đầu tư (tùy chỉnh chọn từng danh mục được).</div>
+          </div>
+          <span id="cap-pct-badge" class="px-2.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-xs font-extrabold">0%</span>
+        </div>
+        <div class="w-full h-3 rounded-full bg-slate-800 overflow-hidden">
+          <div id="cap-bar" class="h-full rounded-full bg-gradient-to-r from-emerald-400 to-cyan-400 transition-all duration-300" style="width: 0%;"></div>
+        </div>
+        <div id="cap-detail" class="text-[11.5px] text-slate-300"></div>
+      </div>
+
+      <!-- Giao dịch gần đây (hiện cả 2 chế độ) -->
+      <div class="card p-4">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="font-extrabold text-sm">Ghi chép gần đây</h3>
+          <button data-goto="ledger" class="text-xs text-cyan-300 font-bold hover:underline">Xem tất cả →</button>
+        </div>
+        <div id="recent-list" class="divide-y divide-slate-800/80"></div>
+      </div>
+
+      <!-- 7 tính năng nổi bật LUÔN HIỆN để khách ấn vào xem -->
+      <div class="card p-4 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h3 class="font-extrabold text-[15px] text-emerald-300">✨ 7 tính năng nổi bật của TC</h3>
+            <p class="text-[11.5px] text-slate-400">Chạm vào từng mục để xem chi tiết cách hoạt động.</p>
+          </div>
+          <span class="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 text-[10.5px] font-bold border border-emerald-400/30 shrink-0">Có sẵn trong app</span>
+        </div>
+        <div id="highlights-grid-home" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+      </div>
+    </section>
+
+    <!-- ================= TAB 2: THU / CHI ================= -->
+    <section id="tab-ledger" class="hidden space-y-4 fade-in">
+      <div class="card p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="font-extrabold text-base">Sổ Thu / Chi mẫu (Tháng 12/2026)</h2>
+            <p class="text-xs text-slate-400">Lọc nhanh theo loại hoặc tìm từ khóa. Bạn có thể bấm <b>+ Ghi thử giao dịch</b> để trải nghiệm.</p>
+          </div>
+          <button id="btn-try-add-2" type="button" class="px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs">+ Ghi thử</button>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <input id="ledger-search" type="text" placeholder="Tìm ghi chú, danh mục, ngân hàng..." class="flex-1 min-w-[180px] px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs outline-none focus:border-cyan-400" />
+          <select id="ledger-filter" class="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs outline-none">
+            <option value="all">Tất cả giao dịch</option>
+            <option value="income">Chỉ Thu nhập (+)</option>
+            <option value="expense">Chỉ Chi tiêu (-)</option>
+            <option value="invest">Tiết kiệm &amp; Đầu tư</option>
+          </select>
+        </div>
+        <div id="ledger-summary" class="text-xs text-slate-300 flex flex-wrap gap-4 pt-1"></div>
+        <div id="ledger-list" class="divide-y divide-slate-800/80"></div>
+      </div>
+    </section>
+
+    <!-- ================= TAB 3: NGÂN SÁCH & TÀI SẢN ================= -->
+    <section id="tab-budget" class="hidden space-y-4 fade-in">
+      <div class="card p-4 space-y-3">
+        <h2 class="font-extrabold text-base text-cyan-300">🎯 Ngân sách chi tiêu theo danh mục</h2>
+        <p class="text-xs text-slate-400">Tự động báo màu xanh / vàng / đỏ theo tiến độ ngày trong tháng.</p>
+        <div id="budget-bars" class="space-y-3"></div>
+      </div>
+
+      <div class="card p-4 space-y-3">
+        <h2 class="font-extrabold text-base text-emerald-300">🏦 Tài sản, Tiết kiệm &amp; Đầu tư (mẫu)</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3" id="asset-cards"></div>
+      </div>
+
+      <div class="card p-4 space-y-2.5 full-only">
+        <h2 class="font-extrabold text-base text-amber-300">🔔 Nhắc nhở định kỳ hàng tháng</h2>
+        <p class="text-xs text-slate-400">Đến ngày đã chọn sẽ nhắc chuyển tiền — không tự ghi nhầm vào sổ Thu/Chi.</p>
+        <div class="space-y-2 text-xs">
+          <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-900/80 border border-slate-800">
+            <div><div class="font-bold">🏠 Thuê nhà</div><div class="text-slate-400">Nhắc ngày 01 hàng tháng</div></div>
+            <div class="font-extrabold text-rose-300 tabular-nums">4.500.000 đ</div>
+          </div>
+          <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-900/80 border border-slate-800">
+            <div><div class="font-bold">👪 Biếu bố mẹ</div><div class="text-slate-400">Nhắc ngày 10 hàng tháng</div></div>
+            <div class="font-extrabold text-rose-300 tabular-nums">3.000.000 đ</div>
+          </div>
+          <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-900/80 border border-slate-800">
+            <div><div class="font-bold">💰 Chuyển tiết kiệm tự động</div><div class="text-slate-400">Nhắc ngày 15 hàng tháng</div></div>
+            <div class="font-extrabold text-cyan-300 tabular-nums">5.000.000 đ</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= TAB 4: 7 TÍNH NĂNG NỔI BẬT ================= -->
+    <section id="tab-features" class="hidden space-y-4 fade-in">
+      <div class="card p-4 space-y-3">
+        <div>
+          <h2 class="font-extrabold text-base text-emerald-300">✨ 7 tính năng nổi bật của TC</h2>
+          <p class="text-xs text-slate-400">Bấm vào bất kỳ tính năng nào để xem chi tiết cách dùng thực tế.</p>
+        </div>
+        <div id="highlights-grid-tab" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+      </div>
+    </section>
+
+    <!-- ================= TAB 5: BẮT ĐẦU ================= -->
+    <section id="tab-start" class="hidden space-y-4 fade-in">
+      <div class="card card-accent p-5 space-y-4">
+        <div>
+          <span class="px-2.5 py-1 rounded-full bg-amber-400/20 text-amber-300 border border-amber-400/40 text-[11px] font-extrabold">BẮT ĐẦU TRONG 3 PHÚT</span>
+          <h2 class="font-extrabold text-xl mt-2">Hướng dẫn tạo tài khoản &amp; bắt đầu sử dụng</h2>
+          <p class="text-xs text-slate-300 mt-1">
+            Toàn bộ con số ở trang xem trước này <b>chỉ là dữ liệu mẫu</b>. Ngay khi bạn đăng nhập tài khoản thật, <b>dữ liệu của bạn sẽ trắng 100%</b> và khóa riêng tư cho chỉ mình bạn.
+          </p>
+        </div>
+
+        <ol class="space-y-3 text-[13px]">
+          <li class="flex gap-3 p-3 rounded-2xl bg-slate-900/75 border border-slate-700/60">
+            <span class="w-7 h-7 rounded-full bg-emerald-400 text-slate-950 font-black text-xs flex items-center justify-center shrink-0">1</span>
+            <div>
+              <div class="font-bold">Bấm “Tạo tài khoản &amp; Bắt đầu” rồi đăng nhập bằng Google</div>
+              <div class="text-xs text-slate-400 mt-0.5">Không cần nhớ mật khẩu app riêng, bảo mật trực tiếp theo Gmail của bạn.</div>
+            </div>
+          </li>
+          <li class="flex gap-3 p-3 rounded-2xl bg-slate-900/75 border border-slate-700/60">
+            <span class="w-7 h-7 rounded-full bg-emerald-400 text-slate-950 font-black text-xs flex items-center justify-center shrink-0">2</span>
+            <div>
+              <div class="font-bold">Gửi yêu cầu kích hoạt &amp; nhận sổ trắng 100%</div>
+              <div class="text-xs text-slate-400 mt-0.5">Sau khi chủ app duyệt email của bạn (chế độ Dùng riêng hoặc Vợ chồng), bạn vào thẳng sổ trống hoàn toàn — 0 đ, không dính dữ liệu mẫu.</div>
+            </div>
+          </li>
+          <li class="flex gap-3 p-3 rounded-2xl bg-slate-900/75 border border-slate-700/60">
+            <span class="w-7 h-7 rounded-full bg-emerald-400 text-slate-950 font-black text-xs flex items-center justify-center shrink-0">3</span>
+            <div>
+              <div class="font-bold">Thiết lập danh mục, ngân sách &amp; số dư ban đầu</div>
+              <div class="text-xs text-slate-400 mt-0.5">Thêm/xóa danh mục theo thói quen riêng, đặt hạn mức chi tiêu từng mục và mục tiêu tiết kiệm tháng.</div>
+            </div>
+          </li>
+          <li class="flex gap-3 p-3 rounded-2xl bg-slate-900/75 border border-slate-700/60">
+            <span class="w-7 h-7 rounded-full bg-emerald-400 text-slate-950 font-black text-xs flex items-center justify-center shrink-0">4</span>
+            <div>
+              <div class="font-bold">Bật tự động quét giao dịch ngân hàng (tùy chọn)</div>
+              <div class="text-xs text-slate-400 mt-0.5">Vào <b>Cài đặt</b> → chọn <b>📧 Gmail</b> (iPhone &amp; Android) hoặc <b>🤖 Android OTT</b> (miễn phí, không cần SMS). Chỉ cần copy mã <code>INGEST_TOKEN</code> 1 lần — không cần mật khẩu.</div>
+            </div>
+          </li>
+          <li class="flex gap-3 p-3 rounded-2xl bg-slate-900/75 border border-slate-700/60">
+            <span class="w-7 h-7 rounded-full bg-emerald-400 text-slate-950 font-black text-xs flex items-center justify-center shrink-0">5</span>
+            <div>
+              <div class="font-bold">Bắt đầu ghi chép &amp; theo dõi mỗi ngày</div>
+              <div class="text-xs text-slate-400 mt-0.5">Nhập tay 3 giây, nói giọng nói, hoặc chụp hóa đơn. App tự nhớ quy tắc phân loại để lần sau gọn nhẹ hơn nữa.</div>
+            </div>
+          </li>
+        </ol>
+
+        <div class="flex flex-wrap gap-2.5 pt-1">
+          <a href="./index.html" class="flex-1 min-w-[200px] text-center px-5 py-3 rounded-2xl bg-gradient-to-r from-emerald-400 to-cyan-400 text-slate-950 font-black text-sm hover:opacity-95 transition shadow-lg shadow-emerald-500/25">
+            🚀 Tạo tài khoản &amp; Bắt đầu (Dữ liệu trắng)
+          </a>
+        </div>
+        <div class="text-[11px] text-slate-400 text-center">
+          Muốn dùng chung 2 người? Vui lòng liên hệ người bán để được kích hoạt <b>chế độ Vợ chồng</b>.
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Thanh điều hướng dưới cùng trên điện thoại -->
+  <nav class="glass-nav fixed bottom-0 left-0 right-0 z-30">
+    <div class="max-w-4xl mx-auto px-2 pt-2 pb-[max(10px,env(safe-area-inset-bottom))] grid grid-cols-5 gap-1 text-[10.5px]">
+      <button data-tab="overview" class="bnav flex flex-col items-center gap-0.5 text-emerald-400 font-bold">
+        <span class="text-base">📊</span><span>Tổng quan</span>
+      </button>
+      <button data-tab="ledger" class="bnav flex flex-col items-center gap-0.5 text-slate-400 font-semibold">
+        <span class="text-base">⇄</span><span>Thu/Chi</span>
+      </button>
+      <button data-tab="budget" class="bnav flex flex-col items-center gap-0.5 text-slate-400 font-semibold">
+        <span class="text-base">🎯</span><span>Ngân sách</span>
+      </button>
+      <button data-tab="features" class="bnav flex flex-col items-center gap-0.5 text-slate-400 font-semibold">
+        <span class="text-base">✨</span><span>Tính năng</span>
+      </button>
+      <button data-tab="start" class="bnav flex flex-col items-center gap-0.5 text-amber-300 font-bold">
+        <span class="text-base">🚀</span><span>Bắt đầu</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Modal chi tiết tính năng nổi bật -->
+  <div id="feat-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+    <div class="card max-w-md w-full p-5 space-y-3 bg-[#071924]">
+      <div class="flex items-start justify-between gap-3">
+        <div class="flex items-center gap-2.5">
+          <span id="fm-icon" class="text-2xl"></span>
+          <h3 id="fm-title" class="font-extrabold text-base"></h3>
+        </div>
+        <button id="fm-close" type="button" class="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 text-xs font-bold">Đóng ×</button>
+      </div>
+      <p id="fm-desc" class="text-sm text-slate-300 leading-relaxed"></p>
+      <div id="fm-tip" class="p-3 rounded-xl bg-emerald-500/10 border border-emerald-400/25 text-xs text-emerald-200 leading-relaxed"></div>
+      <div class="pt-1 flex justify-end">
+        <button id="fm-start" type="button" class="px-4 py-2 rounded-xl bg-emerald-400 text-slate-950 font-extrabold text-xs">Xem cách bắt đầu →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal ghi thử giao dịch -->
+  <div id="add-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+    <div class="card max-w-md w-full p-5 space-y-3 bg-[#071924]">
+      <div class="flex items-center justify-between">
+        <h3 class="font-extrabold text-base">➕ Ghi thử giao dịch (bản mẫu)</h3>
+        <button id="am-close" type="button" class="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 text-xs font-bold">Đóng ×</button>
+      </div>
+      <p class="text-[11.5px] text-slate-400">Chỉ lưu tạm trên màn hình xem trước — tải lại trang là quay về dữ liệu mẫu ban đầu.</p>
+      <div class="space-y-2.5 text-xs">
+        <div class="grid grid-cols-2 gap-2">
+          <select id="am-type" class="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700">
+            <option value="expense">Chi tiêu (-)</option>
+            <option value="income">Thu nhập (+)</option>
+          </select>
+          <select id="am-owner" class="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700">
+            <option value="Mình">Chồng</option>
+            <option value="Vợ">Vợ</option>
+            <option value="Chung">Chung</option>
+          </select>
+        </div>
+        <select id="am-cat" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700"></select>
+        <input id="am-amount" type="number" min="1000" step="1000" value="150000" placeholder="Số tiền (VNĐ)" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700" />
+        <input id="am-note" type="text" placeholder="Ghi chú (VD: Cà phê sáng)" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700" />
+      </div>
+      <button id="am-save" type="button" class="w-full py-2.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-extrabold text-sm">
+        Thêm vào bản xem trước
+      </button>
+    </div>
+  </div>
+
+  <script>
+    const fmt = (n) => (Math.round(Number(n) || 0)).toLocaleString('vi-VN') + ' đ';
+
+    const HIGHLIGHTS = [
+      {
+        icon: '📧',
+        title: 'Tự động quét giao dịch ngân hàng',
+        desc: 'Đọc thông báo biến động số dư qua Gmail (17 ngân hàng VN) hoặc Android OTT miễn phí và tự đẩy thẳng vào sổ — không cần nhập tay từng khoản.',
+        tip: 'Mỗi khách dùng 1 mã INGEST_TOKEN riêng — an toàn hơn dùng mật khẩu, không lẫn lộn dữ liệu giữa các tài khoản.'
+      },
+      {
+        icon: '🎯',
+        title: 'Ngân sách & trần chi tiêu thông minh',
+        desc: 'Đặt hạn mức cho từng danh mục và trần chi sinh hoạt (% lương). App tự tính số tiền còn được tiêu mỗi ngày và cảnh báo màu trực quan.',
+        tip: 'Bạn tự tích chọn được những khoản nào tính vào trần sinh hoạt (VD: trừ Biếu bố mẹ, Tiết kiệm, Đầu tư).'
+      },
+      {
+        icon: '💑',
+        title: 'Chế độ Cặp vợ chồng / Gia đình',
+        desc: 'Tách rõ tab Tổng / Vợ / Chồng / Chung với mã gia đình độc lập, bảo mật hoàn toàn với các cặp đôi khác.',
+        tip: 'Khi không muốn dùng chung nữa, có thể chọn tách ngay hoặc hẹn ngày ngắt tùy chọn.'
+      },
+      {
+        icon: '🧩',
+        title: 'Tùy biến danh mục theo ý muốn',
+        desc: 'Tự thêm, xóa, đổi danh mục Thu / Chi riêng cho mình và tự đồng bộ sang ngân sách, biểu đồ và bộ lọc.',
+        tip: 'Có sẵn tính năng Ghi nhớ quy tắc để lần sau giao dịch cùng nội dung tự động phân loại.'
+      },
+      {
+        icon: '📷',
+        title: 'Quét hóa đơn & ghi bằng giọng nói',
+        desc: 'Chụp hóa đơn trực tiếp hoặc chọn ảnh từ thư viện để tự đọc số tiền, hoặc đọc nhanh bằng giọng nói tiếng Việt.',
+        tip: 'Hỗ trợ chọn đã thanh toán chuyển khoản / tiền mặt để tránh ghi trùng với thông báo ngân hàng.'
+      },
+      {
+        icon: '🏦',
+        title: 'Quản lý tài sản, tiết kiệm & đầu tư',
+        desc: 'Theo dõi số dư nhiều ngân hàng, sổ tiết kiệm, vàng/cổ phiếu/quỹ và tự đồng bộ chuyển khoản nội bộ giữa các ngân hàng thanh khoản.',
+        tip: 'Lãi/lỗ đầu tư và quỹ dự phòng (đủ sống mấy tháng) được tính sẵn tự động.'
+      },
+      {
+        icon: '🔒',
+        title: 'Bảo mật riêng tư & 2 chế độ hiển thị',
+        desc: 'Mỗi tài khoản khóa riêng bằng Supabase RLS. Có chế độ Đơn giản (rút gọn) và Đầy đủ (có khóa mật khẩu riêng) kèm 5 giao diện Sáng / Tối.',
+        tip: 'Hỗ trợ nhắc nhở định kỳ hàng tháng (tiền nhà, biếu bố mẹ, tiết kiệm) để không quên ngày chuyển.'
+      }
+    ];
+
+    let sampleTx = [
+      { id: 1, date: '2026-12-27', type: 'income', cat: '💼 Lương (l)', amount: 22000000, acc: 'Vietcombank', note: 'Lương tháng 12', owner: 'Mình' },
+      { id: 2, date: '2026-12-26', type: 'income', cat: '💼 Lương (l)', amount: 14000000, acc: 'Techcombank', note: 'Lương tháng 12', owner: 'Vợ' },
+      { id: 3, date: '2026-12-25', type: 'income', cat: '💸 Thưởng (th)', amount: 6500000, acc: 'Vietcombank', note: 'Thưởng KPI quý 4', owner: 'Mình' },
+      { id: 4, date: '2026-12-24', type: 'income', cat: '🎁 Bán hàng (bh)', amount: 3200000, acc: 'Timo', note: 'Lãi đơn hàng online tuần 4', owner: 'Chung' },
+      { id: 5, date: '2026-12-23', type: 'expense', cat: '🏠 Thuê nhà (tn)', amount: 4500000, acc: 'Vietcombank', note: 'Tiền thuê nhà T12', owner: 'Chung' },
+      { id: 6, date: '2026-12-22', type: 'expense', cat: '👪 Biếu bố mẹ (bm)', amount: 3000000, acc: 'MB Bank', note: 'Biếu bố mẹ hàng tháng', owner: 'Chung' },
+      { id: 7, date: '2026-12-21', type: 'expense', cat: '💰 Tiết kiệm (tk)', amount: 8000000, acc: 'Timo', note: 'Gửi tiết kiệm tích lũy T12', owner: 'Chung' },
+      { id: 8, date: '2026-12-20', type: 'expense', cat: '📈 Đầu tư (dtu)', amount: 5000000, acc: 'Techcombank', note: 'Mua chứng chỉ quỹ định kỳ', owner: 'Mình' },
+      { id: 9, date: '2026-12-19', type: 'expense', cat: '🍚 Ăn uống (au)', amount: 3850000, acc: 'Timo', note: 'Siêu thị WinMart & ăn uống', owner: 'Vợ' },
+      { id: 10, date: '2026-12-18', type: 'expense', cat: '🛒 Mua sắm (ms)', amount: 2150000, acc: 'ACB', note: 'Đồ gia dụng & quần áo mùa đông', owner: 'Vợ' },
+      { id: 11, date: '2026-12-17', type: 'expense', cat: '⛽ Xăng xe cá nhân (xx)', amount: 650000, acc: 'Timo', note: 'Đổ xăng & gửi xe tháng', owner: 'Mình' },
+      { id: 12, date: '2026-12-16', type: 'expense', cat: '🎉 Giải trí (gt)', amount: 920000, acc: 'TPBank', note: 'Xem phim & cà phê cuối tuần', owner: 'Chung' },
+      { id: 13, date: '2026-12-15', type: 'expense', cat: '📱 Điện thoại (dt)', amount: 350000, acc: 'MB Bank', note: 'Cước 4G & Internet gia đình', owner: 'Mình' },
+      { id: 14, date: '2026-12-12', type: 'expense', cat: '💊 Khám bệnh, thuốc (kb)', amount: 480000, acc: 'Timo', note: 'Mua vitamin & thuốc cảm', owner: 'Vợ' }
+    ];
+
+    const BUDGET_LIMITS = {
+      '🍚 Ăn uống (au)': 5000000,
+      '🏠 Thuê nhà (tn)': 4500000,
+      '🛒 Mua sắm (ms)': 2500000,
+      '🎉 Giải trí (gt)': 1200000,
+      '⛽ Xăng xe cá nhân (xx)': 900000,
+      '📱 Điện thoại (dt)': 500000
+    };
+
+    const ASSETS = [
+      { icon: '🏦', name: 'Vietcombank (Thanh khoản)', val: 18500000, note: 'Tài khoản nhận lương' },
+      { icon: '💜', name: 'Timo & Money Pot', val: 12400000, note: 'Chi tiêu hàng ngày & quỹ dự phòng' },
+      { icon: '💰', name: 'Sổ tiết kiệm kỳ hạn 6T', val: 65000000, note: 'Lãi suất ~5,2%/năm' },
+      { icon: '📈', name: 'Chứng chỉ quỹ / Cổ phiếu', val: 38200000, note: 'Tạm lãi +4.650.000 đ (+13,9%)' }
+    ];
+
+    const CAP_EXCLUDED = ['Biếu bố mẹ', 'Tiết kiệm', 'Đầu tư'];
+    let ownerFilter = 'all';
+    let expenseChart = null;
+    let trendChart = null;
+
+    function isInvestOrSave(cat) {
+      return cat.includes('Tiết kiệm') || cat.includes('Đầu tư');
+    }
+    function isCapExcluded(cat) {
+      return CAP_EXCLUDED.some((k) => cat.includes(k));
+    }
+    function getFilteredByOwner() {
+      return ownerFilter === 'all' ? sampleTx : sampleTx.filter((t) => t.owner === ownerFilter);
+    }
+
+    function renderAll() {
+      const list = getFilteredByOwner();
+      let inc = 0, exp = 0, inv = 0, capSpend = 0;
+      const catTotals = {};
+
+      list.forEach((t) => {
+        if (t.type === 'income') inc += t.amount;
+        else {
+          exp += t.amount;
+          if (isInvestOrSave(t.cat)) inv += t.amount;
+          if (!isCapExcluded(t.cat)) capSpend += t.amount;
+          catTotals[t.cat] = (catTotals[t.cat] || 0) + t.amount;
+        }
+      });
+
+      const realSpend = exp - inv;
+      const bal = inc - exp;
+      const saveRate = inc > 0 ? Math.round((inv / inc) * 100) : 0;
+
+      document.getElementById('kpi-income').textContent = fmt(inc);
+      document.getElementById('kpi-expense').textContent = fmt(realSpend);
+      document.getElementById('kpi-invest').textContent = fmt(inv);
+      document.getElementById('kpi-balance').textContent = fmt(bal);
+      document.getElementById('kpi-save-rate').textContent = `Tỷ lệ tích lũy: ${saveRate}% thu`;
+
+      // Cap 60%
+      const capLimit = Math.round(inc * 0.6);
+      const capPct = capLimit > 0 ? Math.round((capSpend / capLimit) * 100) : 0;
+      const badge = document.getElementById('cap-pct-badge');
+      const bar = document.getElementById('cap-bar');
+      badge.textContent = `${capPct}%`;
+      bar.style.width = `${Math.min(100, capPct)}%`;
+      if (capPct > 100) {
+        badge.className = 'px-2.5 py-1 rounded-full bg-rose-500/20 border border-rose-400/40 text-rose-300 text-xs font-extrabold';
+        bar.className = 'h-full rounded-full bg-gradient-to-r from-rose-500 to-orange-400 transition-all duration-300';
+      } else if (capPct > 80) {
+        badge.className = 'px-2.5 py-1 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-300 text-xs font-extrabold';
+        bar.className = 'h-full rounded-full bg-gradient-to-r from-amber-400 to-yellow-300 transition-all duration-300';
+      } else {
+        badge.className = 'px-2.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-xs font-extrabold';
+        bar.className = 'h-full rounded-full bg-gradient-to-r from-emerald-400 to-cyan-400 transition-all duration-300';
+      }
+      document.getElementById('cap-detail').textContent =
+        `Đã chi sinh hoạt: ${fmt(capSpend)} / Trần 60%: ${fmt(capLimit)} (đã loại trừ Biếu bố mẹ, Tiết kiệm & Đầu tư).`;
+      document.getElementById('kpi-cap-note').textContent = capPct <= 85 ? `Đúng nhịp (${capPct}% trần)` : `Lưu ý: ${capPct}% trần`;
+
+      // Recent list (top 5)
+      document.getElementById('recent-list').innerHTML = list.slice(0, 6).map(rowHtml).join('') || emptyHtml();
+
+      // Full ledger with search/filter
+      renderLedger();
+
+      // Budget bars
+      const bb = Object.entries(BUDGET_LIMITS).map(([cat, limit]) => {
+        const used = sampleTx.filter((t) => t.type === 'expense' && t.cat === cat).reduce((s, t) => s + t.amount, 0);
+        const pct = Math.round((used / limit) * 100);
+        const color = pct > 100 ? 'from-rose-500 to-orange-400' : pct > 80 ? 'from-amber-400 to-yellow-300' : 'from-emerald-400 to-cyan-400';
+        const txtCol = pct > 100 ? 'text-rose-300' : pct > 80 ? 'text-amber-300' : 'text-emerald-300';
+        return `
+          <div class="space-y-1">
+            <div class="flex items-center justify-between text-xs gap-2">
+              <span class="font-bold truncate">${cat}</span>
+              <span class="tabular-nums ${txtCol} font-bold shrink-0">${fmt(used)} / ${fmt(limit)} (${pct}%)</span>
+            </div>
+            <div class="w-full h-2.5 rounded-full bg-slate-800 overflow-hidden">
+              <div class="h-full rounded-full bg-gradient-to-r ${color}" style="width:${Math.min(100, pct)}%"></div>
+            </div>
+          </div>`;
+      }).join('');
+      document.getElementById('budget-bars').innerHTML = bb;
+
+      // Assets
+      document.getElementById('asset-cards').innerHTML = ASSETS.map((a) => `
+        <div class="p-3.5 rounded-2xl bg-slate-900/80 border border-slate-800 flex items-center justify-between gap-3">
+          <div class="min-w-0">
+            <div class="text-xs font-extrabold truncate">${a.icon} ${a.name}</div>
+            <div class="text-[11px] text-slate-400 mt-0.5">${a.note}</div>
+          </div>
+          <div class="text-sm font-extrabold text-cyan-300 tabular-nums shrink-0">${fmt(a.val)}</div>
+        </div>
+      `).join('');
+
+      // Charts
+      renderCharts(catTotals);
+    }
+
+    function rowHtml(t) {
+      const pos = t.type === 'income';
+      const inv = isInvestOrSave(t.cat);
+      const amtCls = pos ? 'text-emerald-400' : inv ? 'text-cyan-300' : 'text-rose-400';
+      const sign = pos ? '+' : '-';
+      return `
+        <div class="py-2.5 flex items-center justify-between gap-3">
+          <div class="min-w-0">
+            <div class="text-[13px] font-bold truncate">${t.note}</div>
+            <div class="text-[11px] text-slate-400 mt-0.5">${t.cat} • ${t.acc} • ${t.date.slice(5)} <span class="px-1.5 py-0.5 rounded bg-slate-800 text-[10px] text-pink-200 ml-1">${t.owner === 'Mình' ? 'Chồng' : t.owner}</span></div>
+          </div>
+          <div class="text-[13px] font-extrabold tabular-nums shrink-0 ${amtCls}">${sign}${fmt(t.amount)}</div>
+        </div>`;
+    }
+    function emptyHtml() {
+      return '<div class="py-6 text-center text-xs text-slate-400">Chưa có giao dịch phù hợp bộ lọc.</div>';
+    }
+
+    function renderLedger() {
+      const q = (document.getElementById('ledger-search').value || '').toLowerCase().trim();
+      const f = document.getElementById('ledger-filter').value;
+      const rows = getFilteredByOwner().filter((t) => {
+        if (f === 'income' && t.type !== 'income') return false;
+        if (f === 'expense' && (t.type !== 'expense' || isInvestOrSave(t.cat))) return false;
+        if (f === 'invest' && !isInvestOrSave(t.cat)) return false;
+        if (q && !(t.note + ' ' + t.cat + ' ' + t.acc).toLowerCase().includes(q)) return false;
+        return true;
+      });
+      const sumIn = rows.filter((t) => t.type === 'income').reduce((s, t) => s + t.amount, 0);
+      const sumOut = rows.filter((t) => t.type === 'expense').reduce((s, t) => s + t.amount, 0);
+      document.getElementById('ledger-summary').innerHTML =
+        `<span>Hiển thị <b>${rows.length}</b> dòng</span><span class="text-emerald-400 font-bold">Thu +${fmt(sumIn)}</span><span class="text-rose-400 font-bold">Chi/Tích lũy -${fmt(sumOut)}</span>`;
+      document.getElementById('ledger-list').innerHTML = rows.map(rowHtml).join('') || emptyHtml();
+    }
+
+    function renderCharts(catTotals) {
+      const entries = Object.entries(catTotals).sort((a, b) => b[1] - a[1]);
+      const labels = entries.map((e) => e[0]);
+      const data = entries.map((e) => e[1]);
+      const colors = ['#22d3ee', '#10b981', '#f43f5e', '#f59e0b', '#a855f7', '#3b82f6', '#fb7185', '#14b8a6', '#eab308', '#94a3b8'];
+
+      const c1 = document.getElementById('chart-expense');
+      if (expenseChart) expenseChart.destroy();
+      expenseChart = new Chart(c1, {
+        type: 'doughnut',
+        data: { labels, datasets: [{ data, backgroundColor: colors, borderWidth: 0 }] },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: '62%',
+          plugins: {
+            legend: { position: 'bottom', labels: { color: '#cbd5e1', font: { size: 10 }, boxWidth: 10, padding: 8 } },
+            tooltip: { callbacks: { label: (ctx) => `${ctx.label}: ${fmt(ctx.raw)}` } }
+          }
+        }
+      });
+
+      const c2 = document.getElementById('chart-trend');
+      if (c2) {
+        if (trendChart) trendChart.destroy();
+        trendChart = new Chart(c2, {
+          type: 'bar',
+          data: {
+            labels: ['T7', 'T8', 'T9', 'T10', 'T11', 'T12'],
+            datasets: [
+              { label: 'Thu nhập', data: [34, 36, 35, 39, 38, 45.7], backgroundColor: '#10b981', borderRadius: 6 },
+              { label: 'Chi tiêu', data: [17, 16, 18, 15.5, 16.5, 15.1], backgroundColor: '#f43f5e', borderRadius: 6 },
+              { label: 'Tích lũy', data: [11, 12, 10, 13, 12.5, 13], backgroundColor: '#22d3ee', borderRadius: 6 }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+              x: { ticks: { color: '#94a3b8', font: { size: 11 } }, grid: { display: false } },
+              y: { ticks: { color: '#94a3b8', font: { size: 11 } }, grid: { color: 'rgba(148,163,184,0.12)' } }
+            },
+            plugins: { legend: { position: 'bottom', labels: { color: '#cbd5e1', font: { size: 11 }, boxWidth: 10 } } }
+          }
+        });
+      }
+    }
+
+    function renderHighlights() {
+      const html = HIGHLIGHTS.map((h, i) => `
+        <button data-feat="${i}" type="button" class="text-left p-3.5 rounded-2xl bg-slate-900/80 hover:bg-slate-800/90 border border-slate-700/70 hover:border-cyan-400/50 transition flex items-start gap-3">
+          <span class="text-xl shrink-0">${h.icon}</span>
+          <div class="min-w-0">
+            <div class="font-extrabold text-[13px] text-white">${h.title}</div>
+            <div class="text-[11.5px] text-slate-400 line-clamp-2 mt-0.5">${h.desc}</div>
+          </div>
+        </button>
+      `).join('');
+      document.getElementById('highlights-grid-home').innerHTML = html;
+      document.getElementById('highlights-grid-tab').innerHTML = html;
+      document.querySelectorAll('[data-feat]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const h = HIGHLIGHTS[Number(btn.dataset.feat)];
+          document.getElementById('fm-icon').textContent = h.icon;
+          document.getElementById('fm-title').textContent = h.title;
+          document.getElementById('fm-desc').textContent = h.desc;
+          document.getElementById('fm-tip').textContent = '💡 ' + h.tip;
+          const m = document.getElementById('feat-modal');
+          m.classList.remove('hidden');
+          m.classList.add('flex');
+        });
+      });
+    }
+
+    function switchTab(name) {
+      ['overview', 'ledger', 'budget', 'features', 'start'].forEach((t) => {
+        document.getElementById('tab-' + t).classList.toggle('hidden', t !== name);
+      });
+      document.querySelectorAll('.tab-pill').forEach((b) => b.classList.toggle('active', b.dataset.tab === name));
+      document.querySelectorAll('.bnav').forEach((b) => {
+        const active = b.dataset.tab === name;
+        b.classList.toggle('text-emerald-400', active && name !== 'start');
+        b.classList.toggle('text-amber-300', name === 'start' && b.dataset.tab === 'start');
+        b.classList.toggle('text-slate-400', !active && b.dataset.tab !== 'start');
+        b.classList.toggle('font-bold', active);
+      });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      if (name === 'overview') setTimeout(() => renderAll(), 40);
+    }
+
+    function setMode(mode) {
+      const full = mode === 'full';
+      document.body.classList.toggle('mode-full', full);
+      document.body.classList.toggle('mode-simple', !full);
+      document.getElementById('btn-mode-full').classList.toggle('active', full);
+      document.getElementById('btn-mode-simple').classList.toggle('active', !full);
+      document.getElementById('mode-banner-text').innerHTML = full
+        ? 'Đang xem <b>Chế độ Đầy đủ</b>: hiện trọn bộ biểu đồ, trần chi tiêu 60%, ngân sách danh mục, tài sản &amp; tính năng vợ chồng.'
+        : 'Đang xem <b>Chế độ Đơn giản</b>: giao diện gọn nhẹ chỉ giữ con số chính, cơ cấu chi tiêu, ghi chép gần đây &amp; 7 tính năng nổi bật.';
+      setTimeout(() => renderAll(), 50);
+    }
+
+    // Wire events
+    document.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => switchTab(b.dataset.tab)));
+    document.querySelectorAll('[data-goto]').forEach((b) => b.addEventListener('click', () => switchTab(b.dataset.goto)));
+    document.getElementById('btn-mode-simple').addEventListener('click', () => setMode('simple'));
+    document.getElementById('btn-mode-full').addEventListener('click', () => setMode('full'));
+    document.getElementById('ledger-search').addEventListener('input', renderLedger);
+    document.getElementById('ledger-filter').addEventListener('change', renderLedger);
+
+    document.querySelectorAll('.owner-pill').forEach((p) => {
+      p.addEventListener('click', () => {
+        ownerFilter = p.dataset.owner;
+        document.querySelectorAll('.owner-pill').forEach((x) => {
+          const act = x.dataset.owner === ownerFilter;
+          x.className = act ? 'owner-pill px-2.5 py-1 rounded-lg bg-pink-500 text-white font-bold' : 'owner-pill px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 font-semibold';
+        });
+        renderAll();
+      });
+    });
+
+    // Feature modal
+    document.getElementById('fm-close').addEventListener('click', () => {
+      document.getElementById('feat-modal').classList.add('hidden');
+      document.getElementById('feat-modal').classList.remove('flex');
+    });
+    document.getElementById('fm-start').addEventListener('click', () => {
+      document.getElementById('feat-modal').classList.add('hidden');
+      document.getElementById('feat-modal').classList.remove('flex');
+      switchTab('start');
+    });
+
+    // Try-add modal
+    const CAT_EXP = ['🍚 Ăn uống (au)', '🛒 Mua sắm (ms)', '⛽ Xăng xe cá nhân (xx)', '🎉 Giải trí (gt)', '💰 Tiết kiệm (tk)', '📈 Đầu tư (dtu)', '👪 Biếu bố mẹ (bm)', '🏠 Thuê nhà (tn)'];
+    const CAT_INC = ['💼 Lương (l)', '💸 Thưởng (th)', '🎁 Bán hàng (bh)', '📈 Khác (k)'];
+    function syncAmCats() {
+      const list = document.getElementById('am-type').value === 'income' ? CAT_INC : CAT_EXP;
+      document.getElementById('am-cat').innerHTML = list.map((c) => `<option value="${c}">${c}</option>`).join('');
+    }
+    function openAddModal() {
+      syncAmCats();
+      const m = document.getElementById('add-modal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+    document.getElementById('am-type').addEventListener('change', syncAmCats);
+    document.getElementById('btn-try-add').addEventListener('click', openAddModal);
+    document.getElementById('btn-try-add-2').addEventListener('click', openAddModal);
+    document.getElementById('am-close').addEventListener('click', () => {
+      document.getElementById('add-modal').classList.add('hidden');
+      document.getElementById('add-modal').classList.remove('flex');
+    });
+    document.getElementById('am-save').addEventListener('click', () => {
+      const amt = Math.max(0, Math.round(Number(document.getElementById('am-amount').value) || 0));
+      if (!amt) return;
+      const type = document.getElementById('am-type').value;
+      const cat = document.getElementById('am-cat').value;
+      const owner = document.getElementById('am-owner').value;
+      const note = document.getElementById('am-note').value.trim() || cat.replace(/^[^\wÀ-ỹ]+\s*/, '');
+      sampleTx.unshift({ id: Date.now(), date: '2026-12-28', type, cat, amount: amt, acc: 'Timo', note, owner });
+      document.getElementById('add-modal').classList.add('hidden');
+      document.getElementById('add-modal').classList.remove('flex');
+      document.getElementById('am-note').value = '';
+      renderAll();
+    });
+
+    renderHighlights();
+    renderAll();
+  </script>
+</body>
+</html>

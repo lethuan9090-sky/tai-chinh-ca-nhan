@@ -497,6 +497,52 @@ Mã gia đình: ${hid}`
     slot.appendChild(btn);
   }
 
+  function mountOwnerDemoCard() {
+    if (!isOwner()) return;
+    const view = document.getElementById('view-assets');
+    if (!view || document.getElementById('qltc-owner-demo-card')) return;
+    const demoUrl = window.location.origin + window.location.pathname.replace(/[^/]*$/, '') + 'demo.html';
+    const card = document.createElement('div');
+    card.id = 'qltc-owner-demo-card';
+    card.className = 'p-4 rounded-2xl bg-white dark:bg-slate-900 border border-cyan-500/35 space-y-2.5 mt-3';
+    card.innerHTML = `
+      <div class="flex items-center justify-between gap-2">
+        <div class="font-extrabold text-sm">👀 Bản Demo gửi khách</div>
+        <span class="px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-cyan-500/15 text-cyan-400 border border-cyan-500/30 shrink-0">Chỉ chủ app thấy</span>
+      </div>
+      <div class="text-[11.5px] text-slate-500 dark:text-slate-400 leading-relaxed">
+        Mở xem trước bản mẫu có sẵn dữ liệu hoặc sao chép link để gửi cho khách mới. Khách đã được duyệt trong app sẽ <b>không</b> thấy mục này.
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <a href="./demo.html" target="_blank" rel="noopener" class="px-3.5 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold inline-flex items-center gap-1.5">
+          Mở xem Demo ↗
+        </a>
+        <button id="qltc-copy-demo-link" type="button" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-100 text-xs font-bold cursor-pointer">
+          Copy link gửi khách
+        </button>
+      </div>
+    `;
+    view.appendChild(card);
+    const btn = card.querySelector('#qltc-copy-demo-link');
+    if (btn) {
+      btn.addEventListener('click', async () => {
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(demoUrl);
+          } else {
+            const ta = document.createElement('textarea');
+            ta.value = demoUrl; document.body.appendChild(ta); ta.select();
+            document.execCommand('copy'); ta.remove();
+          }
+          if (typeof window.showToast === 'function') window.showToast('Đã copy link Demo gửi khách!', 'success');
+          else alert('Đã copy link: ' + demoUrl);
+        } catch (_) {
+          alert('Link Demo: ' + demoUrl);
+        }
+      });
+    }
+  }
+
   function publishHouseholdInfo(info) {
     window.__QLTC_HOUSEHOLD = info;
     try {
@@ -518,6 +564,7 @@ Mã gia đình: ${hid}`
       } catch (_) {}
       publishHouseholdInfo({ checked: true, email, isOwner: true, householdId: ownerHid, isShared: Boolean(ownerHid) });
       mountOwnerMenuBtn();
+      mountOwnerDemoCard();
       refreshAdminData();
       return;
     }
