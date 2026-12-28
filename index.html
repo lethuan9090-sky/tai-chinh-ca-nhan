@@ -273,9 +273,9 @@
   <script src="./admin-approval.js?v=98"></script>
   <script src="./auto-sync-notify.js?v=97"></script>
   <script src="./privacy-vault.js?v=119"></script>
-  <script src="./feature-toggles.js?v=116"></script>
+  <script src="./feature-toggles.js?v=121"></script>
   <script src="./bulk-classify.js?v=119"></script>
-  <script src="./reimbursements.js?v=119"></script>
+  <script src="./reimbursements.js?v=122"></script>
   <script src="./asset-sync.js"></script>
   <script src="./year-manager.js"></script>
   <script src="./version-manager.js"></script>
@@ -5148,9 +5148,13 @@
       try { localStorage.setItem(FOLD_KEY, JSON.stringify(foldState)); } catch (e) {}
       applyFoldUI();
     }));
+    let __lastFoldW = window.innerWidth || 0;
     window.addEventListener('resize', () => {
-      if (window.innerWidth >= 768) applyFoldUI();
-    });
+      const w = window.innerWidth || 0;
+      if (Math.abs(w - __lastFoldW) < 40) return;
+      __lastFoldW = w;
+      if (w >= 768) applyFoldUI();
+    }, { passive: true });
     applyFoldUI();
 
     // Archive & Reset Year button (1-year lifecycle keeping Sheet fast!)
@@ -7423,7 +7427,7 @@
 
       document.addEventListener('DOMContentLoaded', () => { bindCapPicker(); renderHighlightsCard(); });
       window.addEventListener('load', () => { bindCapPicker(); renderHighlightsCard(); });
-      setInterval(() => { bindCapPicker(); renderHighlightsCard(); }, 1000);
+      setInterval(() => { bindCapPicker(); renderHighlightsCard(); }, 5000);
     })();
   </script>
 </body>

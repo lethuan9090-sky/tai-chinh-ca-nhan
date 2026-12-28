@@ -611,8 +611,10 @@
     renderTrackerCard(true);
     decorateIncomeRows();
 
+    let decTimer = null;
     const mo = new MutationObserver(() => {
-      decorateIncomeRows();
+      if (decTimer) return;
+      decTimer = setTimeout(() => { decTimer = null; decorateIncomeRows(); }, 150);
     });
     const tbody = document.getElementById('tx-tbody');
     const mob = document.getElementById('tx-mobile-list');
@@ -624,9 +626,10 @@
     if (yEl) yEl.addEventListener('change', () => setTimeout(renderTrackerCard, 120));
     if (mEl) mEl.addEventListener('change', () => setTimeout(renderTrackerCard, 120));
     setInterval(() => {
+      if (document.hidden) return;
       renderTrackerCard(true);
       decorateIncomeRows();
-    }, 2500);
+    }, 4000);
   }
 
   window.QLTC_REIMB = { open: openRefundModal, readRecords, refreshAll };

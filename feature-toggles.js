@@ -47,42 +47,50 @@
     return cfg;
   }
 
-  function loadCfg() {
-    const def = getDefaultCfg();
+  function loadState() {
+    const cfg = getDefaultCfg();
+    let locked = false;
     try {
       const raw = localStorage.getItem(FT_KEY);
-      if (!raw) return def;
-      const parsed = JSON.parse(raw);
-      if (!parsed || typeof parsed !== 'object') return def;
-      // Backward compatibility with v114 keys
-      if (typeof parsed.dash_goals === 'boolean') {
-        if (typeof parsed.dash_year_goal !== 'boolean') parsed.dash_year_goal = parsed.dash_goals;
-        if (typeof parsed.dash_side_income !== 'boolean') parsed.dash_side_income = parsed.dash_goals;
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') {
+          if (typeof parsed.dash_goals === 'boolean') {
+            if (typeof parsed.dash_year_goal !== 'boolean') parsed.dash_year_goal = parsed.dash_goals;
+            if (typeof parsed.dash_side_income !== 'boolean') parsed.dash_side_income = parsed.dash_goals;
+          }
+          if (typeof parsed.dash_recent_assets === 'boolean') {
+            if (typeof parsed.sub_calendar !== 'boolean') parsed.sub_calendar = parsed.dash_recent_assets;
+            if (typeof parsed.sub_assets !== 'boolean') parsed.sub_assets = parsed.dash_recent_assets;
+          }
+          FEATURES.forEach((f) => {
+            if (typeof parsed[f.id] === 'boolean') cfg[f.id] = parsed[f.id];
+          });
+          locked = parsed._locked === true;
+        }
       }
-      if (typeof parsed.dash_recent_assets === 'boolean') {
-        if (typeof parsed.sub_calendar !== 'boolean') parsed.sub_calendar = parsed.dash_recent_assets;
-        if (typeof parsed.sub_assets !== 'boolean') parsed.sub_assets = parsed.dash_recent_assets;
-      }
-      FEATURES.forEach((f) => {
-        if (typeof parsed[f.id] === 'boolean') def[f.id] = parsed[f.id];
-      });
     } catch (_) {}
-    return def;
+    return { cfg, locked };
   }
 
-  function saveCfg(cfg) {
-    try { localStorage.setItem(FT_KEY, JSON.stringify(cfg)); } catch (_) {}
+  function saveState(cfg, locked) {
+    try {
+      localStorage.setItem(FT_KEY, JSON.stringify({ ...cfg, _locked: !!locked }));
+    } catch (_) {}
   }
+
+  let draftCfg = null;
+  let isEditing = false;
+  let lastInnerWidth = window.innerWidth || 0;
+  let resizeTimer = null;
 
   function injectStyles() {
     if (document.getElementById('qltc-ft-style')) return;
     const st = document.createElement('style');
     st.id = 'qltc-ft-style';
     st.textContent = `
-      /* Hide menu picker panel when in Simple Mode */
       html.qltc-simple-mode #qltc-ft-card { display: none !important; }
 
-      /* Only apply feature hides in Full Mode */
       html:not(.qltc-simple-mode).qltc-hide-tab_transactions .side-nav-item[data-nav="transactions"],
       html:not(.qltc-simple-mode).qltc-hide-tab_transactions .mob-nav-item[data-nav="transactions"],
       html:not(.qltc-simple-mode).qltc-hide-tab_budget .side-nav-item[data-nav="budget"],
@@ -120,17 +128,13 @@
         display: none !important;
       }
 
-      /* Smart Auto-Reflow: expand single remaining panel full width on desktop & mobile */
       html:not(.qltc-simple-mode).qltc-hide-dash_year_goal:not(.qltc-hide-dash_side_income) #dash-panel-side-income,
-      html:not(.qltc-simple-mode).qltc-hide-dash_side_income:not(.qltc-hide-dash_year_goal) #dash-panel-year-goal {
-        grid-column: 1 / -1 !important;
-      }
+      html:not(.qltc-simple-mode).qltc-hide-dash_side_income:not(.qltc-hide-dash_year_goal) #dash-panel-year-goal,
       html:not(.qltc-simple-mode).qltc-hide-sub_exp_card:not(.qltc-hide-sub_inc_card) #dash-card-income,
       html:not(.qltc-simple-mode).qltc-hide-sub_inc_card:not(.qltc-hide-sub_exp_card) #dash-card-expenses {
         grid-column: 1 / -1 !important;
       }
 
-      /* Reflow KPI ribbon cleanly when secondary KPI cards are hidden */
       html:not(.qltc-simple-mode).qltc-hide-dash_kpi_extra #dash-kpi-ribbon > :nth-child(2),
       html:not(.qltc-simple-mode).qltc-hide-dash_kpi_extra #dash-kpi-ribbon > :nth-child(6),
       html:not(.qltc-simple-mode).qltc-hide-dash_kpi_extra #dash-kpi-ribbon > :nth-child(7) {
@@ -151,7 +155,9 @@
         }
       }
 
-      /* Restaurant Menu Card Picker UI */
+      /* Prevent iOS rubber-band / scroll jump stability */
+      html, body { overscroll-behavior-y: contain; }
+
       #qltc-ft-card {
         border-radius: 16px;
         border: 1px solid rgba(148, 163, 184, 0.28);
@@ -222,7 +228,7 @@
         background: rgba(248, 250, 252, 0.85);
         color: #334155;
         cursor: pointer;
-        transition: all 0.16s ease;
+        transition: border-color 0.14s ease, background 0.14s ease;
         user-select: none;
         -webkit-tap-highlight-color: transparent;
       }
@@ -231,12 +237,11 @@
         border-color: rgba(71, 85, 105, 0.55);
         color: #cbd5e1;
       }
-      .qltc-ft-dish:active { transform: scale(0.98); }
+      .qltc-ft-dish:disabled { opacity: 0.7; cursor: default; }
       .qltc-ft-dish.is-on {
         border-color: #10b981;
         background: rgba(16, 185, 129, 0.1);
         color: #064e3b;
-        box-shadow: 0 2px 8px rgba(16, 185, 129, 0.12);
       }
       html.dark .qltc-ft-dish.is-on {
         background: rgba(16, 185, 129, 0.16);
@@ -265,17 +270,8 @@
         background: #10b981;
         color: #fff;
       }
-      .qltc-ft-dish-name {
-        font-size: 12px;
-        font-weight: 800;
-        line-height: 1.25;
-        margin-top: 2px;
-      }
-      .qltc-ft-dish-desc {
-        font-size: 10.5px;
-        opacity: 0.72;
-        line-height: 1.3;
-      }
+      .qltc-ft-dish-name { font-size: 12px; font-weight: 800; line-height: 1.25; margin-top: 2px; }
+      .qltc-ft-dish-desc { font-size: 10.5px; opacity: 0.72; line-height: 1.3; }
       .qltc-ft-btn {
         padding: 6px 10px;
         border-radius: 10px;
@@ -292,12 +288,13 @@
         border-color: rgba(71, 85, 105, 0.8);
         color: #e2e8f0;
       }
-      .qltc-ft-btn-emerald {
-        background: rgba(16, 185, 129, 0.14);
-        border-color: rgba(16, 185, 129, 0.45);
-        color: #059669;
+      .qltc-ft-btn-lock {
+        background: #10b981;
+        border-color: #10b981;
+        color: #fff;
+        padding: 7px 14px;
+        font-size: 12px;
       }
-      html.dark .qltc-ft-btn-emerald { color: #34d399; }
       .qltc-ft-btn-amber {
         background: rgba(245, 158, 11, 0.14);
         border-color: rgba(245, 158, 11, 0.45);
@@ -308,64 +305,73 @@
     document.head.appendChild(st);
   }
 
-  function syncDynamicLayouts() {
-    // 1. Mobile bottom nav: evenly distribute remaining visible buttons
+  function syncDynamicLayouts(opts = {}) {
+    if (document.documentElement.classList.contains('qltc-simple-mode')) return;
+    const allowTabSwitch = opts.allowTabSwitch === true;
+
+    // 1. Mobile bottom nav: only write if value actually changes (zero flicker)
     const nav = document.querySelector('nav.glassy-mob-nav');
     if (nav) {
       const visibleCount = Array.from(nav.children).filter((el) => window.getComputedStyle(el).display !== 'none').length;
       if (visibleCount >= 2 && visibleCount <= 6) {
-        nav.style.gridTemplateColumns = `repeat(${visibleCount}, minmax(0, 1fr))`;
+        const nextCols = `repeat(${visibleCount}, minmax(0, 1fr))`;
+        if (nav.style.gridTemplateColumns !== nextCols) nav.style.gridTemplateColumns = nextCols;
       }
     }
 
-    // 2. Dashboard subtab bar: hide bar if 0 tabs left, or auto-switch if active tab got hidden
+    // 2. Dashboard subtab bar: only auto-switch when user explicitly applies/loads, NEVER while scrolling
     const subBtns = Array.from(document.querySelectorAll('[data-dash-subtab]'));
-    if (subBtns.length > 0 && !document.documentElement.classList.contains('qltc-simple-mode')) {
+    if (subBtns.length > 0) {
       const visibleSubBtns = subBtns.filter((b) => window.getComputedStyle(b).display !== 'none');
       const bar = subBtns[0].closest('div');
       if (bar) {
-        bar.style.display = visibleSubBtns.length <= 1 ? 'none' : '';
+        const nextDisp = visibleSubBtns.length <= 1 ? 'none' : '';
+        if (bar.style.display !== nextDisp) bar.style.display = nextDisp;
       }
-      const panes = Array.from(document.querySelectorAll('.dash-pane'));
-      const activePane = panes.find((p) => !p.classList.contains('hidden'));
-      const activeHidden = activePane && window.getComputedStyle(activePane).display === 'none';
-      if ((activeHidden || !activePane) && visibleSubBtns.length > 0) {
-        visibleSubBtns[0].click();
+      if (allowTabSwitch) {
+        const panes = Array.from(document.querySelectorAll('.dash-pane'));
+        const activePane = panes.find((p) => !p.classList.contains('hidden'));
+        const activeHidden = activePane && window.getComputedStyle(activePane).display === 'none';
+        if ((activeHidden || !activePane) && visibleSubBtns.length > 0) {
+          visibleSubBtns[0].click();
+        }
       }
     }
 
-    // 3. Mobile top box switcher (#mobile-box-switcher): match visible boxes & auto-switch
+    // 3. Mobile top box switcher (#mobile-box-switcher)
     const mbox = document.getElementById('mobile-box-switcher');
-    if (mbox && !document.documentElement.classList.contains('qltc-simple-mode')) {
-      const mboxBtns = Array.from(mbox.querySelectorAll('[data-mbox]'));
-      const visMbox = mboxBtns.filter((b) => window.getComputedStyle(b).display !== 'none');
+    if (mbox) {
+      const visMbox = Array.from(mbox.querySelectorAll('[data-mbox]')).filter((b) => window.getComputedStyle(b).display !== 'none');
       if (visMbox.length === 0) {
-        mbox.style.display = 'none';
-      } else {
-        mbox.style.display = '';
-        mbox.style.gridTemplateColumns = `repeat(${visMbox.length}, minmax(0, 1fr))`;
-        // Hide switcher if only 1 box left to reduce clutter on phones
-        if (visMbox.length === 1) {
-          mbox.style.display = 'none';
-          if (typeof window.switchMobileTopBox === 'function') {
-            window.switchMobileTopBox(visMbox[0].dataset.mbox);
-          }
+        if (mbox.style.display !== 'none') mbox.style.display = 'none';
+      } else if (visMbox.length === 1) {
+        if (mbox.style.display !== 'none') mbox.style.display = 'none';
+        if (allowTabSwitch && typeof window.switchMobileTopBox === 'function') {
+          window.switchMobileTopBox(visMbox[0].dataset.mbox);
         }
+      } else {
+        if (mbox.style.display !== '') mbox.style.display = '';
+        const nextCols = `repeat(${visMbox.length}, minmax(0, 1fr))`;
+        if (mbox.style.gridTemplateColumns !== nextCols) mbox.style.gridTemplateColumns = nextCols;
       }
     }
   }
 
-  function applyFeatures(cfg) {
+  function applyFeatures(cfg, allowTabSwitch = false) {
     const root = document.documentElement;
     FEATURES.forEach((f) => {
       root.classList.toggle(`qltc-hide-${f.id}`, !cfg[f.id]);
     });
-    requestAnimationFrame(syncDynamicLayouts);
+    syncDynamicLayouts({ allowTabSwitch });
   }
 
-  function dishHtml(f, isOn) {
+  function isSameCfg(a, b) {
+    return FEATURES.every((f) => !!a[f.id] === !!b[f.id]);
+  }
+
+  function dishHtml(f, isOn, disabled) {
     return `
-      <button type="button" class="qltc-ft-dish ${isOn ? 'is-on' : ''}" data-ft-id="${f.id}" aria-pressed="${isOn ? 'true' : 'false'}">
+      <button type="button" class="qltc-ft-dish ${isOn ? 'is-on' : ''}" data-ft-id="${f.id}" aria-pressed="${isOn ? 'true' : 'false'}" ${disabled ? 'disabled' : ''}>
         <div class="qltc-ft-dish-top">
           <span class="qltc-ft-dish-icon">${f.icon}</span>
           <span class="qltc-ft-dish-badge">${isOn ? '✓ Hiện' : '+ Ẩn'}</span>
@@ -374,6 +380,21 @@
         <div class="qltc-ft-dish-desc">${f.desc}</div>
       </button>
     `;
+  }
+
+  async function confirmAndLock(nextCfg) {
+    const count = FEATURES.filter((f) => nextCfg[f.id]).length;
+    const msg = `Chốt cứng bố cục đã chọn (${count}/${FEATURES.length} mục)?\n\nGiao diện sẽ được giữ cố định, không tự nhảy khi bạn lướt màn hình hoặc chuyển tab.`;
+    const ok = typeof window.tcConfirm === 'function'
+      ? await window.tcConfirm(msg, { title: 'Chốt bố cục Chế độ đầy đủ', confirmText: '🔒 Chốt cứng', cancelText: 'Xem lại' })
+      : window.confirm(msg);
+    if (!ok) return;
+    saveState(nextCfg, true);
+    draftCfg = { ...nextCfg };
+    isEditing = false;
+    applyFeatures(nextCfg, true);
+    renderPanel();
+    if (typeof window.tcToast === 'function') window.tcToast(`Đã chốt cứng bố cục (${count}/${FEATURES.length} mục).`, 'success');
   }
 
   function renderPanel() {
@@ -392,8 +413,13 @@
       }
     }
 
-    const cfg = loadCfg();
-    const visibleCount = FEATURES.filter((f) => cfg[f.id]).length;
+    const { cfg: savedCfg, locked } = loadState();
+    if (!draftCfg) draftCfg = { ...savedCfg };
+    const showLocked = locked && !isEditing;
+    const currentView = showLocked ? savedCfg : draftCfg;
+    const visibleCount = FEATURES.filter((f) => currentView[f.id]).length;
+    const hasChanges = !isSameCfg(draftCfg, savedCfg);
+
     const navItems = FEATURES.filter((f) => f.group === 'nav');
     const dashItems = FEATURES.filter((f) => f.group === 'dash');
     const subItems = FEATURES.filter((f) => f.group === 'sub');
@@ -401,67 +427,97 @@
     card.innerHTML = `
       <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;">
         <div>
-          <div style="font-size:13.5px;font-weight:800;">🍽️ Chọn tính năng hiển thị (Chế độ đầy đủ)</div>
-          <div style="font-size:11.5px;opacity:0.72;margin-top:2px;">Chạm từng ô như chọn món — bỏ mục nào giao diện tự căn lại đẹp mắt. Đang chọn <b style="color:#10b981;">${visibleCount}/${FEATURES.length}</b> mục. <span style="opacity:0.8;">(Tổng quan &amp; Cài đặt luôn bật)</span></div>
+          <div style="font-size:13.5px;font-weight:800;display:flex;flex-wrap:wrap;align-items:center;gap:6px;">
+            <span>🍽️ Bố cục Chế độ đầy đủ</span>
+            ${showLocked
+              ? `<span style="font-size:10px;font-weight:800;padding:2px 7px;border-radius:999px;background:rgba(16,185,129,0.16);color:#10b981;">🔒 Đã chốt cứng</span>`
+              : hasChanges
+                ? `<span style="font-size:10px;font-weight:800;padding:2px 7px;border-radius:999px;background:rgba(245,158,11,0.18);color:#d97706;">● Chưa chốt thay đổi</span>`
+                : `<span style="font-size:10px;font-weight:700;padding:2px 7px;border-radius:999px;background:rgba(148,163,184,0.2);opacity:0.85;">Đang chọn</span>`}
+          </div>
+          <div style="font-size:11.5px;opacity:0.74;margin-top:2px;">Đang chọn <b style="color:#10b981;">${visibleCount}/${FEATURES.length}</b> mục. ${showLocked ? 'Bố cục đang cố định để tránh nhảy màn hình khi lướt.' : 'Chọn xong bấm <b>Áp dụng &amp; chốt cứng</b> để cố định giao diện.'}</div>
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
-          <button type="button" id="qltc-ft-minimal" class="qltc-ft-btn qltc-ft-btn-amber">⚡ Siêu tối giản</button>
-          <button type="button" id="qltc-ft-compact" class="qltc-ft-btn">🥗 Gọn nhẹ</button>
-          <button type="button" id="qltc-ft-all" class="qltc-ft-btn qltc-ft-btn-emerald">🍱 Hiện tất cả</button>
+          ${showLocked
+            ? `<button type="button" id="qltc-ft-unlock" class="qltc-ft-btn qltc-ft-btn-amber">🔓 Mở chỉnh lại</button>`
+            : `
+              <button type="button" id="qltc-ft-minimal" class="qltc-ft-btn qltc-ft-btn-amber">⚡ Siêu tối giản</button>
+              <button type="button" id="qltc-ft-compact" class="qltc-ft-btn">🥗 Gọn nhẹ</button>
+              <button type="button" id="qltc-ft-all" class="qltc-ft-btn">🍱 Hiện tất cả</button>
+            `}
         </div>
       </div>
 
       <div class="qltc-ft-sec-title">Thực đơn chính (Menu &amp; Tab)</div>
       <div class="qltc-ft-menu-grid">
-        ${navItems.map((f) => dishHtml(f, !!cfg[f.id])).join('')}
+        ${navItems.map((f) => dishHtml(f, !!currentView[f.id], showLocked)).join('')}
       </div>
 
       <div class="qltc-ft-sec-title">Món kèm (Khối trên Tổng quan)</div>
       <div class="qltc-ft-menu-grid">
-        ${dashItems.map((f) => dishHtml(f, !!cfg[f.id])).join('')}
+        ${dashItems.map((f) => dishHtml(f, !!currentView[f.id], showLocked)).join('')}
       </div>
 
       <div class="qltc-ft-sec-title">Chi tiết từng bảng &amp; Tab con</div>
       <div class="qltc-ft-menu-grid">
-        ${subItems.map((f) => dishHtml(f, !!cfg[f.id])).join('')}
+        ${subItems.map((f) => dishHtml(f, !!currentView[f.id], showLocked)).join('')}
       </div>
+
+      ${showLocked ? '' : `
+        <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px;padding-top:10px;">
+          ${locked ? `<button type="button" id="qltc-ft-cancel" class="qltc-ft-btn">Hủy</button>` : ''}
+          <button type="button" id="qltc-ft-lock" class="qltc-ft-btn qltc-ft-btn-lock">💾 Áp dụng &amp; chốt cứng (${visibleCount}/${FEATURES.length})</button>
+        </div>
+      `}
     `;
+
+    if (showLocked) {
+      const btnUnlock = document.getElementById('qltc-ft-unlock');
+      if (btnUnlock) {
+        btnUnlock.addEventListener('click', () => {
+          draftCfg = { ...savedCfg };
+          isEditing = true;
+          renderPanel();
+        });
+      }
+      return;
+    }
 
     card.querySelectorAll('.qltc-ft-dish').forEach((btn) => {
       btn.addEventListener('click', () => {
         const id = btn.dataset.ftId;
-        const next = loadCfg();
-        next[id] = !next[id];
-        saveCfg(next);
-        applyFeatures(next);
+        draftCfg[id] = !draftCfg[id];
         renderPanel();
       });
     });
 
-    const applyPreset = (preset, msg) => {
-      const next = { ...getDefaultCfg(), ...preset };
-      saveCfg(next);
-      applyFeatures(next);
-      renderPanel();
-      if (typeof window.tcToast === 'function') window.tcToast(msg, 'success');
-    };
     const btnMin = document.getElementById('qltc-ft-minimal');
-    if (btnMin) btnMin.addEventListener('click', () => applyPreset(PRESET_MINIMAL, 'Đã chuyển sang bố cục Siêu tối giản.'));
+    if (btnMin) btnMin.addEventListener('click', () => { draftCfg = { ...getDefaultCfg(), ...PRESET_MINIMAL }; renderPanel(); });
     const btnCompact = document.getElementById('qltc-ft-compact');
-    if (btnCompact) btnCompact.addEventListener('click', () => applyPreset(PRESET_COMPACT, 'Đã áp dụng bố cục Gọn nhẹ.'));
+    if (btnCompact) btnCompact.addEventListener('click', () => { draftCfg = { ...getDefaultCfg(), ...PRESET_COMPACT }; renderPanel(); });
     const btnAll = document.getElementById('qltc-ft-all');
-    if (btnAll) btnAll.addEventListener('click', () => applyPreset(getDefaultCfg(), 'Đã hiện đủ 16/16 tính năng.'));
+    if (btnAll) btnAll.addEventListener('click', () => { draftCfg = getDefaultCfg(); renderPanel(); });
+    const btnCancel = document.getElementById('qltc-ft-cancel');
+    if (btnCancel) btnCancel.addEventListener('click', () => { draftCfg = { ...savedCfg }; isEditing = false; renderPanel(); });
+    const btnLock = document.getElementById('qltc-ft-lock');
+    if (btnLock) btnLock.addEventListener('click', () => confirmAndLock(draftCfg));
   }
 
   function init() {
     injectStyles();
-    applyFeatures(loadCfg());
+    const { cfg } = loadState();
+    draftCfg = { ...cfg };
+    applyFeatures(cfg, true);
     renderPanel();
-    window.addEventListener('resize', syncDynamicLayouts);
-    const mo = new MutationObserver(() => {
-      syncDynamicLayouts();
-    });
-    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+
+    // ONLY re-sync when horizontal WIDTH actually changes (ignores iOS Safari vertical URL-bar scroll resize!)
+    window.addEventListener('resize', () => {
+      const w = window.innerWidth || 0;
+      if (Math.abs(w - lastInnerWidth) < 40) return;
+      lastInnerWidth = w;
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => syncDynamicLayouts({ allowTabSwitch: false }), 220);
+    }, { passive: true });
   }
 
   if (document.readyState === 'loading') {
@@ -469,5 +525,9 @@
   } else {
     init();
   }
-  window.qltcFeatureToggles = { load: loadCfg, apply: () => applyFeatures(loadCfg()), render: renderPanel };
+  window.qltcFeatureToggles = {
+    load: () => loadState().cfg,
+    apply: () => applyFeatures(loadState().cfg, false),
+    render: renderPanel
+  };
 })();
