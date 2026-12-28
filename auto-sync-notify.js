@@ -478,7 +478,7 @@
             <strong>Bước 3 — Điền đúng 3 dòng trong <em>Project Settings → Script Properties</em> (dùng cho mọi tài khoản, KHÔNG cần mật khẩu):</strong><br>
             &nbsp;&nbsp;• <code>SUPABASE_URL</code> → bấm nút <em>Copy SUPABASE_URL</em> bên dưới<br>
             &nbsp;&nbsp;• <code>SUPABASE_ANON_KEY</code> → bấm nút <em>Copy SUPABASE_ANON_KEY</em> bên dưới<br>
-            &nbsp;&nbsp;• <code>INGEST_TOKEN</code> → mã token riêng của bạn ở mục <strong>🤖 Tự động từ thông báo điện thoại</strong> (bấm tạo token 1 lần là dùng chung được cho cả Gmail lẫn Android OTT).<br>
+            &nbsp;&nbsp;• <code>INGEST_TOKEN</code> → bấm nút <em>Copy INGEST_TOKEN</em> bên dưới (nếu chưa có mã, app tự tạo luôn 1 lần dùng chung cho cả Gmail lẫn Android OTT).<br>
             &nbsp;&nbsp;• <em>Tùy chọn</em> <code>BANK_EMAILS</code> → đã có sẵn 17 ngân hàng VN; chỉ điền thêm nếu cần quét ngân hàng khác.<br>
             <strong>Bước 4 — Bật lịch chạy tự động:</strong> Chọn hàm <strong><code>setupTrigger15Phut</code></strong> → bấm <strong>Run</strong> đúng 1 lần (chọn <em>Review Permissions → Advanced → Allow</em>).<br>
             &nbsp;&nbsp;• <em>Tùy chọn giữ Gmail sạch:</em> Chọn thêm hàm <strong><code>setupTriggerDonDepHangThang</code></strong> → bấm <strong>Run</strong> để tự đưa email đã quét (&gt;30 ngày) vào Thùng rác vào mùng 1 hàng tháng.
@@ -488,6 +488,7 @@
         <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:6px;">
           <button id="qltc-gm-copy-url" type="button" style="padding:5px 10px;border-radius:8px;border:1px solid rgba(99,102,241,0.45);background:rgba(99,102,241,0.16);color:#a5b4fc;font-size:11px;font-weight:700;cursor:pointer;">Copy SUPABASE_URL</button>
           <button id="qltc-gm-copy-anon" type="button" style="padding:5px 10px;border-radius:8px;border:1px solid rgba(99,102,241,0.45);background:rgba(99,102,241,0.16);color:#a5b4fc;font-size:11px;font-weight:700;cursor:pointer;">Copy SUPABASE_ANON_KEY</button>
+          <button id="qltc-gm-copy-token" type="button" style="padding:5px 10px;border-radius:8px;border:1px solid rgba(16,185,129,0.5);background:rgba(16,185,129,0.18);color:#6ee7b7;font-size:11px;font-weight:700;cursor:pointer;">Copy INGEST_TOKEN</button>
           <button id="qltc-gm-copy-banks" type="button" style="padding:5px 10px;border-radius:8px;border:1px solid rgba(148,163,184,0.35);background:rgba(30,41,59,0.5);color:inherit;font-size:11px;font-weight:700;cursor:pointer;">Copy mẫu BANK_EMAILS</button>
         </div>
         <div style="font-size:11px;opacity:0.78;margin-top:6px;">💡 Mẹo gọn sạch: Chỉ dùng <strong>1 Gmail duy nhất</strong> cho bộ quét và tắt bớt email quảng cáo ngân hàng để đọc nhanh, chính xác.</div>
@@ -612,6 +613,29 @@
         const key = (window.SUPABASE_CONFIG && (window.SUPABASE_CONFIG.anonKey || window.SUPABASE_CONFIG.SUPABASE_ANON_KEY)) || '';
         if (!key) return notify('Không tìm thấy SUPABASE_ANON_KEY trong supabase-config.js.', 'warn');
         copyText(key, 'Đã copy SUPABASE_ANON_KEY!');
+      });
+    }
+    const gmTokBtn = card.querySelector('#qltc-gm-copy-token');
+    if (gmTokBtn) {
+      gmTokBtn.addEventListener('click', async () => {
+        const prev = gmTokBtn.textContent;
+        gmTokBtn.disabled = true;
+        gmTokBtn.textContent = 'Đang lấy mã...';
+        try {
+          let tok = await loadMyToken();
+          if (!tok) {
+            await createMyToken(false);
+            tok = await loadMyToken();
+          }
+          if (!tok) {
+            notify('Chưa lấy được INGEST_TOKEN. Hãy đảm bảo đã đăng nhập và chạy schema-ingest-raw-sms.sql trên Supabase.', 'warn');
+            return;
+          }
+          copyText(tok, 'Đã copy INGEST_TOKEN! Dán vào Script Properties nhé.');
+        } finally {
+          gmTokBtn.disabled = false;
+          gmTokBtn.textContent = prev;
+        }
       });
     }
     const gmBanksBtn = card.querySelector('#qltc-gm-copy-banks');
