@@ -67,14 +67,48 @@
   }
 
   /* === COUPLE / HOUSEHOLD CONFIG === */
+  function getHouseholdInfo() {
+    return (window.__QLTC_HOUSEHOLD && window.__QLTC_HOUSEHOLD.checked) ? window.__QLTC_HOUSEHOLD : null;
+  }
+  function isHouseholdShared() {
+    const hh = getHouseholdInfo();
+    return Boolean(hh && hh.isShared);
+  }
+  function todayIso() {
+    const d = new Date();
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+  function fmtIsoVi(iso) {
+    if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso || '';
+    const [y, m, d] = iso.split('-');
+    return `${d}/${m}/${y}`;
+  }
   function loadCouple() {
+    const shared = isHouseholdShared();
     try {
       const s = window.appState && window.appState.settings && window.appState.settings.coupleMode;
-      if (s && typeof s === 'object') return { enabled: !!s.enabled, me: s.me || 'Mình', partner: s.partner || 'Người ấy', partnerEmail: s.partnerEmail || '' };
-      const l = JSON.parse(localStorage.getItem(COUPLE_KEY) || '{}') || {};
-      return { enabled: !!l.enabled, me: l.me || 'Mình', partner: l.partner || 'Người ấy', partnerEmail: l.partnerEmail || '' };
+      const base = (s && typeof s === 'object')
+        ? s
+        : (JSON.parse(localStorage.getItem(COUPLE_KEY) || '{}') || {});
+      const splitDate = base.splitScheduledDate || '';
+      const hasExplicitEnabled = typeof base.enabled === 'boolean';
+      let enabled = hasExplicitEnabled ? base.enabled : shared;
+      if (splitDate && todayIso() >= splitDate) enabled = false;
+      if (!shared) enabled = false;
+      return {
+        enabled,
+        me: base.me || 'Mình',
+        partner: base.partner || 'Người ấy',
+        partnerEmail: base.partnerEmail || '',
+        splitMode: base.splitMode || 'now',
+        splitScheduledDate: splitDate,
+        splitRequestedAt: base.splitRequestedAt || ''
+      };
     } catch (_) {
-      return { enabled: false, me: 'Mình', partner: 'Người ấy', partnerEmail: '' };
+      return { enabled: shared, me: 'Mình', partner: 'Người ấy', partnerEmail: '', splitMode: 'now', splitScheduledDate: '', splitRequestedAt: '' };
     }
   }
   function saveCouple(cfg) {
@@ -200,8 +234,17 @@
   /* === 2. CÀI ĐẶT CHẾ ĐỘ CẶP VỢ CHỒNG TRONG TÀI SẢN & CÀI ĐẶT === */
   function mountCoupleSettingsCard() {
     const view = document.getElementById('view-assets');
-    if (!view || document.getElementById('qltc-couple-cfg-card')) return;
+    if (!view) return;
+    const oldCard = document.getElementById('qltc-couple-cfg-card');
+    if (!isHouseholdShared()) {
+      if (oldCard) oldCard.remove();
+      return;
+    }
+    if (oldCard) oldCard.remove();
+
+    const hh = getHouseholdInfo();
     const cfg = loadCouple();
+    const schedActive = Boolean(cfg.splitScheduledDate && todayIso() < cfg.splitScheduledDate);
     const card = document.createElement('div');
     card.id = 'qltc-couple-cfg-card';
     card.className = 'p-4 rounded-2xl bg-white dark:bg-slate-900 border border-pink-500/30 space-y-3 mt-3';
@@ -209,17 +252,36 @@
       <div class="flex items-center justify-between gap-2">
         <div>
           <div class="font-extrabold text-sm">💑 Chế độ Cặp vợ chồng (Dùng chung gia đình)</div>
-          <div class="text-[11px] text-slate-500 dark:text-slate-400">Phân rõ khoản nào của Vợ, Chồng, Chung và tự cộng tổng cả 2 người.</div>
+          <div class="text-[11px] text-slate-500 dark:text-slate-400">Mã gia đình: <span class="font-mono font-bold text-pink-500">${esc(hh.householdId || '')}</span> • Phân rõ khoản của Vợ, Chồng, Chung.</div>
         </div>
-        <label class="inline-flex items-center gap-1.5 text-xs font-bold cursor-pointer">
+        <label class="inline-flex items-center gap-1.5 text-xs font-bold cursor-pointer shrink-0">
           <input id="qc-enable" type="checkbox" ${cfg.enabled ? 'checked' : ''} class="w-4 h-4 rounded" />
           <span>Bật</span>
         </label>
       </div>
+      ${schedActive ? `
+        <div id="qc-sched-banner" class="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/35 text-[11.5px] text-amber-300 flex items-center justify-between gap-2">
+          <span>⏳ Đã hẹn ngắt chế độ vợ chồng từ ngày <b>${esc(fmtIsoVi(cfg.splitScheduledDate))}</b>.</span>
+          <button id="qc-cancel-sched" type="button" class="px-2 py-1 rounded-lg bg-slate-800 border border-slate-600 text-slate-100 text-[11px] font-bold cursor-pointer shrink-0">Hủy hẹn</button>
+        </div>
+      ` : ''}
       <div id="qc-fields" class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs ${cfg.enabled ? '' : 'hidden'}">
         <input id="qc-me" type="text" value="${esc(cfg.me)}" placeholder="Tên bạn (VD: Vợ)" class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" />
         <input id="qc-partner" type="text" value="${esc(cfg.partner)}" placeholder="Tên người ấy (VD: Chồng)" class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" />
-        <input id="qc-email" type="email" value="${esc(cfg.partnerEmail)}" placeholder="Gmail người ấy (để cấp quyền)" class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" />
+        <input id="qc-email" type="email" value="${esc(cfg.partnerEmail)}" placeholder="Gmail người ấy" class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" />
+      </div>
+      <div id="qc-split-box" class="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 space-y-2 text-xs ${cfg.enabled ? 'hidden' : ''}">
+        <div class="font-bold text-rose-400">Chọn thời điểm ngắt / tách chế độ vợ chồng:</div>
+        <label class="flex items-center gap-2 cursor-pointer">
+          <input type="radio" name="qc-split-mode" value="now" ${cfg.splitMode !== 'date' ? 'checked' : ''} />
+          <span>Tách ngay bây giờ</span>
+        </label>
+        <label class="flex items-center gap-2 cursor-pointer">
+          <input type="radio" name="qc-split-mode" value="date" ${cfg.splitMode === 'date' ? 'checked' : ''} />
+          <span>Đợi đến ngày tùy chọn:</span>
+        </label>
+        <input id="qc-split-date" type="date" min="${todayIso()}" value="${esc(cfg.splitScheduledDate || todayIso())}" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 ${cfg.splitMode === 'date' ? '' : 'hidden'}" />
+        <div class="text-[11px] opacity-80">Dữ liệu cũ của từng người không bị mất. Sau khi ngắt, hệ thống sẽ chuyển về chế độ cá nhân.</div>
       </div>
       <div class="flex justify-end">
         <button id="qc-save" type="button" class="px-3.5 py-1.5 rounded-xl bg-pink-600 hover:bg-pink-500 text-white text-xs font-bold cursor-pointer">Lưu chế độ gia đình</button>
@@ -227,20 +289,117 @@
     `;
     view.appendChild(card);
 
-    card.querySelector('#qc-enable').addEventListener('change', (e) => {
-      card.querySelector('#qc-fields').classList.toggle('hidden', !e.target.checked);
+    const chk = card.querySelector('#qc-enable');
+    const fields = card.querySelector('#qc-fields');
+    const splitBox = card.querySelector('#qc-split-box');
+    const dateInp = card.querySelector('#qc-split-date');
+
+    chk.addEventListener('change', (e) => {
+      const on = e.target.checked;
+      fields.classList.toggle('hidden', !on);
+      splitBox.classList.toggle('hidden', on);
     });
-    card.querySelector('#qc-save').addEventListener('click', () => {
-      const next = {
-        enabled: card.querySelector('#qc-enable').checked,
-        me: card.querySelector('#qc-me').value.trim() || 'Mình',
-        partner: card.querySelector('#qc-partner').value.trim() || 'Người ấy',
-        partnerEmail: card.querySelector('#qc-email').value.trim()
-      };
-      saveCouple(next);
-      notify(next.enabled ? 'Đã bật chế độ Cặp vợ chồng!' : 'Đã chuyển về chế độ Cá nhân.', 'success');
+    card.querySelectorAll('input[name="qc-split-mode"]').forEach((r) => {
+      r.addEventListener('change', () => {
+        const isDate = card.querySelector('input[name="qc-split-mode"]:checked').value === 'date';
+        dateInp.classList.toggle('hidden', !isDate);
+      });
+    });
+
+    const cancelBtn = card.querySelector('#qc-cancel-sched');
+    if (cancelBtn) {
+      cancelBtn.addEventListener('click', () => {
+        const next = {
+          enabled: true,
+          me: card.querySelector('#qc-me').value.trim() || 'Mình',
+          partner: card.querySelector('#qc-partner').value.trim() || 'Người ấy',
+          partnerEmail: card.querySelector('#qc-email').value.trim(),
+          splitMode: 'now',
+          splitScheduledDate: '',
+          splitRequestedAt: ''
+        };
+        saveCouple(next);
+        mountCoupleSettingsCard();
+        notify('Đã hủy lịch ngắt chế độ vợ chồng.', 'success');
+      });
+    }
+
+    card.querySelector('#qc-save').addEventListener('click', async () => {
+      const on = chk.checked;
+      const me = card.querySelector('#qc-me').value.trim() || 'Mình';
+      const partner = card.querySelector('#qc-partner').value.trim() || 'Người ấy';
+      const partnerEmail = card.querySelector('#qc-email').value.trim();
+
+      if (on) {
+        saveCouple({ enabled: true, me, partner, partnerEmail, splitMode: 'now', splitScheduledDate: '', splitRequestedAt: '' });
+        mountCoupleSettingsCard();
+        notify('Đã lưu cài đặt chế độ Cặp vợ chồng!', 'success');
+        return;
+      }
+
+      const mode = card.querySelector('input[name="qc-split-mode"]:checked').value;
+      const chosenDate = (dateInp.value || '').trim();
+      if (mode === 'date' && (!chosenDate || chosenDate < todayIso())) {
+        notify('Vui lòng chọn ngày ngắt hợp lệ (từ hôm nay trở đi).', 'warning');
+        return;
+      }
+
+      const msg = mode === 'date'
+        ? `Xác nhận hẹn ngắt chế độ vợ chồng từ ngày ${fmtIsoVi(chosenDate)}?`
+        : 'Xác nhận tách chế độ vợ chồng ngay bây giờ? Dữ liệu cũ vẫn được giữ nguyên.';
+      const ok = (typeof window.tcConfirm === 'function') ? await window.tcConfirm(msg) : window.confirm(msg);
+      if (!ok) return;
+
+      if (mode === 'date' && chosenDate > todayIso()) {
+        saveCouple({
+          enabled: true,
+          me,
+          partner,
+          partnerEmail,
+          splitMode: 'date',
+          splitScheduledDate: chosenDate,
+          splitRequestedAt: new Date().toISOString()
+        });
+        mountCoupleSettingsCard();
+        notify(`Đã hẹn ngắt chế độ vợ chồng từ ngày ${fmtIsoVi(chosenDate)}.`, 'success');
+        return;
+      }
+
+      // Split immediately
+      let serverUpdated = false;
+      try {
+        const sb = window.SUPABASE_CLIENT || window.supabaseClient;
+        const myEmail = hh && hh.email;
+        if (sb && myEmail && hh.isOwner) {
+          const { error } = await sb.from('approved_users').update({ household_id: null, display_label: 'Thành viên' }).eq('email', myEmail);
+          if (!error) serverUpdated = true;
+        }
+      } catch (_) {}
+
+      saveCouple({
+        enabled: false,
+        me,
+        partner,
+        partnerEmail,
+        splitMode: 'now',
+        splitScheduledDate: todayIso(),
+        splitRequestedAt: new Date().toISOString()
+      });
+
+      if (serverUpdated) {
+        window.__QLTC_HOUSEHOLD = { ...(window.__QLTC_HOUSEHOLD || {}), householdId: null, isShared: false };
+        mountCoupleSettingsCard();
+        notify('Đã tách khỏi chế độ vợ chồng ngay lập tức.', 'success');
+      } else {
+        mountCoupleSettingsCard();
+        notify('Đã tắt chế độ vợ chồng trên tài khoản của bạn. Nếu muốn hủy hẳn mã gia đình trên máy chủ, hãy báo chủ app.', 'info');
+      }
     });
   }
+
+  window.addEventListener('qltc:household-changed', () => {
+    try { mountCoupleSettingsCard(); updateCoupleStrip(); } catch (_) {}
+  });
 
   function mountCoupleStrip() {
     const dash = document.getElementById('view-dashboard');

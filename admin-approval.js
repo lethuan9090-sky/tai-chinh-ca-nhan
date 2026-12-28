@@ -497,18 +497,36 @@ Mã gia đình: ${hid}`
     slot.appendChild(btn);
   }
 
+  function publishHouseholdInfo(info) {
+    window.__QLTC_HOUSEHOLD = info;
+    try {
+      window.dispatchEvent(new CustomEvent('qltc:household-changed', { detail: info }));
+    } catch (_) {}
+  }
+
   async function checkAccessLoop() {
     const email = getEmail();
     if (!email) return;
     if (isOwner()) {
+      let ownerHid = 'gd_thuan';
+      try {
+        const sb0 = getSb();
+        if (sb0) {
+          const { data: oData } = await sb0.from('approved_users').select('household_id').eq('email', email).maybeSingle();
+          if (oData && 'household_id' in oData) ownerHid = oData.household_id || null;
+        }
+      } catch (_) {}
+      publishHouseholdInfo({ checked: true, email, isOwner: true, householdId: ownerHid, isShared: Boolean(ownerHid) });
       mountOwnerMenuBtn();
       refreshAdminData();
       return;
     }
     const sb = getSb(); if (!sb) return;
     try {
-      const { data, error } = await sb.from('approved_users').select('status').eq('email', email).maybeSingle();
+      const { data, error } = await sb.from('approved_users').select('status, household_id, display_label').eq('email', email).maybeSingle();
       if (error) return; // bảng chưa tạo -> không khóa nhầm
+      const hid = (data && data.household_id) ? String(data.household_id).trim() : null;
+      publishHouseholdInfo({ checked: true, email, isOwner: false, householdId: hid, isShared: Boolean(hid), displayLabel: (data && data.display_label) || '' });
       if (!data || data.status !== 'approved') {
         buildWaitOverlay();
         const bd = document.getElementById('qltc-wait-overlay');
