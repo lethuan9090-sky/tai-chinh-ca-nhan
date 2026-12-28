@@ -147,14 +147,13 @@
     return h === c.hash;
   }
 
-  // ---------- MODE STATE (DEFAULT: FULL) ----------
+  // ---------- MODE STATE (DEFAULT: SIMPLE) ----------
   function getMode() {
     try {
       const m = sessionStorage.getItem(SESSION_MODE_KEY);
-      if (m === 'simple') return 'simple';
       if (m === 'full') return 'full';
     } catch (_) {}
-    return 'full';
+    return 'simple';
   }
 
   function setMode(mode) {
@@ -1165,7 +1164,7 @@
     btn.className = 'qltc-vault-discreet-link';
     btn.innerHTML = `
       <span>Tùy chọn hiển thị nâng cao</span>
-      <span id="qltc-vault-entry-state" style="font-size:11px;opacity:0.75;">Đầy đủ</span>
+      <span id="qltc-vault-entry-state" style="font-size:11px;opacity:0.75;">Rút gọn</span>
     `;
     btn.addEventListener('click', () => openVaultModal('mode'));
     viewAssets.appendChild(btn);
