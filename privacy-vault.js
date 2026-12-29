@@ -710,8 +710,11 @@
         font-size: 11px;
         margin-bottom: 4px;
       }
-      html:not(.qltc-simple-mode) .qltc-vault-full-bar {
-        display: flex;
+      .qltc-vault-full-bar {
+        display: flex !important;
+      }
+      html.qltc-simple-mode #qltc-vault-quick-lock {
+        display: none !important;
       }
       .qltc-vault-full-bar > span { display: none; }
       .qltc-vault-full-bar .qltc-vault-btn {
@@ -1159,9 +1162,18 @@
     bar.className = 'qltc-vault-full-bar';
     bar.innerHTML = `
       <span>Đang mở <strong>Chế độ đầy đủ</strong> (hiển thị tài sản, tiết kiệm &amp; đầu tư)</span>
-      <button id="qltc-vault-quick-lock" type="button" class="qltc-vault-btn" style="padding:5px 10px;font-size:11.5px;background:#0f172a;color:#f8fafc;border:1px solid rgba(148,163,184,0.35);">Thu gọn lại</button>
+      <button id="tc-bell-btn" type="button" class="qltc-vault-btn" title="Nhắc nhở hôm nay" aria-label="Nhắc nhở hôm nay" style="position:relative;display:none;align-items:center;justify-content:center;width:30px;height:28px;padding:0;border-radius:999px;background:rgba(245,158,11,0.16);color:#f59e0b;border:1px solid rgba(245,158,11,0.45);font-size:13px;">🔔<span id="tc-bell-dot" style="position:absolute;top:2px;right:3px;width:7px;height:7px;border-radius:999px;background:#f43f5e;"></span></button>
+      <button id="qltc-vault-quick-lock" type="button" class="qltc-vault-btn" title="Thu gọn về chế độ đơn giản" aria-label="Thu gọn lại" style="padding:4px 9px;font-size:11px;border-radius:999px;background:rgba(15,23,42,0.85);color:#f8fafc;border:1px solid rgba(148,163,184,0.35);">🔒 Thu gọn</button>
     `;
     dash.insertBefore(bar, dash.firstChild);
+    const bellBtn = bar.querySelector('#tc-bell-btn');
+    if (bellBtn) {
+      bellBtn.addEventListener('click', () => {
+        window.__tcCoachOpen = !window.__tcCoachOpen;
+        const cb = document.getElementById('daily-coach-banner');
+        if (cb) cb.classList.toggle('hidden', !window.__tcCoachOpen);
+      });
+    }
     bar.querySelector('#qltc-vault-quick-lock').addEventListener('click', () => {
       setMode('simple');
       notify('Đã quay về Chế độ rút gọn.', 'info');
