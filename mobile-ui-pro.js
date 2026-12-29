@@ -261,12 +261,24 @@
     const { m, y } = getSelectedMonthYear();
     const prefix = `${y}-${String(m).padStart(2, '0')}`;
     let inc = 0, exp = 0;
+    const isRef = (t) => (typeof window.isRefundTx === 'function' ? window.isRefundTx(t) : /^\[HOÀN:/i.test(String(t.note || '')));
+    const refCat = (t) => (typeof window.getRefundTargetCat === 'function' ? window.getRefundTargetCat(t) : '');
+    const isAccum = (cat) => {
+      const c = String(cat || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
+      return c.includes('tiet kiem') || c.includes('dau tu');
+    };
     txs.forEach((t) => {
       const d = String(t.date || '');
-      if (d.startsWith(prefix)) {
-        const a = Number(t.amount) || 0;
-        if (t.type === 'income') inc += a;
-        else exp += a;
+      if (!d.startsWith(prefix)) return;
+      const a = Number(t.amount) || 0;
+      if (t.type === 'income') {
+        if (isRef(t)) {
+          if (!isAccum(refCat(t))) exp -= a;
+        } else {
+          inc += a;
+        }
+      } else {
+        if (!isAccum(t.category)) exp += a;
       }
     });
     return { m, y, inc, exp, net: inc - exp };

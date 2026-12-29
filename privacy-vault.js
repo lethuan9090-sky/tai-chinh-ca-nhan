@@ -702,17 +702,25 @@
       .qltc-vault-full-bar {
         display: none;
         align-items: center;
-        justify-content: space-between;
-        gap: 8px;
-        padding: 8px 12px;
-        border-radius: 12px;
-        background: rgba(16,185,129,0.12);
-        border: 1px solid rgba(16,185,129,0.32);
-        font-size: 12px;
-        margin-bottom: 10px;
+        justify-content: flex-end;
+        gap: 6px;
+        padding: 0;
+        border: none;
+        background: transparent;
+        font-size: 11px;
+        margin-bottom: 4px;
       }
       html:not(.qltc-simple-mode) .qltc-vault-full-bar {
         display: flex;
+      }
+      .qltc-vault-full-bar > span { display: none; }
+      .qltc-vault-full-bar .qltc-vault-btn {
+        padding: 4px 10px;
+        font-size: 11px;
+        border-radius: 999px;
+        background: rgba(16, 185, 129, 0.14);
+        border: 1px solid rgba(16, 185, 129, 0.38);
+        color: #10b981;
       }
     `;
     document.head.appendChild(st);
@@ -903,8 +911,11 @@
           countedIds.add(id);
           visCount++;
           const amt = Number(tx.amount) || 0;
-          if (bucket === 'income') visInc += amt;
-          else if (bucket === 'saving') visSave += amt;
+          const isRef = typeof window.isRefundTx === 'function' ? window.isRefundTx(tx) : /^\[HOÀN:/i.test(String(tx.note || ''));
+          if (bucket === 'income') {
+            if (isRef) visExp -= amt;
+            else visInc += amt;
+          } else if (bucket === 'saving') visSave += amt;
           else if (bucket === 'invest') visInvest += amt;
           else visExp += amt;
         }
@@ -942,7 +953,7 @@
     const daySum = (bar || document).querySelector('#qltc-tx-day-summary');
     if (daySum) {
       const visAccum = visSave + visInvest;
-      const net = visInc - visExp - visAccum;
+      const net = visInc - visExp;
       const netCol = net >= 0 ? '#38bdf8' : '#f59e0b';
       const showPrefix = txDateFilter ? `Tổng ngày ${fmtShortVnDate(txDateFilter)}:` : 'Tổng:';
       const accumPart = !isSimple && (visAccum > 0 || txAccumOnly)

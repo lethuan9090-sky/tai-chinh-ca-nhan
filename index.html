@@ -264,15 +264,15 @@
   <script src="./supabase-adapter.js"></script>
   <script src="./theme-switcher.js?v=118"></script>
   <script src="./ui-dialogs.js"></script>
-  <script src="./banking-pro.js?v=123"></script>
+  <script src="./banking-pro.js?v=127"></script>
   <script src="./voice-phrases.js"></script>
   <script src="./smart-features.js"></script>
-  <script src="./mobile-ui-pro.js"></script>
+  <script src="./mobile-ui-pro.js?v=125"></script>
   <script src="./smart-insights.js?v=123"></script>
   <script src="./pro-upgrades.js?v=94"></script>
   <script src="./admin-approval.js?v=98"></script>
   <script src="./auto-sync-notify.js?v=97"></script>
-  <script src="./privacy-vault.js?v=119"></script>
+  <script src="./privacy-vault.js?v=125"></script>
   <script src="./feature-toggles.js?v=121"></script>
   <script src="./bulk-classify.js?v=119"></script>
   <script src="./reimbursements.js?v=124"></script>
@@ -651,7 +651,7 @@
             </div>
           </div>
 
-          <div class="p-3 rounded-2xl bg-gradient-to-br from-purple-500/12 to-indigo-500/10 border border-purple-500/25">
+          <div class="p-3 rounded-2xl bg-gradient-to-br from-purple-500/15 to-indigo-500/10 border border-purple-500/25">
             <div class="flex items-center justify-between text-[11px] font-semibold mb-1">
               <span class="text-purple-700 dark:text-purple-300 flex items-center gap-1">
                 <i data-lucide="briefcase" class="w-3 h-3"></i> Thu nhập tay trái
@@ -784,7 +784,7 @@
           </div>
 
           <!-- TRỢ LÝ NHẮC NHỞ HÀNG NGÀY (CHI LỚN > 500K • NHẮC KIẾM TIỀN NGÀY CHƯA CÓ THU) -->
-          <div id="daily-coach-banner" class="hidden rounded-xl border border-amber-500/35 bg-gradient-to-r from-amber-500/12 via-rose-500/10 to-purple-500/12 px-2.5 py-1.5 sm:px-3.5 sm:py-2 text-xs space-y-1">
+          <div id="daily-coach-banner" class="hidden rounded-xl border border-amber-500/35 bg-gradient-to-r from-amber-500/15 via-rose-500/10 to-purple-500/15 px-2.5 py-1.5 sm:px-3.5 sm:py-2 text-xs space-y-1">
             <div class="flex items-center justify-between gap-2">
               <div class="font-extrabold text-amber-800 dark:text-amber-300 flex items-center gap-1.5">
                 <i data-lucide="bell-ring" class="w-4 h-4 shrink-0"></i>
@@ -1236,22 +1236,28 @@
                 <button data-nav="assets" type="button" class="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer whitespace-nowrap">Sửa trực tiếp →</button>
               </div>
             </div>
-            <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center">
-              <div class="sm:col-span-7 overflow-x-auto">
-                <table class="w-full text-xs sm:text-sm border-collapse">
-                  <thead>
-                    <tr class="border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 text-[11px]">
-                      <th class="py-1.5 text-left font-semibold">Tên Tài Sản</th>
-                      <th class="py-1.5 text-left font-semibold">Loại</th>
-                      <th class="py-1.5 text-right font-semibold">Vốn Ban Đầu</th>
-                      <th class="py-1.5 text-right font-semibold">Giá Trị Hiện Tại</th>
-                      <th class="py-1.5 text-right font-semibold">Lời/Lỗ (ĐT)</th>
-                    </tr>
-                  </thead>
-                  <tbody id="dash-assets-tbody" class="divide-y divide-slate-100 dark:divide-slate-800/70"></tbody>
-                </table>
-              </div>
-              <div class="sm:col-span-5 pt-2 sm:pt-0 sm:pl-3 sm:border-l border-t sm:border-t-0 border-slate-200/70 dark:border-slate-800 flex flex-col">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
+              <details open class="lg:col-span-7 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50 overflow-hidden">
+                <summary class="px-3 py-2 text-xs font-bold flex items-center justify-between cursor-pointer select-none hover:bg-emerald-500/10">
+                  <span>🏦 Ngăn kéo tài sản &amp; ngân hàng</span>
+                  <span class="text-[10px] opacity-70 font-semibold">Chạm để mở / thu</span>
+                </summary>
+                <div class="px-2 pb-2 overflow-x-auto">
+                  <table class="w-full text-xs sm:text-sm border-collapse">
+                    <thead>
+                      <tr class="border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 text-[11px]">
+                        <th class="py-1.5 text-left font-semibold">Tên Tài Sản</th>
+                        <th class="py-1.5 text-left font-semibold">Loại</th>
+                        <th class="py-1.5 text-right font-semibold">Vốn Ban Đầu</th>
+                        <th class="py-1.5 text-right font-semibold">Giá Trị Hiện Tại</th>
+                        <th class="py-1.5 text-right font-semibold">Lời/Lỗ (ĐT)</th>
+                      </tr>
+                    </thead>
+                    <tbody id="dash-assets-tbody" class="divide-y divide-slate-100 dark:divide-slate-800/70"></tbody>
+                  </table>
+                </div>
+              </details>
+              <div class="lg:col-span-5 pt-2 lg:pt-0 lg:pl-3 lg:border-l border-t lg:border-t-0 border-slate-200/70 dark:border-slate-800 flex flex-col">
                 <div class="flex items-center justify-between gap-1 mb-1">
                   <div class="text-[10px] font-bold text-teal-600 dark:text-teal-300 truncate">Tỷ trọng tài sản (%)</div>
                   <div class="inline-flex shrink-0 p-0.5 rounded-md bg-slate-100 dark:bg-slate-800/90 text-[9px] font-bold" data-ctype-group="assetAlloc">
@@ -1260,7 +1266,7 @@
                     <button type="button" onclick="setMiniChartType('assetAlloc','hbar')" data-ctype="hbar" class="px-1.5 py-0.5 rounded cursor-pointer">Ngang</button>
                   </div>
                 </div>
-                <div class="relative h-40 w-full"><canvas id="chartAssetAllocation"></canvas></div>
+                <div class="relative h-48 min-h-[180px] w-full"><canvas id="chartAssetAllocation"></canvas></div>
               </div>
             </div>
           </div>
@@ -2920,10 +2926,27 @@
       const dark = document.documentElement.classList.contains('dark');
       return { tick: dark ? '#e0f2fe' : '#0f172a', grid: dark ? 'rgba(56,189,248,0.18)' : 'rgba(15,23,42,0.12)' };
     }
+    let __chartJsLoading = false;
+    function ensureChartJsLoaded_(cb) {
+      if (typeof Chart !== 'undefined') { if (cb) cb(); return true; }
+      if (__chartJsLoading) return false;
+      __chartJsLoading = true;
+      const s = document.createElement('script');
+      s.src = 'https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js';
+      s.onload = () => { __chartJsLoading = false; try { if (typeof renderDashboard === 'function') renderDashboard(); } catch (_) {} };
+      s.onerror = () => { __chartJsLoading = false; };
+      document.head.appendChild(s);
+      return false;
+    }
     function recreateChart(key, canvasEl, config) {
       if (!canvasEl) return;
-      if (charts[key]) { charts[key].destroy(); charts[key] = null; }
-      charts[key] = new Chart(canvasEl.getContext('2d'), config);
+      if (typeof Chart === 'undefined') { ensureChartJsLoaded_(); return; }
+      try {
+        if (charts[key]) { charts[key].destroy(); charts[key] = null; }
+        charts[key] = new Chart(canvasEl.getContext('2d'), config);
+      } catch (err) {
+        console.warn('Chart render error:', key, err);
+      }
     }
 
     // ------------------------------------------------------------------
@@ -2983,8 +3006,11 @@
       const livingExpTx = livingExpGrossTx - livingRefundTx;
       const cashflow = totalIncTx - livingExpTx;
       const savingsRate = totalIncTx > 0 ? Math.max(0, (cashflow / totalIncTx) * 100) : 0;
-      const avgMonthlyExp = totalLivingExpenseAll > 0 ? (totalLivingExpenseAll / Math.max(1, now.getMonth() + 1)) : 0;
-      const runwayMonths = avgMonthlyExp > 0 ? ((liquidTotal + Math.max(0, cashflow)) / avgMonthlyExp) : 0;
+      const efStats = typeof window.computeEmergencyFundStats === 'function'
+        ? window.computeEmergencyFundStats(appState.transactions, appState.assets)
+        : null;
+      const avgMonthlyExp = efStats ? efStats.avgLiving : 0;
+      const runwayMonths = efStats ? efStats.monthsCover : 0;
 
       // Sidebar
       document.getElementById('sidebar-pct-text').textContent = `${tram.progressPct.toFixed(1).replace('.', ',')}%`;
@@ -3101,7 +3127,7 @@
       document.getElementById('kpi-chi-val').textContent = formatVND(livingExpTx);
       document.getElementById('kpi-chi-sub').textContent = salaryTx > 0 ? `${Math.round((livingExpTx / salaryTx) * 100)}% lương` : `Trần ${limitPct}%`;
       document.getElementById('kpi-cashflow-val').textContent = `${cashflow >= 0 ? '+' : ''}${formatVND(cashflow)}`;
-      document.getElementById('kpi-saving-rate-sub').textContent = `TK: ${savingsRate.toFixed(0)}% • Quỹ: ${runwayMonths.toFixed(1)} th`;
+      document.getElementById('kpi-saving-rate-sub').textContent = `TK: ${savingsRate.toFixed(0)}% • Quỹ: ${avgMonthlyExp > 0 ? runwayMonths.toFixed(1) + ' th' : '—'}`;
       document.getElementById('kpi-muctieu-val').textContent = formatVND(tram.targetTotal);
       document.getElementById('kpi-tiendo-pct-mini').textContent = `${tram.progressPct.toFixed(0)}%`;
       document.getElementById('kpi-tiendo-bar').style.width = `${tram.progressPct}%`;
@@ -3576,10 +3602,12 @@
       if (q) rows = rows.filter((t) => chuanHoaChuoi(t.note).includes(q) || chuanHoaChuoi(t.category).includes(q) || chuanHoaChuoi(t.account).includes(q));
       rows = [...rows].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
 
-      const sumInc = rows.filter((r) => r.type === 'income').reduce((s, r) => s + (Number(r.amount) || 0), 0);
-      const sumExp = rows.filter((r) => r.type === 'expense').reduce((s, r) => s + (Number(r.amount) || 0), 0);
+      const sumInc = rows.filter((r) => r.type === 'income' && !window.isRefundTx(r)).reduce((s, r) => s + (Number(r.amount) || 0), 0);
+      const sumExpGross = rows.filter((r) => r.type === 'expense' && !chuanHoaChuoi(r.category || '').includes('tiet kiem') && !chuanHoaChuoi(r.category || '').includes('dau tu')).reduce((s, r) => s + (Number(r.amount) || 0), 0);
+      const sumExpRef = rows.filter((r) => window.isRefundTx(r) && !chuanHoaChuoi(window.getRefundTargetCat(r) || '').includes('tiet kiem') && !chuanHoaChuoi(window.getRefundTargetCat(r) || '').includes('dau tu')).reduce((s, r) => s + (Number(r.amount) || 0), 0);
+      const sumExp = sumExpGross - sumExpRef;
       document.getElementById('tx-summary-count').textContent = `Hiển thị ${rows.length} giao dịch`;
-      document.getElementById('tx-summary-totals').textContent = `Thu: +${formatVND(sumInc)} • Chi: -${formatVND(sumExp)}`;
+      document.getElementById('tx-summary-totals').textContent = `Thu: +${formatVND(sumInc)} • Chi SH: -${formatVND(sumExp)}`;
 
       const tbody = document.getElementById('tx-tbody');
       const mobileList = document.getElementById('tx-mobile-list');
@@ -5001,8 +5029,10 @@
         const dNum = parseInt(t.date.slice(8, 10), 10);
         if (!dayMap[dNum]) dayMap[dNum] = { inc: 0, exp: 0, items: [] };
         const amt = Number(t.amount) || 0;
-        if (t.type === 'income' && !window.isRefundTx(t)) { dayMap[dNum].inc += amt; sumInc += amt; }
-        else { dayMap[dNum].exp += amt; sumExp += amt; }
+        const isRef = window.isRefundTx(t);
+        if (t.type === 'income' && !isRef) { dayMap[dNum].inc += amt; sumInc += amt; }
+        else if (isRef) { dayMap[dNum].exp -= amt; sumExp -= amt; }
+        else if (t.type === 'expense') { dayMap[dNum].exp += amt; sumExp += amt; }
         dayMap[dNum].items.push(t);
       });
 
@@ -5039,7 +5069,7 @@
           </div>
           <div class="space-y-0.5 text-[9px] sm:text-[10px] font-extrabold tabular-nums leading-tight truncate">
             ${info.inc > 0 ? `<div class="money-val px-1 rounded bg-emerald-600/15 text-emerald-800 dark:bg-emerald-500/25 dark:text-emerald-200 truncate">+${formatCompactVND(info.inc)}</div>` : ''}
-            ${info.exp > 0 ? `<div class="money-val px-1 rounded bg-rose-600/15 text-rose-800 dark:bg-rose-500/25 dark:text-rose-200 truncate">-${formatCompactVND(info.exp)}</div>` : ''}
+            ${info.exp > 0 ? `<div class="money-val px-1 rounded bg-rose-600/15 text-rose-800 dark:bg-rose-500/25 dark:text-rose-200 truncate">-${formatCompactVND(info.exp)}</div>` : (info.exp < 0 ? `<div class="money-val px-1 rounded bg-cyan-600/15 text-cyan-800 dark:bg-cyan-500/25 dark:text-cyan-200 truncate">↩️+${formatCompactVND(Math.abs(info.exp))}</div>` : '')}
           </div>
         </button>`;
       }
@@ -5055,12 +5085,15 @@
       document.getElementById('cal-day-modal-title').textContent = `Chi tiết ngày ${p[2]}/${p[1]}/${p[0]}`;
       const items = appState.transactions.filter((t) => t.date === dateIso);
       const inc = items.filter((t) => t.type === 'income' && !window.isRefundTx(t)).reduce((s, t) => s + (Number(t.amount) || 0), 0);
-      const exp = items.filter((t) => t.type === 'expense').reduce((s, t) => s + (Number(t.amount) || 0), 0);
+      const expGross = items.filter((t) => t.type === 'expense').reduce((s, t) => s + (Number(t.amount) || 0), 0);
+      const refAmt = items.filter((t) => window.isRefundTx(t)).reduce((s, t) => s + (Number(t.amount) || 0), 0);
+      const exp = expGross - refAmt;
       document.getElementById('cal-day-inc').textContent = formatVND(inc);
       document.getElementById('cal-day-exp').textContent = formatVND(exp);
       const listEl = document.getElementById('cal-day-list');
       listEl.innerHTML = items.length
         ? items.map((t) => {
+            const isRef = window.isRefundTx(t);
             const isInc = t.type === 'income';
             const rawTs = String(t.timestamp || '').trim();
             const timeMatch = rawTs.match(/(\d{1,2}:\d{2}(?::\d{2})?)/);
@@ -5075,7 +5108,7 @@
                 </div>
                 ${t.note ? `<div class="text-[10px] text-slate-400 truncate mt-0.5">${escapeHtml(t.note)}</div>` : ''}
               </div>
-              <div class="money-val font-extrabold tabular-nums whitespace-nowrap ${isInc ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}">${isInc ? '+' : '-'}${formatVND(t.amount)}</div>
+              <div class="money-val font-extrabold tabular-nums whitespace-nowrap ${isRef ? 'text-cyan-600 dark:text-cyan-400' : (isInc ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400')}">${isRef ? '↩️ +' : (isInc ? '+' : '-')}${formatVND(t.amount)}</div>
             </div>`;
           }).join('')
         : '<div class="py-5 text-center text-slate-400">Chưa có giao dịch nào trong ngày này.</div>';
@@ -5163,6 +5196,15 @@
     }, { passive: true });
     applyFoldUI();
 
+
+    document.querySelectorAll('[data-dash-subtab]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        setTimeout(() => {
+          try { Object.values(charts || {}).forEach((c) => { if (c && typeof c.resize === 'function') c.resize(); }); } catch (_) {}
+          try { if (typeof renderDashboard === 'function') renderDashboard(); } catch (_) {}
+        }, 60);
+      });
+    });
     // Archive & Reset Year button (1-year lifecycle keeping Sheet fast!)
     const btnArcYr = document.getElementById('btn-archive-reset-year');
     if (btnArcYr) btnArcYr.addEventListener('click', () => {
@@ -5542,12 +5584,21 @@
     function renderMoneyLoverQuickBar() {
       const topBox = document.getElementById('ml-top-cats');
       if (topBox) {
-        const cats = getTopFrequentExpenseCats_(4);
+        const rawCats = getTopFrequentExpenseCats_(8);
+        const seenBases = new Set();
+        const cats = [];
+        for (const c of rawCats) {
+          const bn = chuanHoaChuoi(getCategoryParts_(c).baseName || c);
+          if (!bn || seenBases.has(bn)) continue;
+          seenBases.add(bn);
+          cats.push(c);
+          if (cats.length >= 4) break;
+        }
         topBox.innerHTML = cats.map((cat) => {
           const safe = escapeHtml(cat);
           const shortLabel = escapeHtml(getCategoryParts_(cat).baseName || cat);
-          const emojiMatch = String(cat).match(/^[^\w\s]+/);
-          const icon = emojiMatch ? emojiMatch[0].trim() : '⚡';
+          const emojiMatch = String(cat).trim().match(/^(\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic})*)/u);
+          const icon = emojiMatch ? emojiMatch[1] : '🏷️';
           return `<button type="button" data-ml-quickcat="${safe}" class="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white dark:bg-slate-900 hover:bg-emerald-500/10 border border-slate-200 dark:border-slate-700 text-[11px] font-semibold text-slate-700 dark:text-slate-200 cursor-pointer transition shadow-2xs"><span>${icon}</span><span>${shortLabel}</span></button>`;
         }).join('');
         topBox.querySelectorAll('[data-ml-quickcat]').forEach((btn) => {
@@ -5873,8 +5924,11 @@
           const k = raw.trim();
           if (!tagMap[k]) tagMap[k] = { inc: 0, exp: 0, count: 0 };
           tagMap[k].count++;
-          if (t.type === 'income') tagMap[k].inc += Number(t.amount) || 0;
-          else tagMap[k].exp += Number(t.amount) || 0;
+          const amt = Number(t.amount) || 0;
+          const isRef = typeof window.isRefundTx === 'function' ? window.isRefundTx(t) : false;
+          if (t.type === 'income' && !isRef) tagMap[k].inc += amt;
+          else if (isRef) tagMap[k].exp -= amt;
+          else tagMap[k].exp += amt;
         });
       });
       const keys = Object.keys(tagMap).sort((a, b) => (tagMap[b].exp + tagMap[b].inc) - (tagMap[a].exp + tagMap[a].inc));
@@ -6910,10 +6964,19 @@
       pTx.forEach((t) => {
         const c = chuanHoaChuoi(t.category || '');
         const amt = Number(t.amount) || 0;
-        if (t.type === 'income') {
+        const isRef = typeof window.isRefundTx === 'function' ? window.isRefundTx(t) : false;
+        if (t.type === 'income' && !isRef) {
           pInc += amt;
           if (c.includes('luong')) pSal += amt;
-        } else {
+        } else if (isRef) {
+          const targetCat = (typeof window.getRefundTargetCat === 'function' ? window.getRefundTargetCat(t) : '') || '';
+          const tc = chuanHoaChuoi(targetCat);
+          if (tc.includes('tiet kiem') || tc.includes('dau tu')) pSav -= amt;
+          else {
+            pLiv -= amt;
+            if (targetCat) catSums[targetCat] = (catSums[targetCat] || 0) - amt;
+          }
+        } else if (t.type === 'expense') {
           if (c.includes('tiet kiem') || c.includes('dau tu')) pSav += amt;
           else {
             pLiv += amt;
@@ -6978,8 +7041,17 @@
       pTx.forEach((t) => {
         const c = chuanHoaChuoi(t.category || '');
         const amt = Number(t.amount) || 0;
-        if (t.type === 'income' && !window.isRefundTx(t)) pInc += amt;
-        else {
+        const isRef = window.isRefundTx(t);
+        if (t.type === 'income' && !isRef) pInc += amt;
+        else if (isRef) {
+          const targetCat = (typeof window.getRefundTargetCat === 'function' ? window.getRefundTargetCat(t) : '') || '';
+          const tc = chuanHoaChuoi(targetCat);
+          if (tc.includes('tiet kiem') || tc.includes('dau tu')) pSav -= amt;
+          else {
+            pLiv -= amt;
+            if (targetCat) catSums[targetCat] = (catSums[targetCat] || 0) - amt;
+          }
+        } else if (t.type === 'expense') {
           if (c.includes('tiet kiem') || c.includes('dau tu')) pSav += amt;
           else {
             pLiv += amt;
@@ -7114,7 +7186,7 @@
           const sav = m.realSaving + m.realInvest;
           const net = m.totalIncome - m.livingExpense - sav;
           const sr = m.totalIncome > 0 ? ((sav / m.totalIncome) * 100).toFixed(1) : '0.0';
-          return `<tr class="hover:bg-cyan-500/8">
+          return `<tr class="hover:bg-cyan-500/10">
             <td class="py-1 font-bold">T${m.month}/${appState.settings.year}</td>
             <td class="py-1 text-right text-cyan-600 dark:text-cyan-300 money-val">${formatCompactVND(m.totalIncome)}</td>
             <td class="py-1 text-right text-rose-600 dark:text-rose-400 money-val">${formatCompactVND(m.livingExpense)}</td>

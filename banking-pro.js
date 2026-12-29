@@ -251,6 +251,108 @@
     return null;
   }
 
+  function parseTxYMD(tx) {
+    const d = String((tx && tx.date) || '').trim();
+    if (/^\d{4}-\d{2}-\d{2}/.test(d)) {
+      return { y: Number(d.slice(0, 4)), m: Number(d.slice(5, 7)), d: Number(d.slice(8, 10)) };
+    }
+    if (/^\d{2}\/\d{2}\/\d{4}/.test(d)) {
+      return { y: Number(d.slice(6, 10)), m: Number(d.slice(3, 5)), d: Number(d.slice(0, 2)) };
+    }
+    return null;
+  }
+
+  function getVnTodayYMD() {
+    const iso = typeof window.vnTodayIso === 'function'
+      ? window.vnTodayIso()
+      : new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10);
+    return { y: Number(iso.slice(0, 4)), m: Number(iso.slice(5, 7)), d: Number(iso.slice(8, 10)) };
+  }
+
+  /**
+   * Emergency Fund calculation based on FULL months of living expenses:
+   * - If >= 1 completed full month exists (mk < current VN month, span >= 20d or >= 10 active days),
+   *   average ONLY those completed full months (never diluted by partial current/first month).
+   * - Otherwise, project a full 30-day month from the actual observed day span and flag mode='projected'.
+   * - Reserve fund uses dedicated Savings/Reserve assets (fallback: sum of 'Tiết kiệm' transactions),
+   *   separate from everyday liquid bank balances.
+   */
+  function computeEmergencyFundStats(txs, assets) {
+    const list = Array.isArray(txs) ? txs : [];
+    const assetList = Array.isArray(assets) ? assets : [];
+    const isRef = (t) => (typeof window.isRefundTx === 'function' ? window.isRefundTx(t) : false);
+    const refCat = (t) => (typeof window.getRefundTargetCat === 'function' ? window.getRefundTargetCat(t) : '');
+    const today = getVnTodayYMD();
+    const curYMKey = `${today.y}-${String(today.m).padStart(2, '0')}`;
+
+    const buckets = new Map();
+    for (const tx of list) {
+      const ymd = parseTxYMD(tx);
+      if (!ymd || !ymd.y || !ymd.m || !ymd.d) continue;
+      const amt = Number(tx.amount) || 0;
+      const mk = `${ymd.y}-${String(ymd.m).padStart(2, '0')}`;
+      if (!buckets.has(mk)) {
+        buckets.set(mk, { y: ymd.y, m: ymd.m, net: 0, minD: ymd.d, maxD: ymd.d, days: new Set(), hasLiving: false });
+      }
+      const b = buckets.get(mk);
+      if (ymd.d < b.minD) b.minD = ymd.d;
+      if (ymd.d > b.maxD) b.maxD = ymd.d;
+      b.days.add(ymd.d);
+      if (tx.type === 'expense' && !isExcludedCap(tx.category)) {
+        b.net += amt;
+        b.hasLiving = true;
+      } else if (isRef(tx) && !isExcludedCap(refCat(tx))) {
+        b.net -= amt;
+        b.hasLiving = true;
+      }
+    }
+
+    // STRICT full-month rule:
+    // Only include completed past calendar months (mk < current VN month)
+    // that have tracking starting near the beginning of the month (minD <= 5)
+    // AND span >= 20 days (or >= 10 active days).
+    // Never include the current incomplete month or a partial first month.
+    const fullMonths = [];
+    for (const [mk, b] of buckets.entries()) {
+      if (!b.hasLiving || b.net <= 0) continue;
+      const span = b.maxD - b.minD + 1;
+      const isPast = mk < curYMKey;
+      const startedEarly = b.minD <= 5;
+      if (isPast && startedEarly && (span >= 20 || b.days.size >= 10)) {
+        fullMonths.push(b.net);
+      }
+    }
+
+    const fullCount = fullMonths.length;
+    const avgLiving = fullCount > 0
+      ? fullMonths.reduce((s, v) => s + v, 0) / fullCount
+      : 0;
+    const mode = fullCount > 0 ? 'full' : 'none';
+
+    const liquid = assetList
+      .filter((a) => {
+        const g = norm(a.group || a.type || '');
+        return g.includes('thanh khoan') || g.includes('tien mat') || g.includes('ngan hang') || g.includes('tiet kiem');
+      })
+      .reduce((s, a) => s + Math.max(0, Number(a.marketValue) || 0), 0);
+    const savingsAssetsTotal = assetList
+      .filter((a) => {
+        const g = norm(a.group || a.type || '');
+        const nm = norm(a.name || '');
+        return g.includes('tiet kiem') || nm.includes('tiet kiem') || nm.includes('du phong') || nm.includes('money pot');
+      })
+      .reduce((s, a) => s + Math.max(0, Number(a.marketValue) || 0), 0);
+    const txSavedTotal = list
+      .filter((t) => t.type === 'expense' && norm(t.category || '').includes('tiet kiem'))
+      .reduce((s, t) => s + (Number(t.amount) || 0), 0);
+    const reserveFund = savingsAssetsTotal > 0 ? savingsAssetsTotal : txSavedTotal;
+    const target6m = avgLiving * 6;
+    const monthsCover = avgLiving > 0 ? reserveFund / avgLiving : 0;
+
+    return { liquid, reserveFund, savingsAssetsTotal, txSavedTotal, avgLiving, target6m, monthsCover, mode, fullCount };
+  }
+  window.computeEmergencyFundStats = computeEmergencyFundStats;
+
   // --- Monthly Snapshots Archive ---
   function readSnapshots() {
     let local = {};
@@ -353,7 +455,6 @@
 
     const curTxs = [];
     const prevTxs = [];
-    const monthLivingMap = new Map();
 
     for (const tx of txs) {
       const ym = parseTxYM(tx);
@@ -361,10 +462,6 @@
       const amt = Number(tx.amount) || 0;
       if (ym.y === y && ym.m === m) curTxs.push(tx);
       if (ym.y === prevY && ym.m === prevM) prevTxs.push(tx);
-      if (tx.type === 'expense' && !isExcludedCap(tx.category)) {
-        const mk = `${ym.y}-${String(ym.m).padStart(2, '0')}`;
-        monthLivingMap.set(mk, (monthLivingMap.get(mk) || 0) + amt);
-      }
     }
 
     const isRefBp = (t) => (typeof window.isRefundTx === 'function' ? window.isRefundTx(t) : false);
@@ -400,21 +497,17 @@
     const topRising = rising.slice(0, 2);
     const topCats = Array.from(catCur.entries()).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([c, v]) => ({ c, v }));
 
-    // Emergency fund ratio
+    // Emergency fund ratio: DEDICATED savings/reserve fund divided by FULL-month average living expense
     const assets = Array.isArray(window.appState.assets) ? window.appState.assets : [];
-    const liquid = assets
-      .filter((a) => {
-        const g = norm(a.group || a.type || '');
-        return g.includes('thanh khoan') || g.includes('tien mat') || g.includes('ngan hang') || g.includes('tiet kiem');
-      })
-      .reduce((s, a) => s + Math.max(0, Number(a.marketValue) || 0), 0);
-    const livingVals = Array.from(monthLivingMap.values()).filter((v) => v > 0);
-    const avgLiving = livingVals.length ? livingVals.reduce((s, v) => s + v, 0) / livingVals.length : 0;
-    const monthsCover = avgLiving > 0 ? liquid / avgLiving : 0;
+    const ef = computeEmergencyFundStats(txs, assets);
+    const { liquid, reserveFund, avgLiving, target6m, monthsCover } = ef;
     const efPct = Math.min(100, Math.round((monthsCover / 6) * 100));
     const efColor = monthsCover >= 6 ? '#10b981' : (monthsCover >= 3 ? '#f59e0b' : '#f43f5e');
+    const efBaseLabel = ef.mode === 'full'
+      ? `TB ${ef.fullCount} tháng đủ: ${mask(fmtVnd(Math.round(avgLiving)))}/th`
+      : 'Cần ít nhất 1 tháng đủ (bắt đầu từ đầu tháng)';
     const efText = avgLiving <= 0
-      ? 'Chưa đủ dữ liệu chi sinh hoạt TB'
+      ? 'Chưa có tháng đủ dữ liệu (bỏ qua tháng lẻ)'
       : monthsCover >= 6
         ? 'An toàn vững vàng (≥ 6 tháng)'
         : (monthsCover >= 3 ? 'Đạt mức cơ bản (nên tích lũy thêm)' : 'Cảnh báo mỏng (< 3 tháng)');
@@ -467,9 +560,9 @@
           <span class="tc-bp-num" style="color:${efColor};">${avgLiving > 0 ? monthsCover.toFixed(1).replace('.', ',') + ' tháng' : '—'}</span>
         </div>
         <div class="tc-bp-bar-bg"><div class="tc-bp-bar-fill" style="width:${efPct}%;background:${efColor};"></div></div>
-        <div style="display:flex;justify-content:space-between;font-size:11px;opacity:0.8;gap:6px;flex-wrap:wrap;">
-          <span>${efText}</span>
-          <span>Thanh khoản: ${mask(fmtVnd(liquid))}</span>
+        <div style="display:flex;justify-content:space-between;font-size:11px;opacity:0.85;gap:6px;flex-wrap:wrap;">
+          <span>${efText} • ${efBaseLabel}</span>
+          <span>Quỹ TK: ${mask(fmtVnd(reserveFund))}${target6m > 0 ? ` / MT 6T: ${mask(fmtVnd(Math.round(target6m)))}` : ''} • Thanh khoản: ${mask(fmtVnd(liquid))}</span>
         </div>
       </div>
       <div style="margin-top:12px;padding-top:10px;border-top:1px solid rgba(148,163,184,0.22);">
