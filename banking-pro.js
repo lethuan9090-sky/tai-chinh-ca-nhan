@@ -514,11 +514,13 @@
     const { liquid, reserveFund, avgLiving, target6m, monthsCover } = ef;
     const efPct = Math.min(100, Math.round((monthsCover / 6) * 100));
     const efColor = monthsCover >= 6 ? '#10b981' : (monthsCover >= 3 ? '#f59e0b' : '#f43f5e');
-    const efText = avgLiving <= 0
-      ? ''
-      : monthsCover >= 6
-        ? 'An toàn vững vàng (≥ 6 tháng)'
-        : (monthsCover >= 3 ? 'Đạt mức cơ bản (nên tích lũy thêm)' : 'Cảnh báo mỏng (< 3 tháng)');
+    const showEfAlert = avgLiving > 0 && reserveFund < target6m;
+    const efShortfall = Math.max(0, Math.round(target6m - reserveFund));
+    const efText = showEfAlert
+      ? (monthsCover < 3
+          ? `Cảnh báo mỏng (< 3 tháng) • Thiếu ${mask(fmtVnd(efShortfall))}`
+          : `Chưa đủ 6 tháng • Thiếu ${mask(fmtVnd(efShortfall))}`)
+      : '';
 
     // Auto-save snapshot for the selected month whenever there is real activity
     const currentSnap = {
@@ -562,17 +564,17 @@
         <span class="tc-bp-num ${saveRate >= 20 ? 'tc-bp-pos' : (saveRate > 0 ? 'tc-bp-warn' : 'tc-bp-neg')}">${income > 0 ? saveRate + '%' : '—'}</span>
       </div>
       ${topRising.length ? `<div style="font-size:11.5px;margin-top:8px;opacity:0.86;">📈 Tăng so với T${prevM}: ${topRising.map((x) => `<b>${esc(x.c)}</b> (+${mask(fmtVnd(x.diff))})`).join(' • ')}</div>` : ''}
-      <div style="margin-top:12px;padding-top:10px;border-top:1px solid rgba(148,163,184,0.22);">
+      ${showEfAlert ? `<div style="margin-top:12px;padding-top:10px;border-top:1px solid rgba(148,163,184,0.22);">
         <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;gap:8px;">
           <span style="font-weight:700;">🛡️ Quỹ dự phòng khẩn cấp</span>
-          <span class="tc-bp-num" style="color:${efColor};">${avgLiving > 0 ? monthsCover.toFixed(1).replace('.', ',') + ' tháng' : '—'}</span>
+          <span class="tc-bp-num" style="color:${efColor};">${monthsCover.toFixed(1).replace('.', ',')} tháng</span>
         </div>
         <div class="tc-bp-bar-bg"><div class="tc-bp-bar-fill" style="width:${efPct}%;background:${efColor};"></div></div>
         <div style="display:flex;justify-content:space-between;font-size:11px;opacity:0.85;gap:6px;flex-wrap:wrap;">
-          ${efText ? `<span>${efText}</span>` : '<span></span>'}
-          <span>Quỹ TK: ${mask(fmtVnd(reserveFund))}${target6m > 0 ? ` / MT 6T: ${mask(fmtVnd(Math.round(target6m)))}` : ''} • Thanh khoản: ${mask(fmtVnd(liquid))}</span>
+          <span>${efText}</span>
+          <span>Quỹ TK: ${mask(fmtVnd(reserveFund))} / MT 6T: ${mask(fmtVnd(Math.round(target6m)))} • Thanh khoản: ${mask(fmtVnd(liquid))}</span>
         </div>
-      </div>
+      </div>` : ''}
       <div style="margin-top:12px;padding-top:10px;border-top:1px solid rgba(148,163,184,0.22);">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
           <button type="button" id="tc-btn-toggle-snaps" class="tc-bp-btn tc-bp-btn-soft">🗂️ Lịch sử chốt sổ (${allSnaps.length}) ${snapExpanded ? '▴' : '▾'}</button>
