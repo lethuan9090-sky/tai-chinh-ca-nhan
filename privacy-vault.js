@@ -147,12 +147,14 @@
     return h === c.hash;
   }
 
-  // ---------- MODE STATE (DEFAULT: SIMPLE) ----------
+  // ---------- MODE STATE (DEFAULT: SIMPLE, OR USER-CHOSEN FULL) ----------
   function getMode() {
     try {
       const m = sessionStorage.getItem(SESSION_MODE_KEY);
-      if (m === 'full') return 'full';
+      if (m === 'full' || m === 'simple') return m;
     } catch (_) {}
+    const c = loadCfg();
+    if (c && c.defaultMode === 'full') return 'full';
     return 'simple';
   }
 
@@ -1300,7 +1302,7 @@
           revealMoneyNow();
         } else {
           setMode('full');
-          notify('Đã tạo mật khẩu và mở Chế độ đầy đủ.', 'success');
+          openFullModePrefModal();
         }
       });
       bd.classList.add('open');
@@ -1375,7 +1377,7 @@
         revealMoneyNow();
       } else {
         setMode('full');
-        notify('Đã mở Chế độ đầy đủ.', 'success');
+        openFullModePrefModal();
       }
     };
     body.querySelector('#qv-cancel').addEventListener('click', closeVaultModal);
@@ -1385,6 +1387,48 @@
     });
     bd.classList.add('open');
     setTimeout(() => inp.focus(), 60);
+  }
+
+  function openFullModePrefModal() {
+    ensureVaultModal();
+    const bd = document.getElementById('qltc-vault-modal-bd');
+    const body = document.getElementById('qltc-vault-modal-body');
+    const c = loadCfg() || {};
+    const isFullDef = c.defaultMode === 'full';
+    body.innerHTML = `
+      <div style="font-size:16px;font-weight:800;">🔓 Đã mở Chế độ đầy đủ</div>
+      <div style="font-size:12.5px;opacity:0.8;margin-top:6px;line-height:1.45;">
+        Bạn muốn đặt <b>Chế độ đầy đủ</b> làm mặc định mỗi lần mở app, hay tự động trở về <b>Chế độ đơn giản</b> sau 2 phút chạy nền?
+      </div>
+      <div style="display:flex;flex-direction:column;gap:8px;margin-top:14px;">
+        <button id="qv-pref-default-full" class="qltc-vault-btn qltc-vault-btn-primary" style="width:100%;padding:10px 12px;text-align:center;">
+          ⭐ Đặt Chế độ đầy đủ làm mặc định
+        </button>
+        <button id="qv-pref-auto-2m" class="qltc-vault-btn qltc-vault-btn-soft" style="width:100%;padding:10px 12px;text-align:center;">
+          ⏱️ Sau 2 phút tự về Chế độ đơn giản
+        </button>
+      </div>
+      <div style="font-size:11px;opacity:0.65;margin-top:10px;text-align:center;">
+        ${isFullDef ? 'Hiện tại: đang đặt Chế độ đầy đủ làm mặc định. ' : ''}Bạn vẫn luôn có nút <b>🔒 Thu gọn</b> ở góc trên để về Chế độ đơn giản bất kỳ lúc nào.
+      </div>
+    `;
+    body.querySelector('#qv-pref-default-full').addEventListener('click', () => {
+      const cur = loadCfg() || {};
+      cur.defaultMode = 'full';
+      cur.autoLock = false;
+      saveCfg(cur);
+      closeVaultModal();
+      notify('Đã đặt Chế độ đầy đủ làm mặc định (vẫn có nút 🔒 Thu gọn).', 'success');
+    });
+    body.querySelector('#qv-pref-auto-2m').addEventListener('click', () => {
+      const cur = loadCfg() || {};
+      cur.defaultMode = 'simple';
+      cur.autoLock = true;
+      saveCfg(cur);
+      closeVaultModal();
+      notify('Sẽ tự trở về Chế độ đơn giản sau 2 phút chạy nền.', 'info');
+    });
+    bd.classList.add('open');
   }
 
   function openChangePinModal() {
