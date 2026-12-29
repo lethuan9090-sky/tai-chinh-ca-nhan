@@ -54,7 +54,11 @@
     const cloudTs = Number(cloud.updatedAt) || 0;
     const localTs = Number(local && local.updatedAt) || 0;
     if (!local || !local.hash || !local.salt || cloudTs > localTs) {
+      const prevMode = local && local.defaultMode;
       try { localStorage.setItem(VAULT_KEY, JSON.stringify(cloud)); } catch (_) {}
+      if (cloud.defaultMode && cloud.defaultMode !== prevMode && cloudTs > localTs) {
+        try { sessionStorage.removeItem(SESSION_MODE_KEY); } catch (_) {}
+      }
       return true;
     }
     return false;
@@ -753,7 +757,8 @@
       .qltc-vault-full-bar {
         display: flex !important;
       }
-      html.qltc-simple-mode #qltc-vault-quick-lock {
+      html.qltc-simple-mode #qltc-vault-quick-lock,
+      html.qltc-simple-mode #qltc-vault-pin-full-btn {
         display: none !important;
       }
       .qltc-vault-full-bar > span { display: none; }
@@ -1627,6 +1632,10 @@
         const wrapped = function (...args) {
           const r = orig.apply(this, args);
           try {
+            if (fnName === 'renderAll' && syncVaultCfgFromCloud()) {
+              applyModeUI();
+            }
+            if (typeof window.__syncFullLockBtn === 'function') window.__syncFullLockBtn();
             ensureSimpleDashboard();
             markSensitiveBlocks();
             interceptPrivacyControls();
@@ -1669,6 +1678,7 @@
         }
       } catch (_) {}
       applyModeUI();
+      if (typeof window.__syncFullLockBtn === 'function') window.__syncFullLockBtn();
       interceptPrivacyControls();
     }, 2000);
   }
