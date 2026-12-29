@@ -2899,12 +2899,20 @@
         const items = appState.transactions.filter((tx) => tx.date && tx.date.slice(5, 7) === mm);
         const salary = items.filter((t) => t.type === 'income' && !window.isRefundTx(t) && chuanHoaChuoi(t.category || '').includes('luong')).reduce((s, t) => s + (Number(t.amount) || 0), 0);
         const sideIncome = items.filter((t) => t.type === 'income' && !window.isRefundTx(t) && !chuanHoaChuoi(t.category || '').includes('luong')).reduce((s, t) => s + (Number(t.amount) || 0), 0);
-        const livingExpense = items.filter((t) => {
+        const livingExpGross = items.filter((t) => {
           if (t.type !== 'expense') return false;
           const c = chuanHoaChuoi(t.category || '');
           return !c.includes('tiet kiem') && !c.includes('dau tu');
         }).reduce((s, t) => s + (Number(t.amount) || 0), 0);
-        const capExpense = items.filter((t) => t.type === 'expense' && !isExcludedFromPersonalCap_(t.category)).reduce((s, t) => s + (Number(t.amount) || 0), 0);
+        const livingRef = items.filter((t) => {
+          if (!window.isRefundTx(t)) return false;
+          const tc = chuanHoaChuoi((typeof window.getRefundTargetCat === 'function' ? window.getRefundTargetCat(t) : '') || '');
+          return !tc.includes('tiet kiem') && !tc.includes('dau tu');
+        }).reduce((s, t) => s + (Number(t.amount) || 0), 0);
+        const livingExpense = livingExpGross - livingRef;
+        const capExpGross = items.filter((t) => t.type === 'expense' && !isExcludedFromPersonalCap_(t.category)).reduce((s, t) => s + (Number(t.amount) || 0), 0);
+        const capRef = items.filter((t) => window.isRefundTx(t) && !isExcludedFromPersonalCap_((typeof window.getRefundTargetCat === 'function' ? window.getRefundTargetCat(t) : '') || '')).reduce((s, t) => s + (Number(t.amount) || 0), 0);
+        const capExpense = capExpGross - capRef;
         const realSaving = items.filter((t) => t.type === 'expense' && chuanHoaChuoi(t.category || '').includes('tiet kiem')).reduce((s, t) => s + (Number(t.amount) || 0), 0);
         const realInvest = items.filter((t) => t.type === 'expense' && chuanHoaChuoi(t.category || '').includes('dau tu')).reduce((s, t) => s + (Number(t.amount) || 0), 0);
         const totalIncome = salary + sideIncome;
@@ -2940,12 +2948,37 @@
     }
     function recreateChart(key, canvasEl, config) {
       if (!canvasEl) return;
+      const wrap = canvasEl.parentElement;
+      if (wrap && (wrap.offsetWidth === 0 || wrap.offsetHeight === 0)) {
+        return; // Wait until pane/tab is visible before instantiating Chart.js
+      }
       if (typeof Chart === 'undefined') { ensureChartJsLoaded_(); return; }
       try {
         if (charts[key]) { charts[key].destroy(); charts[key] = null; }
-        charts[key] = new Chart(canvasEl.getContext('2d'), config);
+        if (config && config.options) {
+          config.options.animation = false;
+          config.options.responsive = true;
+          config.options.maintainAspectRatio = false;
+        }
+        const ctx = canvasEl.getContext('2d');
+        if (!ctx) return;
+        const oldErr = wrap ? wrap.querySelector('.tc-chart-err') : null;
+        if (oldErr) oldErr.remove();
+        charts[key] = new Chart(ctx, config);
+        if (charts[key] && typeof charts[key].resize === 'function') {
+          charts[key].resize();
+        }
       } catch (err) {
         console.warn('Chart render error:', key, err);
+        if (wrap) {
+          let errEl = wrap.querySelector('.tc-chart-err');
+          if (!errEl) {
+            errEl = document.createElement('div');
+            errEl.className = 'tc-chart-err text-[10px] text-amber-400 text-center pt-6';
+            wrap.appendChild(errEl);
+          }
+          errEl.textContent = 'Không vẽ được biểu đồ: ' + ((err && err.message) || err);
+        }
       }
     }
 
@@ -5231,10 +5264,16 @@
 
     document.querySelectorAll('[data-dash-subtab]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        setTimeout(() => {
-          try { Object.values(charts || {}).forEach((c) => { if (c && typeof c.resize === 'function') c.resize(); }); } catch (_) {}
-          try { if (typeof renderDashboard === 'function') renderDashboard(); } catch (_) {}
-        }, 60);
+        requestAnimationFrame(() => setTimeout(() => {
+          try {
+            const pk = typeof getSelectedMonthKey === 'function' ? getSelectedMonthKey() : String(new Date().getMonth() + 1);
+            const now = new Date();
+            const m = (!isNaN(parseInt(pk, 10))) ? parseInt(pk, 10) : (now.getMonth() + 1);
+            const lbl = pk === 'ALL' ? `năm ${appState.settings.year}` : pk === 'TODAY' ? 'hôm nay' : pk === 'WEEK' ? 'tuần này' : `tháng ${m}/${appState.settings.year}`;
+            if (typeof renderDashboardCharts === 'function') renderDashboardCharts(getFilteredByPeriod(pk), lbl);
+            Object.values(charts || {}).forEach((c) => { if (c && typeof c.resize === 'function') c.resize(); });
+          } catch (_) {}
+        }, 40));
       });
     });
     // Archive & Reset Year button (1-year lifecycle keeping Sheet fast!)
