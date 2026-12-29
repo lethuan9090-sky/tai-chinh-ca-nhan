@@ -1204,9 +1204,37 @@
     bar.innerHTML = `
       <span>Đang mở <strong>Chế độ đầy đủ</strong> (hiển thị tài sản, tiết kiệm &amp; đầu tư)</span>
       <button id="tc-bell-btn" type="button" class="qltc-vault-btn" title="Nhắc nhở hôm nay" aria-label="Nhắc nhở hôm nay" style="position:relative;display:none;align-items:center;justify-content:center;width:30px;height:28px;padding:0;border-radius:999px;background:rgba(245,158,11,0.16);color:#f59e0b;border:1px solid rgba(245,158,11,0.45);font-size:13px;">🔔<span id="tc-bell-dot" style="position:absolute;top:2px;right:3px;width:7px;height:7px;border-radius:999px;background:#f43f5e;"></span></button>
-      <button id="qltc-vault-quick-lock" type="button" class="qltc-vault-btn" title="Thu gọn về chế độ đơn giản" aria-label="Thu gọn lại" style="padding:4px 9px;font-size:11px;border-radius:999px;background:rgba(15,23,42,0.85);color:#f8fafc;border:1px solid rgba(148,163,184,0.35);">🔒 Thu gọn</button>
+      <button id="qltc-vault-pin-full-btn" type="button" class="qltc-vault-btn" title="Bấm để khóa Chế độ đầy đủ làm mặc định" aria-label="Khóa hoặc mở khóa Chế độ đầy đủ" style="display:inline-flex;align-items:center;justify-content:center;width:30px;height:28px;padding:0;border-radius:999px;font-size:13px;cursor:pointer;">🔑</button>
+      <button id="qltc-vault-quick-lock" type="button" class="qltc-vault-btn" title="Thu gọn về chế độ đơn giản" aria-label="Thu gọn lại" style="padding:4px 9px;font-size:11px;border-radius:999px;background:rgba(15,23,42,0.85);color:#f8fafc;border:1px solid rgba(148,163,184,0.35);">Thu gọn</button>
     `;
     dash.insertBefore(bar, dash.firstChild);
+
+    const isFullLocked = () => {
+      const c = loadCfg();
+      return !!(c && c.defaultMode === 'full');
+    };
+    const syncFullLockBtn = () => {
+      const lockBtn = bar.querySelector('#qltc-vault-pin-full-btn');
+      const foldBtn = bar.querySelector('#qltc-vault-quick-lock');
+      const locked = isFullLocked();
+      if (lockBtn) {
+        lockBtn.textContent = locked ? '🔐' : '🔑';
+        lockBtn.title = locked
+          ? 'Đang khóa Chế độ đầy đủ (không tự về đơn giản) — bấm để mở khóa'
+          : 'Chế độ đầy đủ đang mở khóa (tự về đơn giản sau 2 phút) — bấm để khóa';
+        lockBtn.style.background = locked ? 'rgba(16,185,129,0.22)' : 'rgba(15,23,42,0.75)';
+        lockBtn.style.border = locked ? '1px solid rgba(16,185,129,0.65)' : '1px solid rgba(148,163,184,0.35)';
+      }
+      if (foldBtn) {
+        foldBtn.style.opacity = locked ? '0.45' : '1';
+        foldBtn.title = locked
+          ? 'Đang khóa — bấm 🔑/🔐 bên cạnh để mở khóa trước khi thu gọn'
+          : 'Thu gọn về chế độ đơn giản';
+      }
+    };
+    window.__syncFullLockBtn = syncFullLockBtn;
+    syncFullLockBtn();
+
     const bellBtn = bar.querySelector('#tc-bell-btn');
     if (bellBtn) {
       bellBtn.addEventListener('click', () => {
@@ -1215,7 +1243,28 @@
         if (cb) cb.classList.toggle('hidden', !window.__tcCoachOpen);
       });
     }
+    const pinBtn = bar.querySelector('#qltc-vault-pin-full-btn');
+    if (pinBtn) {
+      pinBtn.addEventListener('click', () => {
+        const cur = loadCfg() || {};
+        const nextLocked = !(cur.defaultMode === 'full');
+        cur.defaultMode = nextLocked ? 'full' : 'simple';
+        cur.autoLock = !nextLocked;
+        saveCfg(cur);
+        syncFullLockBtn();
+        notify(
+          nextLocked
+            ? '🔐 Đã khóa Chế độ đầy đủ làm mặc định (không thu gọn & không tự về sau 2 phút).'
+            : '🔑 Đã mở khóa — bạn có thể bấm Thu gọn hoặc để tự về đơn giản sau 2 phút.',
+          nextLocked ? 'success' : 'info'
+        );
+      });
+    }
     bar.querySelector('#qltc-vault-quick-lock').addEventListener('click', () => {
+      if (isFullLocked()) {
+        notify('🔐 Đang khóa Chế độ đầy đủ. Bấm nút 🔐 bên cạnh để mở khóa trước khi thu gọn.', 'warn');
+        return;
+      }
       setMode('simple');
       notify('Đã quay về Chế độ rút gọn.', 'info');
     });
@@ -1417,16 +1466,18 @@
       cur.defaultMode = 'full';
       cur.autoLock = false;
       saveCfg(cur);
+      if (typeof window.__syncFullLockBtn === 'function') window.__syncFullLockBtn();
       closeVaultModal();
-      notify('Đã đặt Chế độ đầy đủ làm mặc định (vẫn có nút 🔒 Thu gọn).', 'success');
+      notify('🔐 Đã khóa Chế độ đầy đủ làm mặc định.', 'success');
     });
     body.querySelector('#qv-pref-auto-2m').addEventListener('click', () => {
       const cur = loadCfg() || {};
       cur.defaultMode = 'simple';
       cur.autoLock = true;
       saveCfg(cur);
+      if (typeof window.__syncFullLockBtn === 'function') window.__syncFullLockBtn();
       closeVaultModal();
-      notify('Sẽ tự trở về Chế độ đơn giản sau 2 phút chạy nền.', 'info');
+      notify('🔑 Sẽ tự trở về Chế độ đơn giản sau 2 phút chạy nền.', 'info');
     });
     bd.classList.add('open');
   }
@@ -1544,7 +1595,7 @@
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
         bgHiddenAt = Date.now();
-      } else if (bgHiddenAt && getMode() === 'full' && hasPassword() && isAutoLockEnabled()) {
+      } else if (bgHiddenAt && getMode() === 'full' && hasPassword() && isAutoLockEnabled() && !(loadCfg() && loadCfg().defaultMode === 'full')) {
         if (Date.now() - bgHiddenAt >= AUTO_LOCK_MS) {
           setMode('simple');
           notify('Đã tự thu gọn về Chế độ rút gọn để bảo mật.', 'info');
