@@ -261,7 +261,7 @@
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="./supabase-config.js"></script>
-  <script src="./supabase-adapter.js"></script>
+  <script src="./supabase-adapter.js?v=136"></script>
   <script src="./theme-switcher.js?v=118"></script>
   <script src="./ui-dialogs.js"></script>
   <script src="./banking-pro.js?v=127"></script>
@@ -1119,7 +1119,7 @@
                       <button type="button" onclick="setMiniChartType('monthExp','bar')" data-ctype="bar" class="px-1.5 py-0.5 rounded cursor-pointer">Cột</button>
                     </div>
                   </div>
-                  <div class="relative h-36 w-full"><canvas id="chartMonthlyExpenses"></canvas></div>
+                  <div class="relative h-36 w-full" style="height:160px;min-height:160px;"><canvas id="chartMonthlyExpenses" style="display:block;width:100%;height:100%;"></canvas></div>
                 </div>
               </div>
             </div>
@@ -1158,7 +1158,7 @@
                       <button type="button" onclick="setMiniChartType('monthInc','doughnut')" data-ctype="doughnut" class="px-1.5 py-0.5 rounded cursor-pointer">Tròn</button>
                     </div>
                   </div>
-                  <div class="relative h-36 w-full"><canvas id="chartMonthlyIncome"></canvas></div>
+                  <div class="relative h-36 w-full" style="height:160px;min-height:160px;"><canvas id="chartMonthlyIncome" style="display:block;width:100%;height:100%;"></canvas></div>
                 </div>
               </div>
             </div>
@@ -1168,19 +1168,19 @@
           <div id="dash-pane-charts" class="dash-pane hidden grid grid-cols-1 xl:grid-cols-12 gap-3.5">
             <div class="exec-cockpit-card xl:col-span-6 p-3.5 rounded-2xl">
               <h3 class="font-bold text-xs sm:text-sm mb-1 text-cyan-700 dark:text-cyan-300">Thu nhập vs Chi tiêu 12 tháng</h3>
-              <div class="relative h-52 w-full"><canvas id="chartIncomeVsExpense"></canvas></div>
+              <div class="relative h-52 w-full" style="height:220px;min-height:220px;"><canvas id="chartIncomeVsExpense" style="display:block;width:100%;height:100%;"></canvas></div>
             </div>
             <div class="exec-cockpit-card xl:col-span-6 p-3.5 rounded-2xl">
               <h3 class="font-bold text-xs sm:text-sm mb-1 text-emerald-700 dark:text-emerald-300">Tiết kiệm vs Đầu tư 12 tháng</h3>
-              <div class="relative h-52 w-full"><canvas id="chartSavingsVsInvest"></canvas></div>
+              <div class="relative h-52 w-full" style="height:220px;min-height:220px;"><canvas id="chartSavingsVsInvest" style="display:block;width:100%;height:100%;"></canvas></div>
             </div>
             <div class="exec-cockpit-card xl:col-span-6 p-3.5 rounded-2xl">
               <h3 class="font-bold text-xs sm:text-sm mb-1 text-amber-700 dark:text-amber-300">Quả cầu tuyết Net Worth 12 tháng</h3>
-              <div class="relative h-52 w-full"><canvas id="chartNetWorth"></canvas></div>
+              <div class="relative h-52 w-full" style="height:220px;min-height:220px;"><canvas id="chartNetWorth" style="display:block;width:100%;height:100%;"></canvas></div>
             </div>
             <div class="exec-cockpit-card xl:col-span-6 p-3.5 rounded-2xl">
               <h3 class="font-bold text-xs sm:text-sm mb-1 text-rose-700 dark:text-rose-300">Kiểm soát chi tiêu sinh hoạt vs Giới hạn (% lương)</h3>
-              <div class="relative h-52 w-full"><canvas id="chartSpendingLimit"></canvas></div>
+              <div class="relative h-52 w-full" style="height:220px;min-height:220px;"><canvas id="chartSpendingLimit" style="display:block;width:100%;height:100%;"></canvas></div>
             </div>
           </div>
 
@@ -1266,7 +1266,7 @@
                     <button type="button" onclick="setMiniChartType('assetAlloc','hbar')" data-ctype="hbar" class="px-1.5 py-0.5 rounded cursor-pointer">Ngang</button>
                   </div>
                 </div>
-                <div class="relative h-48 min-h-[180px] w-full"><canvas id="chartAssetAllocation"></canvas></div>
+                <div class="relative h-48 min-h-[180px] w-full" style="height:200px;min-height:200px;"><canvas id="chartAssetAllocation" style="display:block;width:100%;height:100%;"></canvas></div>
               </div>
             </div>
           </div>
@@ -2946,13 +2946,88 @@
       document.head.appendChild(s);
       return false;
     }
+    function renderChartFallbackSvg_(wrap, config) {
+      if (!wrap || !config || !config.data) return;
+      const labels = Array.isArray(config.data.labels) ? config.data.labels : [];
+      const dsList = Array.isArray(config.data.datasets) ? config.data.datasets : [];
+      if (!dsList.length || !labels.length) return;
+      const isDark = document.documentElement.classList.contains('dark');
+      const txtCol = isDark ? '#cbd5e1' : '#334155';
+      const gridCol = isDark ? 'rgba(148,163,184,0.2)' : 'rgba(15,23,42,0.12)';
+      const w = Math.max(240, wrap.clientWidth || 320);
+      const h = Math.max(140, wrap.clientHeight || 190);
+      const padL = 44, padR = 12, padT = 18, padB = 26;
+      const cw = w - padL - padR;
+      const ch = h - padT - padB;
+      let maxV = 0;
+      dsList.forEach((ds) => (ds.data || []).forEach((v) => { const n = Math.abs(Number(v) || 0); if (n > maxV) maxV = n; }));
+      if (maxV <= 0) maxV = 1;
+      const xStep = labels.length > 1 ? cw / (labels.length - 1) : cw;
+      const yOf = (v) => padT + ch - (Math.max(0, Number(v) || 0) / maxV) * ch;
+      let svg = `<svg class="tc-svg-fallback" viewBox="0 0 ${w} ${h}" style="position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;">`;
+      // grid + y ticks
+      for (let i = 0; i <= 3; i++) {
+        const y = padT + (ch / 3) * i;
+        const val = maxV * (1 - i / 3);
+        const lbl = val >= 1e6 ? (val / 1e6).toFixed(1).replace(/\.0$/, '') + 'M' : (val >= 1e3 ? Math.round(val / 1e3) + 'k' : Math.round(val));
+        svg += `<line x1="${padL}" y1="${y}" x2="${w - padR}" y2="${y}" stroke="${gridCol}" stroke-width="1"/>`;
+        svg += `<text x="${padL - 5}" y="${y + 3}" text-anchor="end" font-size="9" fill="${txtCol}">${lbl}</text>`;
+      }
+      // x labels
+      labels.forEach((lb, i) => {
+        const x = config.type === 'bar'
+          ? padL + (cw / labels.length) * (i + 0.5)
+          : padL + (labels.length > 1 ? xStep * i : cw / 2);
+        svg += `<text x="${x}" y="${h - 7}" text-anchor="middle" font-size="9" fill="${txtCol}">${String(lb).slice(0, 8)}</text>`;
+      });
+      if (config.type === 'bar') {
+        const groupW = cw / labels.length;
+        const barW = Math.max(4, Math.min(22, (groupW * 0.72) / dsList.length));
+        dsList.forEach((ds, di) => {
+          const col = Array.isArray(ds.backgroundColor) ? null : (ds.backgroundColor || '#10b981');
+          (ds.data || []).forEach((v, i) => {
+            const x = padL + groupW * i + (groupW - barW * dsList.length) / 2 + barW * di;
+            const y = yOf(v);
+            const bh = Math.max(0, padT + ch - y);
+            const c = col || ds.backgroundColor[i % ds.backgroundColor.length] || '#10b981';
+            svg += `<rect x="${x}" y="${y}" width="${barW - 1}" height="${bh}" rx="2" fill="${c}"/>`;
+          });
+        });
+      } else {
+        dsList.forEach((ds) => {
+          const col = ds.borderColor || '#10b981';
+          const pts = (ds.data || []).map((v, i) => `${(padL + (labels.length > 1 ? xStep * i : cw / 2)).toFixed(1)},${yOf(v).toFixed(1)}`).join(' ');
+          svg += `<polyline fill="none" stroke="${col}" stroke-width="2.2" points="${pts}"/>`;
+          (ds.data || []).forEach((v, i) => {
+            const cx = padL + (labels.length > 1 ? xStep * i : cw / 2);
+            const cy = yOf(v);
+            svg += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="2.8" fill="${col}"/>`;
+          });
+        });
+      }
+      svg += '</svg>';
+      const old = wrap.querySelector('.tc-svg-fallback');
+      if (old) old.remove();
+      wrap.insertAdjacentHTML('beforeend', svg);
+    }
+
     function recreateChart(key, canvasEl, config) {
       if (!canvasEl) return;
       const wrap = canvasEl.parentElement;
       if (wrap && (wrap.offsetWidth === 0 || wrap.offsetHeight === 0)) {
         return; // Wait until pane/tab is visible before instantiating Chart.js
       }
-      if (typeof Chart === 'undefined') { ensureChartJsLoaded_(); return; }
+      if (wrap) {
+        const oldFb = wrap.querySelector('.tc-svg-fallback');
+        if (oldFb) oldFb.remove();
+        const oldErr = wrap.querySelector('.tc-chart-err');
+        if (oldErr) oldErr.remove();
+      }
+      if (typeof Chart === 'undefined') {
+        ensureChartJsLoaded_();
+        renderChartFallbackSvg_(wrap, config);
+        return;
+      }
       try {
         if (charts[key]) { charts[key].destroy(); charts[key] = null; }
         if (config && config.options) {
@@ -2961,23 +3036,31 @@
           config.options.maintainAspectRatio = false;
         }
         const ctx = canvasEl.getContext('2d');
-        if (!ctx) return;
-        const oldErr = wrap ? wrap.querySelector('.tc-chart-err') : null;
-        if (oldErr) oldErr.remove();
+        if (!ctx) {
+          renderChartFallbackSvg_(wrap, config);
+          return;
+        }
+        // Reset explicit bitmap size to wrapper size before Chart.js draws
+        if (wrap && wrap.clientWidth > 0 && wrap.clientHeight > 0) {
+          canvasEl.style.width = wrap.clientWidth + 'px';
+          canvasEl.style.height = wrap.clientHeight + 'px';
+        }
         charts[key] = new Chart(ctx, config);
         if (charts[key] && typeof charts[key].resize === 'function') {
           charts[key].resize();
         }
+        // Verify canvas actually has non-zero bitmap dimensions; otherwise use SVG fallback
+        if (!canvasEl.width || !canvasEl.height) {
+          renderChartFallbackSvg_(wrap, config);
+        }
       } catch (err) {
         console.warn('Chart render error:', key, err);
+        renderChartFallbackSvg_(wrap, config);
         if (wrap) {
-          let errEl = wrap.querySelector('.tc-chart-err');
-          if (!errEl) {
-            errEl = document.createElement('div');
-            errEl.className = 'tc-chart-err text-[10px] text-amber-400 text-center pt-6';
-            wrap.appendChild(errEl);
-          }
-          errEl.textContent = 'Không vẽ được biểu đồ: ' + ((err && err.message) || err);
+          const errEl = document.createElement('div');
+          errEl.className = 'tc-chart-err text-[9px] text-amber-400/90 text-right pr-2 pt-0.5 absolute top-0 right-0';
+          errEl.textContent = '⚠ ' + ((err && err.message) || err);
+          wrap.appendChild(errEl);
         }
       }
     }

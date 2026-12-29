@@ -184,6 +184,12 @@
           </div>
         </form>
         <div id="sb-auth-msg" style="margin-top:12px;font-size:12px;color:#fca5a5;min-height:18px;"></div>
+        <div style="margin-top:14px;padding:10px 12px;border-radius:12px;background:rgba(16,185,129,0.09);border:1px solid rgba(16,185,129,0.28);font-size:11.5px;line-height:1.5;color:#d1fae5;">
+          <div style="font-weight:800;color:#34d399;margin-bottom:4px;">🔒 Cam kết bảo mật 3 KHÔNG</div>
+          <div>• <b>Không</b> hỏi mật khẩu ngân hàng, số thẻ, CVV hay mã OTP.</div>
+          <div>• <b>Không</b> thể rút hay chuyển tiền — chỉ là sổ ghi chép thu/chi cá nhân.</div>
+          <div>• <b>Không</b> bắt buộc kết nối Gmail hay đọc thông báo (bạn có thể nhập tay 100%).</div>
+        </div>
       </div>
     `;
     document.body.appendChild(overlay);

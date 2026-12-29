@@ -14,6 +14,13 @@
   <style>
     :root { color-scheme: dark; }
     * { -webkit-tap-highlight-color: transparent; }
+    html, body { overflow-x: hidden; }
+    @media (max-width: 639px) {
+      input, select, textarea { font-size: 16px !important; }
+    }
+    @media (min-width: 768px) {
+      body { padding-bottom: 40px !important; }
+    }
     body {
       font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
       background:
@@ -71,20 +78,26 @@
 
   <!-- Banner thông báo bản mẫu -->
   <div class="bg-gradient-to-r from-emerald-600/25 via-cyan-600/20 to-teal-600/25 border-b border-emerald-400/25">
-    <div class="max-w-4xl mx-auto px-4 py-2 flex flex-wrap items-center justify-between gap-2 text-[12px]">
+    <div class="max-w-5xl mx-auto px-4 py-2 flex flex-wrap items-center justify-between gap-2 text-[12px]">
       <div class="flex items-center gap-2 text-emerald-200 font-semibold">
         <span class="inline-flex h-2 w-2 rounded-full bg-emerald-400 animate-pulse"></span>
         <span>Bản xem trước có sẵn <b>dữ liệu mẫu</b> — khi bạn tạo tài khoản thật, dữ liệu sẽ <b>trắng 100%</b>.</span>
       </div>
-      <a href="./index.html" class="px-3 py-1 rounded-full bg-emerald-400 text-slate-950 font-extrabold hover:bg-emerald-300 transition shrink-0">
+      <a href="./index.html" target="_blank" rel="noopener" class="px-3 py-1 rounded-full bg-emerald-400 text-slate-950 font-extrabold hover:bg-emerald-300 transition shrink-0">
         Tạo tài khoản ngay →
       </a>
+    </div>
+    <div class="max-w-5xl mx-auto px-4 pb-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-emerald-100/90">
+      <span class="font-extrabold text-emerald-300">🔒 Cam kết bảo mật 3 KHÔNG:</span>
+      <span>• Không hỏi mật khẩu ngân hàng / OTP</span>
+      <span>• Không rút / chuyển tiền</span>
+      <span>• Không bắt buộc kết nối Gmail / thông báo</span>
     </div>
   </div>
 
   <!-- Header -->
   <header class="sticky top-0 z-30 backdrop-blur-md bg-[#04131c]/85 border-b border-slate-700/40">
-    <div class="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+    <div class="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
       <div class="flex items-center gap-2.5 min-w-0">
         <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-emerald-400 to-cyan-400 flex items-center justify-center shadow-lg shadow-emerald-500/20 shrink-0 text-slate-950 font-black text-base">
           TC
@@ -107,7 +120,7 @@
     </div>
 
     <!-- Thanh tab chính (Desktop + Mobile scroll) -->
-    <div class="max-w-4xl mx-auto px-4 pb-2.5">
+    <div class="max-w-5xl mx-auto px-4 pb-2.5">
       <div class="flex gap-1.5 overflow-x-auto hide-scroll">
         <button data-tab="overview" class="tab-pill active px-3.5 py-1.5 rounded-full text-xs bg-slate-800/80 text-slate-200 border border-slate-700/60 shrink-0">📊 Tổng quan</button>
         <button data-tab="ledger" class="tab-pill px-3.5 py-1.5 rounded-full text-xs bg-slate-800/80 text-slate-200 border border-slate-700/60 shrink-0">⇄ Thu / Chi</button>
@@ -118,7 +131,7 @@
     </div>
   </header>
 
-  <main class="max-w-4xl mx-auto px-4 pt-4 space-y-4">
+  <main class="max-w-5xl mx-auto px-4 pt-4 space-y-4">
 
     <!-- ================= TAB 1: TỔNG QUAN ================= -->
     <section id="tab-overview" class="space-y-4 fade-in">
@@ -126,22 +139,22 @@
       <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <div class="card p-3.5">
           <div class="text-[11px] text-slate-400 font-semibold">Tổng Thu nhập T12</div>
-          <div id="kpi-income" class="text-lg sm:text-xl font-extrabold text-emerald-400 tabular-nums mt-1">0 đ</div>
+          <div id="kpi-income" class="text-[15px] sm:text-xl leading-tight font-extrabold text-emerald-400 tabular-nums mt-1">0 đ</div>
           <div class="text-[10.5px] text-slate-400 mt-0.5">Lương • Thưởng • Bán hàng</div>
         </div>
         <div class="card p-3.5">
           <div class="text-[11px] text-slate-400 font-semibold">Tổng Chi tiêu T12</div>
-          <div id="kpi-expense" class="text-lg sm:text-xl font-extrabold text-rose-400 tabular-nums mt-1">0 đ</div>
+          <div id="kpi-expense" class="text-[15px] sm:text-xl leading-tight font-extrabold text-rose-400 tabular-nums mt-1">0 đ</div>
           <div id="kpi-cap-note" class="text-[10.5px] text-amber-300 mt-0.5">Kiểm soát tốt</div>
         </div>
         <div class="card p-3.5">
           <div class="text-[11px] text-slate-400 font-semibold">Tiết kiệm &amp; Đầu tư</div>
-          <div id="kpi-invest" class="text-lg sm:text-xl font-extrabold text-cyan-300 tabular-nums mt-1">0 đ</div>
+          <div id="kpi-invest" class="text-[15px] sm:text-xl leading-tight font-extrabold text-cyan-300 tabular-nums mt-1">0 đ</div>
           <div id="kpi-save-rate" class="text-[10.5px] text-cyan-200/80 mt-0.5">Tỷ lệ tích lũy</div>
         </div>
         <div class="card p-3.5">
           <div class="text-[11px] text-slate-400 font-semibold">Còn lại trong tháng</div>
-          <div id="kpi-balance" class="text-lg sm:text-xl font-extrabold text-white tabular-nums mt-1">0 đ</div>
+          <div id="kpi-balance" class="text-[15px] sm:text-xl leading-tight font-extrabold text-white tabular-nums mt-1">0 đ</div>
           <div class="text-[10.5px] text-emerald-300/90 mt-0.5">Sẵn sàng chi / tích lũy</div>
         </div>
       </div>
@@ -170,7 +183,7 @@
       </div>
 
       <!-- Biểu đồ -->
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div id="charts-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div class="card p-4">
           <div class="flex items-center justify-between mb-2">
             <h3 class="font-extrabold text-sm text-rose-300">Cơ cấu Chi tiêu (T12)</h3>
@@ -347,7 +360,7 @@
         </ol>
 
         <div class="flex flex-wrap gap-2.5 pt-1">
-          <a href="./index.html" class="flex-1 min-w-[200px] text-center px-5 py-3 rounded-2xl bg-gradient-to-r from-emerald-400 to-cyan-400 text-slate-950 font-black text-sm hover:opacity-95 transition shadow-lg shadow-emerald-500/25">
+          <a href="./index.html" target="_blank" rel="noopener" class="flex-1 min-w-[200px] text-center px-5 py-3 rounded-2xl bg-gradient-to-r from-emerald-400 to-cyan-400 text-slate-950 font-black text-sm hover:opacity-95 transition shadow-lg shadow-emerald-500/25">
             🚀 Tạo tài khoản &amp; Bắt đầu (Dữ liệu trắng)
           </a>
         </div>
@@ -360,8 +373,8 @@
   </main>
 
   <!-- Thanh điều hướng dưới cùng trên điện thoại -->
-  <nav class="glass-nav fixed bottom-0 left-0 right-0 z-30">
-    <div class="max-w-4xl mx-auto px-2 pt-2 pb-[max(10px,env(safe-area-inset-bottom))] grid grid-cols-5 gap-1 text-[10.5px]">
+  <nav class="glass-nav fixed bottom-0 left-0 right-0 z-30 md:hidden">
+    <div class="max-w-5xl mx-auto px-2 pt-2 pb-[max(10px,env(safe-area-inset-bottom))] grid grid-cols-5 gap-1 text-[10.5px]">
       <button data-tab="overview" class="bnav flex flex-col items-center gap-0.5 text-emerald-400 font-bold">
         <span class="text-base">📊</span><span>Tổng quan</span>
       </button>
@@ -419,7 +432,7 @@
           </select>
         </div>
         <select id="am-cat" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700"></select>
-        <input id="am-amount" type="number" min="1000" step="1000" value="150000" placeholder="Số tiền (VNĐ)" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700" />
+        <input id="am-amount" type="number" inputmode="numeric" min="1000" step="1000" value="150000" placeholder="Số tiền (VNĐ)" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700" />
         <input id="am-note" type="text" placeholder="Ghi chú (VD: Cà phê sáng)" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700" />
       </div>
       <button id="am-save" type="button" class="w-full py-2.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-extrabold text-sm">
@@ -583,10 +596,10 @@
         const color = pct > 100 ? 'from-rose-500 to-orange-400' : pct > 80 ? 'from-amber-400 to-yellow-300' : 'from-emerald-400 to-cyan-400';
         const txtCol = pct > 100 ? 'text-rose-300' : pct > 80 ? 'text-amber-300' : 'text-emerald-300';
         return `
-          <div class="space-y-1">
-            <div class="flex items-center justify-between text-xs gap-2">
-              <span class="font-bold truncate">${cat}</span>
-              <span class="tabular-nums ${txtCol} font-bold shrink-0">${fmt(used)} / ${fmt(limit)} (${pct}%)</span>
+          <div class="space-y-1.5">
+            <div class="flex flex-wrap sm:flex-nowrap items-center justify-between text-xs gap-x-2 gap-y-0.5">
+              <span class="font-bold">${cat}</span>
+              <span class="tabular-nums ${txtCol} font-bold text-[11.5px] sm:text-xs">${fmt(used)} / ${fmt(limit)} (${pct}%)</span>
             </div>
             <div class="w-full h-2.5 rounded-full bg-slate-800 overflow-hidden">
               <div class="h-full rounded-full bg-gradient-to-r ${color}" style="width:${Math.min(100, pct)}%"></div>
@@ -619,7 +632,7 @@
         <div class="py-2.5 flex items-center justify-between gap-3">
           <div class="min-w-0">
             <div class="text-[13px] font-bold truncate">${t.note}</div>
-            <div class="text-[11px] text-slate-400 mt-0.5">${t.cat} • ${t.acc} • ${t.date.slice(5)} <span class="px-1.5 py-0.5 rounded bg-slate-800 text-[10px] text-pink-200 ml-1">${t.owner === 'Mình' ? 'Chồng' : t.owner}</span></div>
+            <div class="text-[11px] text-slate-400 mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5"><span>${t.cat}</span><span>•</span><span>${t.acc}</span><span>•</span><span>${t.date.slice(5)}</span><span class="px-1.5 py-0.5 rounded bg-slate-800 text-[10px] text-pink-200">${t.owner === 'Mình' ? 'Chồng' : t.owner}</span></div>
           </div>
           <div class="text-[13px] font-extrabold tabular-nums shrink-0 ${amtCls}">${sign}${fmt(t.amount)}</div>
         </div>`;
@@ -668,7 +681,7 @@
       });
 
       const c2 = document.getElementById('chart-trend');
-      if (c2) {
+      if (c2 && document.body.classList.contains('mode-full')) {
         if (trendChart) trendChart.destroy();
         trendChart = new Chart(c2, {
           type: 'bar',
@@ -687,7 +700,10 @@
               x: { ticks: { color: '#94a3b8', font: { size: 11 } }, grid: { display: false } },
               y: { ticks: { color: '#94a3b8', font: { size: 11 } }, grid: { color: 'rgba(148,163,184,0.12)' } }
             },
-            plugins: { legend: { position: 'bottom', labels: { color: '#cbd5e1', font: { size: 11 }, boxWidth: 10 } } }
+            plugins: {
+              legend: { position: 'bottom', labels: { color: '#cbd5e1', font: { size: 11 }, boxWidth: 10 } },
+              tooltip: { callbacks: { label: (ctx) => `${ctx.dataset.label}: ${ctx.raw} triệu đ` } }
+            }
           }
         });
       }
@@ -700,6 +716,7 @@
           <div class="min-w-0">
             <div class="font-extrabold text-[13px] text-white">${h.title}</div>
             <div class="text-[11.5px] text-slate-400 line-clamp-2 mt-0.5">${h.desc}</div>
+            <div class="text-[10.5px] text-cyan-300 font-bold mt-1.5">Xem chi tiết →</div>
           </div>
         </button>
       `).join('');
@@ -741,6 +758,11 @@
       document.body.classList.toggle('mode-simple', !full);
       document.getElementById('btn-mode-full').classList.toggle('active', full);
       document.getElementById('btn-mode-simple').classList.toggle('active', !full);
+      const cg = document.getElementById('charts-grid');
+      if (cg) {
+        cg.classList.toggle('md:grid-cols-2', full);
+        cg.classList.toggle('md:grid-cols-1', !full);
+      }
       document.getElementById('mode-banner-text').innerHTML = full
         ? 'Đang xem <b>Chế độ Đầy đủ</b>: hiện trọn bộ biểu đồ, trần chi tiêu 60%, ngân sách danh mục, tài sản &amp; tính năng vợ chồng.'
         : 'Đang xem <b>Chế độ Đơn giản</b>: giao diện gọn nhẹ chỉ giữ con số chính, cơ cấu chi tiêu, ghi chép gần đây &amp; 7 tính năng nổi bật.';
@@ -809,6 +831,22 @@
       document.getElementById('add-modal').classList.remove('flex');
       document.getElementById('am-note').value = '';
       renderAll();
+    });
+
+    // Close modals on backdrop tap or Escape key
+    ['feat-modal', 'add-modal'].forEach((mid) => {
+      const m = document.getElementById(mid);
+      m.addEventListener('click', (e) => {
+        if (e.target === m) { m.classList.add('hidden'); m.classList.remove('flex'); }
+      });
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        ['feat-modal', 'add-modal'].forEach((mid) => {
+          const m = document.getElementById(mid);
+          m.classList.add('hidden'); m.classList.remove('flex');
+        });
+      }
     });
 
     renderHighlights();
