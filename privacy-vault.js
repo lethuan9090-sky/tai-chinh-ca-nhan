@@ -898,7 +898,8 @@
             el.style.display = 'none';
             return;
           }
-          if (tx.type === 'income' && !isMainIncomeTx(tx)) {
+          const isRefSimple = typeof window.isRefundTx === 'function' ? window.isRefundTx(tx) : /^\[HOÀN:/i.test(String(tx.note || ''));
+          if (tx.type === 'income' && !isMainIncomeTx(tx) && !isRefSimple) {
             el.style.display = 'none';
             return;
           }

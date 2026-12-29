@@ -272,7 +272,7 @@
   <script src="./pro-upgrades.js?v=94"></script>
   <script src="./admin-approval.js?v=98"></script>
   <script src="./auto-sync-notify.js?v=97"></script>
-  <script src="./privacy-vault.js?v=130"></script>
+  <script src="./privacy-vault.js?v=132"></script>
   <script src="./feature-toggles.js?v=121"></script>
   <script src="./bulk-classify.js?v=119"></script>
   <script src="./reimbursements.js?v=124"></script>
@@ -5029,21 +5029,35 @@
       const yrStr = String(calYear);
 
       const dayMap = {};
-      let sumInc = 0, sumExp = 0;
+      let sumInc = 0, sumExp = 0, sumSav = 0;
+      const isSavInvCal = (cat) => {
+        const c = chuanHoaChuoi(cat || '');
+        return c.includes('tiet kiem') || c.includes('dau tu');
+      };
       appState.transactions.forEach((t) => {
         if (!t.date || t.date.slice(0, 4) !== yrStr || t.date.slice(5, 7) !== mmStr) return;
         const dNum = parseInt(t.date.slice(8, 10), 10);
-        if (!dayMap[dNum]) dayMap[dNum] = { inc: 0, exp: 0, ref: 0, items: [] };
+        if (!dayMap[dNum]) dayMap[dNum] = { inc: 0, exp: 0, sav: 0, refs: [], items: [] };
         const amt = Number(t.amount) || 0;
         const isRef = window.isRefundTx(t);
-        if (t.type === 'income' && !isRef) { dayMap[dNum].inc += amt; sumInc += amt; }
-        else if (isRef) { dayMap[dNum].exp -= amt; dayMap[dNum].ref += amt; sumExp -= amt; }
-        else if (t.type === 'expense') { dayMap[dNum].exp += amt; sumExp += amt; }
+        if (t.type === 'income' && !isRef) {
+          dayMap[dNum].inc += amt; sumInc += amt;
+        } else if (isRef) {
+          const targetCat = typeof window.getRefundTargetCat === 'function' ? window.getRefundTargetCat(t) : '';
+          if (isSavInvCal(targetCat)) { dayMap[dNum].sav -= amt; sumSav -= amt; }
+          else { dayMap[dNum].exp -= amt; sumExp -= amt; }
+          dayMap[dNum].refs.push(amt);
+        } else if (t.type === 'expense') {
+          if (isSavInvCal(t.category)) { dayMap[dNum].sav += amt; sumSav += amt; }
+          else { dayMap[dNum].exp += amt; sumExp += amt; }
+        }
         dayMap[dNum].items.push(t);
       });
 
       document.getElementById('cal-sum-inc').textContent = formatVND(sumInc);
-      document.getElementById('cal-sum-exp').textContent = formatVND(sumExp);
+      const calExpEl = document.getElementById('cal-sum-exp');
+      calExpEl.textContent = formatVND(sumExp);
+      calExpEl.title = sumSav > 0 ? `Chi sinh hoạt (đã tách Tích lũy ${formatVND(sumSav)})` : 'Chi sinh hoạt';
       const diff = sumInc - sumExp;
       const dEl = document.getElementById('cal-sum-diff');
       dEl.textContent = `${diff >= 0 ? '+' : ''}${formatVND(diff)}`;
@@ -5060,7 +5074,7 @@
       }
       for (let d = 1; d <= totalDays; d++) {
         const dIso = `${yrStr}-${mmStr}-${String(d).padStart(2, '0')}`;
-        const info = dayMap[d] || { inc: 0, exp: 0, ref: 0 };
+        const info = dayMap[d] || { inc: 0, exp: 0, sav: 0, refs: [] };
         const isToday = dIso === todayIso;
         let cellTheme = 'border-slate-200 bg-white dark:border-slate-700/80 dark:bg-slate-800/60 hover:border-sky-500';
         if (info.inc > 0 && info.exp > 0) cellTheme = 'border-sky-400/70 bg-sky-50 dark:border-sky-500/60 dark:bg-sky-950/60 hover:border-sky-400';
@@ -5076,7 +5090,7 @@
           <div class="space-y-0.5 text-[9px] sm:text-[10px] font-extrabold tabular-nums leading-tight truncate">
             ${info.inc > 0 ? `<div class="money-val px-1 rounded bg-emerald-600/15 text-emerald-800 dark:bg-emerald-500/25 dark:text-emerald-200 truncate">+${formatCompactVND(info.inc)}</div>` : ''}
             ${info.exp > 0 ? `<div class="money-val px-1 rounded bg-rose-600/15 text-rose-800 dark:bg-rose-500/25 dark:text-rose-200 truncate">-${formatCompactVND(info.exp)}</div>` : (info.exp < 0 ? `<div class="money-val px-1 rounded bg-cyan-600/15 text-cyan-800 dark:bg-cyan-500/25 dark:text-cyan-200 truncate">↩️+${formatCompactVND(Math.abs(info.exp))}</div>` : '')}
-            ${info.ref > 0 && info.exp >= 0 ? `<div class="money-val px-1 rounded bg-cyan-600/15 text-cyan-700 dark:bg-cyan-500/25 dark:text-cyan-200 truncate" title="Đã trừ tiền hoàn">↩️${formatCompactVND(info.ref)}</div>` : ''}
+            ${(info.refs || []).map((rAmt) => `<div class="money-val px-1 rounded bg-cyan-600/15 text-cyan-700 dark:bg-cyan-500/25 dark:text-cyan-200 truncate" title="Giao dịch hoàn tiền">↩️${formatCompactVND(rAmt)}</div>`).join('')}
           </div>
         </button>`;
       }
