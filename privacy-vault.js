@@ -161,6 +161,19 @@
     const next = mode === 'full' ? 'full' : 'simple';
     try { sessionStorage.setItem(SESSION_MODE_KEY, next); } catch (_) {}
     applyModeUI();
+    if (next === 'full') {
+      setTimeout(() => {
+        try {
+          if (typeof window.switchView === 'function') {
+            window.switchView('dashboard');
+          } else {
+            const btn = document.querySelector('.side-nav-item[data-nav="dashboard"], .mob-nav-item[data-nav="dashboard"]');
+            if (btn) btn.click();
+          }
+          window.scrollTo({ top: 0, behavior: 'auto' });
+        } catch (_) {}
+      }, 30);
+    }
   }
 
   // ---------- FILTERING FOR SIMPLE MODE ----------

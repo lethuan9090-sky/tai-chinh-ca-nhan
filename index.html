@@ -272,7 +272,7 @@
   <script src="./pro-upgrades.js?v=94"></script>
   <script src="./admin-approval.js?v=98"></script>
   <script src="./auto-sync-notify.js?v=97"></script>
-  <script src="./privacy-vault.js?v=132"></script>
+  <script src="./privacy-vault.js?v=133"></script>
   <script src="./feature-toggles.js?v=121"></script>
   <script src="./bulk-classify.js?v=119"></script>
   <script src="./reimbursements.js?v=124"></script>
@@ -4059,7 +4059,13 @@
         const mEl = document.querySelector(`[data-direct-ast-mkt="${idx}"]`);
         const kEl = document.querySelector(`[data-direct-ast-kw="${idx}"]`);
         if (iEl) a.initialValue = Math.max(0, parseVND(iEl.value));
-        if (mEl) a.marketValue = Math.max(0, parseVND(mEl.value));
+        if (mEl) {
+          const nextMkt = Math.max(0, parseVND(mEl.value));
+          if (nextMkt !== Number(a.marketValue || 0) && typeof window.resetAssetCheckpoint === 'function') {
+            window.resetAssetCheckpoint(a.id, nextMkt);
+          }
+          a.marketValue = nextMkt;
+        }
         if (kEl) a.keywords = kEl.value.trim();
       });
     }
@@ -4084,6 +4090,7 @@
         if (!target) return;
         target.initialValue = 0;
         target.marketValue = 0;
+        if (typeof window.resetAssetCheckpoint === 'function') window.resetAssetCheckpoint(target.id, 0);
         saveAppState();
         renderAll();
         if (typeof postGasAction === 'function') postGasAction('updateAssets', { assets: appState.assets }, false);
@@ -4508,7 +4515,11 @@
           const iEl = document.querySelector(`[data-qe-ast-init="${idx}"]`);
           const mEl = document.querySelector(`[data-qe-ast-mkt="${idx}"]`);
           if (iEl) a.initialValue = Math.max(0, parseVND(iEl.value));
-          if (mEl) a.marketValue = Math.max(0, parseVND(mEl.value));
+          if (mEl) {
+            const nextMkt = Math.max(0, parseVND(mEl.value));
+            if (typeof window.resetAssetCheckpoint === 'function') window.resetAssetCheckpoint(a.id, nextMkt);
+            a.marketValue = nextMkt;
+          }
         });
         saveAppState(); renderAll(); closeQuickEditModal();
         await postGasAction('updateAssets', { assets: appState.assets }, true);
@@ -5255,7 +5266,11 @@
             const idx = Number(parts[1]);
             if (!appState.assets[idx]) return;
             if (parts[0] === 'init') appState.assets[idx].initialValue = Math.max(0, parseVND(formDrafts.assets[k]));
-            else if (parts[0] === 'mkt') appState.assets[idx].marketValue = Math.max(0, parseVND(formDrafts.assets[k]));
+            else if (parts[0] === 'mkt') {
+              const nextMkt = Math.max(0, parseVND(formDrafts.assets[k]));
+              if (typeof window.resetAssetCheckpoint === 'function') window.resetAssetCheckpoint(appState.assets[idx].id, nextMkt);
+              appState.assets[idx].marketValue = nextMkt;
+            }
             else if (parts[0] === 'kw') appState.assets[idx].keywords = String(formDrafts.assets[k] || '').trim();
           });
           await postGasAction('updateAssets', { assets: appState.assets }, false);
@@ -5781,6 +5796,10 @@
           const toCur = Number(aTo.marketValue || aTo.initialValue || 0);
           aFrom.marketValue = Math.max(0, fromCur - amt);
           aTo.marketValue = toCur + amt;
+          if (typeof window.resetAssetCheckpoint === 'function') {
+            window.resetAssetCheckpoint(aFrom.id, aFrom.marketValue);
+            window.resetAssetCheckpoint(aTo.id, aTo.marketValue);
+          }
           if (!Array.isArray(appState.transfers)) appState.transfers = [];
           appState.transfers.unshift({
             id: `tr-${Date.now()}`,
