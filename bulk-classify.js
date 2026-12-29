@@ -25,7 +25,7 @@
     const nNorm = normMatch(noteRaw);
     if (!nNorm) return false;
     const nTokens = new Set(nNorm.split(' ').filter(Boolean));
-    const parts = String(kwRaw || '').split(/[,;|]+/).map((p) => normMatch(p)).filter((p) => p.length >= 2);
+    const parts = String(kwRaw || '').split(/[,|]+/).map((p) => normMatch(p)).filter((p) => p.length >= 2);
     for (const part of parts) {
       // 1. Substring phrase match (accent/punctuation/spacing insensitive)
       if (nNorm.includes(part)) return true;
@@ -189,13 +189,25 @@
 
 
   // --- v80: Ghi nhớ quy tắc tự phân loại giao dịch ---
-  const RULES_KEY = 'qltc_cat_rules_v1';
+  const RULES_KEY_BASE = 'qltc_cat_rules_v2';
   let rememberChecked = true;
   let applyingAuto = false;
 
+  function getRulesStorageKey() {
+    try {
+      const u = window.SUPABASE_ADAPTER && typeof window.SUPABASE_ADAPTER.getUser === 'function'
+        ? window.SUPABASE_ADAPTER.getUser()
+        : null;
+      const uid = u && (u.id || u.email) ? String(u.id || u.email).toLowerCase().replace(/[^a-z0-9_-]/g, '_') : 'local';
+      return `${RULES_KEY_BASE}_${uid}`;
+    } catch (_) {
+      return `${RULES_KEY_BASE}_local`;
+    }
+  }
+
   function readRules() {
     let local = [];
-    try { local = JSON.parse(localStorage.getItem(RULES_KEY) || '[]'); } catch (_) { local = []; }
+    try { local = JSON.parse(localStorage.getItem(getRulesStorageKey()) || '[]'); } catch (_) { local = []; }
     if (!Array.isArray(local)) local = [];
     const remote = (window.appState && window.appState.settings && Array.isArray(window.appState.settings.categoryRules))
       ? window.appState.settings.categoryRules
@@ -211,7 +223,7 @@
   }
 
   function saveRules(rules) {
-    try { localStorage.setItem(RULES_KEY, JSON.stringify(rules.slice(-200))); } catch (_) {}
+    try { localStorage.setItem(getRulesStorageKey(), JSON.stringify(rules.slice(-200))); } catch (_) {}
     if (window.appState && window.appState.settings) {
       window.appState.settings.categoryRules = rules;
     }
@@ -239,6 +251,12 @@
     // If note contains a specific known multi-brand/category keyword phrase, keep it short & focused
     if (s.length > 48) s = s.slice(0, 48).replace(/\s+\S*$/, '').trim();
     return s;
+  }
+
+  // Keep digits, letters, semicolons, dots, hyphens intact when user types a rule manually
+  // (e.g. "0365740565;NAP" stays "0365740565;nap" instead of getting stripped to "nap")
+  function cleanManualRuleKeyword(raw) {
+    return normVi(raw).replace(/\s+/g, ' ').trim();
   }
 
   function learnRulesFromTxs(txList, typeKey, catVal) {
@@ -352,7 +370,7 @@
     typeSel.addEventListener('change', fillCats);
 
     card.querySelector('#qqr-save').addEventListener('click', async () => {
-      const kw = extractKeyword(card.querySelector('#qqr-kw').value);
+      const kw = cleanManualRuleKeyword(card.querySelector('#qqr-kw').value);
       if (kw.length < 3) return notify('Từ khóa cần ít nhất 3 ký tự.', 'warn');
       const tp = typeSel.value === 'income' ? 'income' : 'expense';
       const ct = catSel.value;
@@ -415,7 +433,7 @@
         <div id="qr-title" style="font-weight:800;font-size:15px;">🧠 Quy tắc đã ghi nhớ</div>
         <button type="button" id="qr-close" style="border:0;background:transparent;color:inherit;font-size:18px;cursor:pointer;padding:2px 6px;">✕</button>
       </div>
-      <div style="font-size:11.5px;opacity:0.8;margin-bottom:10px;">Không cần khớp chính xác 100% — chỉ cần giao dịch sau chứa <b>cụm từ khóa</b> (tự bỏ dấu, ký tự <code>-</code>, khoảng trắng thừa). Có thể ngăn cách nhiều cụm bằng dấu phẩy <code>,</code>.</div>
+      <div style="font-size:11.5px;opacity:0.8;margin-bottom:10px;">Không cần khớp chính xác 100% — chỉ cần giao dịch sau chứa <b>cụm từ khóa</b> (giữ nguyên <b>số, chữ, dấu <code>;</code></b>; tự bỏ dấu tiếng Việt khi so khớp). Có thể ngăn cách nhiều cụm bằng dấu phẩy <code>,</code>.</div>
       <div style="display:grid;gap:8px;margin-bottom:12px;padding:10px;border-radius:12px;border:1px solid ${bd};box-sizing:border-box;">
         <input id="qr-kw" type="text" placeholder="Cụm từ khóa (VD: money pot, netflix, winmart...)" style="width:100%;box-sizing:border-box;padding:8px 10px;border-radius:10px;border:1px solid ${bd};background:${inpBg};color:${fg};font-size:12.5px;" />
         <div style="display:grid;grid-template-columns:76px minmax(0,1fr);gap:6px;">
@@ -496,7 +514,7 @@
     drawList();
 
     addBtn.addEventListener('click', () => {
-      const kw = extractKeyword(kwInp.value);
+      const kw = cleanManualRuleKeyword(kwInp.value);
       if (kw.length < 3) return notify('Từ khóa cần ít nhất 3 ký tự.', 'warn');
       const list = readRules();
       if (editIdx >= 0 && editIdx < list.length) {
