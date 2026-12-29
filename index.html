@@ -261,18 +261,18 @@
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="./supabase-config.js"></script>
-  <script src="./supabase-adapter.js?v=136"></script>
+  <script src="./supabase-adapter.js?v=138"></script>
   <script src="./theme-switcher.js?v=118"></script>
   <script src="./ui-dialogs.js"></script>
-  <script src="./banking-pro.js?v=127"></script>
+  <script src="./banking-pro.js?v=142"></script>
   <script src="./voice-phrases.js"></script>
   <script src="./smart-features.js"></script>
   <script src="./mobile-ui-pro.js?v=125"></script>
-  <script src="./smart-insights.js?v=123"></script>
+  <script src="./smart-insights.js?v=139"></script>
   <script src="./pro-upgrades.js?v=94"></script>
   <script src="./admin-approval.js?v=98"></script>
   <script src="./auto-sync-notify.js?v=97"></script>
-  <script src="./privacy-vault.js?v=133"></script>
+  <script src="./privacy-vault.js?v=140"></script>
   <script src="./feature-toggles.js?v=121"></script>
   <script src="./bulk-classify.js?v=137"></script>
   <script src="./reimbursements.js?v=124"></script>
@@ -1674,25 +1674,33 @@
           <!-- Growth Simulator -->
           <div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">
             <h3 class="font-bold text-base flex items-center gap-2"><i data-lucide="calculator" class="w-4 h-4 text-emerald-500"></i><span>Mô phỏng tích lũy &amp; lãi kép</span></h3>
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs sm:text-sm">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 text-xs sm:text-sm">
+              <div>
+                <div class="flex items-center justify-between gap-1 mb-1">
+                  <label class="block text-xs text-slate-500">Vốn gốc ban đầu</label>
+                  <button type="button" id="sim-use-nw-btn" class="text-[10px] font-semibold text-emerald-500 hover:underline cursor-pointer" title="Dùng tổng tài sản hiện có làm vốn gốc">= TS hiện có</button>
+                </div>
+                <input type="text" id="sim-initial" value="0" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-semibold tabular-nums" />
+              </div>
               <div>
                 <label class="block text-xs text-slate-500 mb-1">Góp thêm / tháng (VND)</label>
-                <input type="text" id="sim-monthly-add" value="4.500.000" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-semibold tabular-nums" />
+                <input type="text" id="sim-monthly-add" value="3.000.000" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-semibold tabular-nums" />
               </div>
               <div>
                 <label class="block text-xs text-slate-500 mb-1">Lãi suất kỳ vọng (%/năm)</label>
-                <input type="number" id="sim-annual-rate" value="7.5" step="0.5" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-semibold tabular-nums" />
+                <input type="number" id="sim-annual-rate" value="7.5" step="0.1" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-semibold tabular-nums" />
               </div>
               <div>
                 <label class="block text-xs text-slate-500 mb-1">Số tháng mô phỏng</label>
-                <input type="number" id="sim-months" value="12" min="1" max="60" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-semibold tabular-nums" />
+                <input type="number" id="sim-months" value="12" min="1" max="120" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-semibold tabular-nums" />
               </div>
               <div class="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/25 flex flex-col justify-center">
                 <span class="text-xs text-emerald-700 dark:text-emerald-300">Ước tính cuối kỳ:</span>
                 <strong id="sim-result-val" class="money-val text-base font-extrabold text-emerald-700 dark:text-emerald-400 tabular-nums">0 ₫</strong>
+                <span id="sim-result-breakdown" class="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">Gốc: 0 ₫ • Lãi: 0 ₫</span>
               </div>
             </div>
-            <div class="relative h-60 w-full"><canvas id="chartSimulator"></canvas></div>
+            <div class="relative h-60 w-full" style="height:240px;min-height:240px;"><canvas id="chartSimulator" style="display:block;width:100%;height:100%;"></canvas></div>
           </div>
         </section>
 
@@ -2006,6 +2014,10 @@
       const baseName = clean.replace(/\s*\([^)]*\)/g, '').trim();
       return { fullName: clean, baseName, abbr };
     }
+    window.getCanonCatKey = function (catStr) {
+      const clean = removeEmoji(String(catStr || '')).replace(/\s*\([^)]*\)/g, '').trim();
+      return chuanHoaChuoi(clean).replace(/\s+/g, ' ').trim();
+    };
     function escapeRegExp(s) { return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
     function escapeHtml(s) {
       return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
@@ -2811,6 +2823,15 @@
             if (sameYear && (mIdx + 1) === mo) monthSideIncome += amt;
             if (validDate && d >= weekStart && d <= weekEnd) weekSideIncome += amt;
           }
+        } else if (typeof window.isRefundTx === 'function' && window.isRefundTx(tx)) {
+          const tc = chuanHoaChuoi((typeof window.getRefundTargetCat === 'function' ? window.getRefundTargetCat(tx) : '') || '');
+          if (tc.includes('tiet kiem')) {
+            if (sameYear) totalSavingsAll -= amt;
+            if (mIdx >= 0 && sameYear) { monthlyGoals[mIdx].saving -= amt; monthlyGoals[mIdx].total -= amt; }
+          } else if (tc.includes('dau tu')) {
+            if (sameYear) totalInvestAll -= amt;
+            if (mIdx >= 0 && sameYear) { monthlyGoals[mIdx].invest -= amt; monthlyGoals[mIdx].total -= amt; }
+          }
         } else {
           if (c.includes('tiet kiem')) {
             if (sameYear) totalSavingsAll += amt;
@@ -2896,7 +2917,8 @@
       return Array.from({ length: 12 }, (_, idx) => {
         const m = idx + 1;
         const mm = String(m).padStart(2, '0');
-        const items = appState.transactions.filter((tx) => tx.date && tx.date.slice(5, 7) === mm);
+        const activeYrStr = String(appState.settings.year || new Date().getFullYear());
+        const items = appState.transactions.filter((tx) => tx.date && tx.date.slice(0, 4) === activeYrStr && tx.date.slice(5, 7) === mm);
         const salary = items.filter((t) => t.type === 'income' && !window.isRefundTx(t) && chuanHoaChuoi(t.category || '').includes('luong')).reduce((s, t) => s + (Number(t.amount) || 0), 0);
         const sideIncome = items.filter((t) => t.type === 'income' && !window.isRefundTx(t) && !chuanHoaChuoi(t.category || '').includes('luong')).reduce((s, t) => s + (Number(t.amount) || 0), 0);
         const livingExpGross = items.filter((t) => {
@@ -3156,7 +3178,9 @@
       const lastDayMo = new Date(yr, monthNum, 0).getDate();
       const remDaysMo = (now.getFullYear() === yr && (now.getMonth() + 1) === monthNum) ? Math.max(1, lastDayMo - now.getDate() + 1) : lastDayMo;
       const monthBudgetCap = salaryTx > 0 ? Math.round(salaryTx * (limitPct / 100)) : (totalIncTx > 0 ? Math.round(totalIncTx * (limitPct / 100)) : 0);
-      const personalCapExpTx = list.filter((t) => t.type === 'expense' && !isExcludedFromPersonalCap_(t.category)).reduce((s, t) => s + (Number(t.amount) || 0), 0);
+      const personalCapExpGrossTx = list.filter((t) => t.type === 'expense' && !isExcludedFromPersonalCap_(t.category)).reduce((s, t) => s + (Number(t.amount) || 0), 0);
+      const personalCapRefTx = list.filter((t) => window.isRefundTx(t) && !isExcludedFromPersonalCap_(window.getRefundTargetCat(t) || '')).reduce((s, t) => s + (Number(t.amount) || 0), 0);
+      const personalCapExpTx = personalCapExpGrossTx - personalCapRefTx;
       const safeLeft = Math.max(0, monthBudgetCap - personalCapExpTx);
       const safeDaily = Math.round(safeLeft / remDaysMo);
       const elSafeDaily = document.getElementById('smart-safe-daily');
@@ -3167,12 +3191,19 @@
       const prevMonth = monthNum === 1 ? 12 : monthNum - 1;
       const prevYear = monthNum === 1 ? yr - 1 : yr;
       const prevMmStr = String(prevMonth).padStart(2, '0');
-      const prevExp = appState.transactions.filter((t) => {
+      const prevExpGross = appState.transactions.filter((t) => {
         if (t.type !== 'expense' || !t.date) return false;
         if (t.date.slice(0, 4) !== String(prevYear) || t.date.slice(5, 7) !== prevMmStr) return false;
         const cn = chuanHoaChuoi(t.category || '');
         return !cn.includes('tiet kiem') && !cn.includes('dau tu');
       }).reduce((s, t) => s + (Number(t.amount) || 0), 0);
+      const prevExpRef = appState.transactions.filter((t) => {
+        if (!window.isRefundTx(t) || !t.date) return false;
+        if (t.date.slice(0, 4) !== String(prevYear) || t.date.slice(5, 7) !== prevMmStr) return false;
+        const cn = chuanHoaChuoi(window.getRefundTargetCat(t) || '');
+        return !cn.includes('tiet kiem') && !cn.includes('dau tu');
+      }).reduce((s, t) => s + (Number(t.amount) || 0), 0);
+      const prevExp = prevExpGross - prevExpRef;
       const elMom = document.getElementById('smart-mom-delta');
       if (elMom) {
         if (prevExp > 0) {
@@ -3200,17 +3231,28 @@
         elScoreLbl.textContent = healthScore >= 80 ? 'Rất tốt' : healthScore >= 60 ? 'Khá tốt' : healthScore >= 40 ? 'Cần chú ý' : 'Cần tối ưu';
       }
 
-      // Top expense category
+      // Top expense category (canonical merge + subtract refunds)
       const catTotals = {};
-      list.filter((t) => t.type === 'expense' && !chuanHoaChuoi(t.category || '').includes('tiet kiem') && !chuanHoaChuoi(t.category || '').includes('dau tu')).forEach((t) => {
-        const key = t.category || 'Khác';
-        catTotals[key] = (catTotals[key] || 0) + (Number(t.amount) || 0);
+      const catDisp = {};
+      const _hasLeadEm = (s) => /^[^\p{L}\p{N}\s]/u.test(String(s || '').trim());
+      list.forEach((t) => {
+        if (window.isRefundTx(t)) {
+          const tc = window.getRefundTargetCat(t) || '';
+          const tk = window.getCanonCatKey(tc);
+          if (tk && !tk.includes('tiet kiem') && !tk.includes('dau tu')) catTotals[tk] = (catTotals[tk] || 0) - (Number(t.amount) || 0);
+        } else if (t.type === 'expense') {
+          const k = window.getCanonCatKey(t.category) || 'khac';
+          if (k.includes('tiet kiem') || k.includes('dau tu')) return;
+          catTotals[k] = (catTotals[k] || 0) + (Number(t.amount) || 0);
+          const raw = String(t.category || 'Khác').trim();
+          if (!catDisp[k] || (!_hasLeadEm(catDisp[k]) && _hasLeadEm(raw))) catDisp[k] = raw;
+        }
       });
-      const topEntry = Object.entries(catTotals).sort((a, b) => b[1] - a[1])[0];
+      const topEntry = Object.entries(catTotals).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1])[0];
       const elTopCat = document.getElementById('smart-top-cat');
       const elTopVal = document.getElementById('smart-top-val');
       if (elTopCat && elTopVal) {
-        if (topEntry) { elTopCat.textContent = topEntry[0]; elTopVal.textContent = formatCompactVND(topEntry[1]); }
+        if (topEntry) { elTopCat.textContent = catDisp[topEntry[0]] || topEntry[0]; elTopVal.textContent = formatCompactVND(topEntry[1]); }
         else { elTopCat.textContent = 'Chưa có chi'; elTopVal.textContent = '0 ₫'; }
       }
 
@@ -3389,12 +3431,18 @@
         : `<tr><td colspan="3" class="py-3 text-center text-[11px] text-slate-400">Chưa có khoản thu nào — bấm <button type="button" onclick="toggleZeroRows('income')" class="underline font-semibold text-emerald-400 cursor-pointer">Hiện đầy đủ</button> để xem danh mục.</td></tr>`;
       document.getElementById('dash-income-tfoot').innerHTML = `<tr class="border-t-2 border-slate-200 dark:border-slate-700 font-extrabold bg-emerald-50/50 dark:bg-emerald-950/20"><td class="py-1.5 pr-2">Tổng Thu</td><td class="py-1.5 px-2 text-right text-[11px] tabular-nums">100%</td><td class="money-val py-1.5 pl-2 text-right text-emerald-700 dark:text-emerald-400 tabular-nums">${formatVND(totalIncTx)}</td></tr>`;
 
-      // Expense Table (Sorted desc by amount, hide 0đ by default)
-      const totalExpAllCats = list.filter((t) => t.type === 'expense').reduce((s, t) => s + (Number(t.amount) || 0), 0);
+      // Expense Table (Sorted desc by amount, hide 0đ by default, canonical merge + subtract refunds)
+      const _isRefFn = typeof window.isRefundTx === 'function' ? window.isRefundTx : () => false;
+      const _refCatFn = typeof window.getRefundTargetCat === 'function' ? window.getRefundTargetCat : () => '';
+      const totalExpGross = list.filter((t) => t.type === 'expense').reduce((s, t) => s + (Number(t.amount) || 0), 0);
+      const totalRefAllCats = list.filter((t) => _isRefFn(t)).reduce((s, t) => s + (Number(t.amount) || 0), 0);
+      const totalExpAllCats = totalExpGross - totalRefAllCats;
       document.getElementById('dash-exp-table-title').innerHTML = `<i data-lucide="arrow-up-right" class="w-4 h-4 shrink-0"></i><span>Chi tiêu ${periodLabel}</span>`;
       const expRowsAll = appState.expenseCategories.map((catFull) => {
-        const base = chuanHoaChuoi(getCategoryParts_(catFull).baseName);
-        const sumCat = list.filter((t) => t.type === 'expense' && base && chuanHoaChuoi(t.category).includes(base)).reduce((s, t) => s + (Number(t.amount) || 0), 0);
+        const base = window.getCanonCatKey(catFull);
+        const grossCat = list.filter((t) => t.type === 'expense' && base && window.getCanonCatKey(t.category) === base).reduce((s, t) => s + (Number(t.amount) || 0), 0);
+        const refCatAmt = list.filter((t) => _isRefFn(t) && base && window.getCanonCatKey(_refCatFn(t) || '') === base).reduce((s, t) => s + (Number(t.amount) || 0), 0);
+        const sumCat = grossCat - refCatAmt;
         return { catFull, base, sumCat, pct: totalExpAllCats > 0 ? (sumCat / totalExpAllCats) * 100 : 0, isUnclass: base.includes('chua phan loai') };
       }).sort((a, b) => b.sumCat - a.sumCat);
       const expHiddenCnt = expRowsAll.filter((r) => r.sumCat <= 0).length;
@@ -3581,12 +3629,15 @@
       }).filter((x) => x.val > 0).sort((a, b) => b.val - a.val);
       renderMini('monthInc', 'chartMonthlyIncome', incTotals, 'Chưa có thu', ['#10b981', '#22d3ee', '#34d399', '#38bdf8', '#a3e635']);
 
-      // Expense Category Chart (default Doughnut)
+      // Expense Category Chart (default Doughnut, canonical merge + subtract refunds)
+      const _isRefC = typeof window.isRefundTx === 'function' ? window.isRefundTx : () => false;
+      const _refCatC = typeof window.getRefundTargetCat === 'function' ? window.getRefundTargetCat : () => '';
       document.getElementById('chart2-title').textContent = `Chi tiêu (${periodLabel})`;
       const catTotals = appState.expenseCategories.map((catFull) => {
-        const base = chuanHoaChuoi(getCategoryParts_(catFull).baseName);
-        const val = list.filter((t) => t.type === 'expense' && base && chuanHoaChuoi(t.category).includes(base)).reduce((s, t) => s + (Number(t.amount) || 0), 0);
-        return { label: getCategoryParts_(catFull).baseName || catFull, val };
+        const base = window.getCanonCatKey(catFull);
+        const gross = list.filter((t) => t.type === 'expense' && base && window.getCanonCatKey(t.category) === base).reduce((s, t) => s + (Number(t.amount) || 0), 0);
+        const refAmt = list.filter((t) => _isRefC(t) && base && window.getCanonCatKey(_refCatC(t) || '') === base).reduce((s, t) => s + (Number(t.amount) || 0), 0);
+        return { label: getCategoryParts_(catFull).baseName || catFull, val: gross - refAmt };
       }).filter((x) => x.val > 0).sort((a, b) => b.val - a.val).slice(0, 7);
       renderMini('monthExp', 'chartMonthlyExpenses', catTotals, 'Chưa có chi', ['#f43f5e', '#f59e0b', '#22d3ee', '#a855f7', '#fb7185', '#38bdf8', '#10b981']);
 
@@ -3958,8 +4009,10 @@
       });
       const budgetRows = budgetCats.map((cat) => {
         const limit = Number(appState.categoryBudgets[cat]) || 0;
-        const base = chuanHoaChuoi(getCategoryParts_(cat).baseName);
-        const spent = monthTx.filter((t) => t.type === 'expense' && base && chuanHoaChuoi(t.category).includes(base)).reduce((s, t) => s + (Number(t.amount) || 0), 0);
+        const base = window.getCanonCatKey(cat);
+        const spentGross = monthTx.filter((t) => t.type === 'expense' && base && window.getCanonCatKey(t.category) === base).reduce((s, t) => s + (Number(t.amount) || 0), 0);
+        const spentRef = monthTx.filter((t) => window.isRefundTx(t) && base && window.getCanonCatKey(window.getRefundTargetCat(t) || '') === base).reduce((s, t) => s + (Number(t.amount) || 0), 0);
+        const spent = spentGross - spentRef;
         const rawPct = limit > 0 ? (spent / limit) * 100 : 0;
         return { cat, limit, spent, rawPct };
       }).sort((a, b) => (b.spent - a.spent) || (b.limit - a.limit));
@@ -4143,20 +4196,38 @@
         });
       } catch (e) {}
 
-      // Simulator
+      // Simulator (explicit starting principal, defaults to 0 so monthly savings math is transparent)
+      const initEl = document.getElementById('sim-initial');
+      const initialPrincipal = initEl ? Math.max(0, parseVND(initEl.value)) : 0;
       const monthlyAdd = Math.max(0, parseVND(document.getElementById('sim-monthly-add').value));
       const annualRate = Math.max(0, parseFloat(document.getElementById('sim-annual-rate').value) || 0);
-      const months = Math.min(60, Math.max(1, parseInt(document.getElementById('sim-months').value, 10) || 12));
-      const { currentNetWorth } = getAssetSummary();
+      const months = Math.min(120, Math.max(1, parseInt(document.getElementById('sim-months').value, 10) || 12));
       const targetVal = Number(appState.settings.targetAccumulation) || 20000000;
       const rMonthly = annualRate / 100 / 12;
-      let bal = currentNetWorth;
-      const simLabels = [], simBalances = [], simTargets = [];
+      let bal = initialPrincipal;
+      let totalContrib = initialPrincipal;
+      const simLabels = [], simBalances = [], simTargets = [], simPrincipals = [];
       for (let i = 1; i <= months; i++) {
-        bal = bal * (1 + rMonthly) + monthlyAdd;
-        simLabels.push(`Tháng ${i}`); simBalances.push(Math.round(bal)); simTargets.push(targetVal);
+        bal = (bal + monthlyAdd) * (1 + rMonthly);
+        totalContrib += monthlyAdd;
+        simLabels.push(`Tháng ${i}`);
+        simBalances.push(Math.round(bal));
+        simPrincipals.push(Math.round(totalContrib));
+        simTargets.push(targetVal);
       }
-      document.getElementById('sim-result-val').textContent = formatVND(bal);
+      const totalInterest = Math.max(0, Math.round(bal) - Math.round(totalContrib));
+      document.getElementById('sim-result-val').textContent = formatVND(Math.round(bal));
+      const bdEl = document.getElementById('sim-result-breakdown');
+      if (bdEl) bdEl.textContent = `Gốc: ${formatCompactVND(totalContrib)} • Lãi: ${formatCompactVND(totalInterest)}`;
+      const useNwBtn = document.getElementById('sim-use-nw-btn');
+      if (useNwBtn && !useNwBtn._boundSimNw) {
+        useNwBtn._boundSimNw = true;
+        useNwBtn.addEventListener('click', () => {
+          const { currentNetWorth } = getAssetSummary();
+          const el = document.getElementById('sim-initial');
+          if (el) { el.value = Math.max(0, Math.round(currentNetWorth || 0)).toLocaleString('vi-VN'); renderBudgetAndSimulator(); }
+        });
+      }
       const theme = getChartTheme();
       recreateChart('sim', document.getElementById('chartSimulator'), {
         type: 'line',
@@ -4985,7 +5056,7 @@
         await postGasAction('updateRecurring', { recurringTemplates: appState.recurringTemplates }, true);
       });
 
-      ['sim-monthly-add', 'sim-annual-rate', 'sim-months'].forEach((id) => document.getElementById(id).addEventListener('input', renderBudgetAndSimulator));
+      ['sim-initial', 'sim-monthly-add', 'sim-annual-rate', 'sim-months'].forEach((id) => { const el = document.getElementById(id); if (el) el.addEventListener('input', renderBudgetAndSimulator); });
 
       document.getElementById('btn-save-all-assets').addEventListener('click', async () => {
         collectDirectAssetEdits(); saveAppState(); renderAll();
@@ -5774,8 +5845,10 @@
         Object.keys(appState.categoryBudgets || {}).forEach((cat) => {
           const lim = Number(appState.categoryBudgets[cat]) || 0;
           if (lim <= 0) return;
-          const base = chuanHoaChuoi(getCategoryParts_(cat).baseName);
-          const spent = monthTx.filter((t) => t.type === 'expense' && base && chuanHoaChuoi(t.category).includes(base)).reduce((s, t) => s + (Number(t.amount) || 0), 0);
+          const base = window.getCanonCatKey(cat);
+          const spentGross = monthTx.filter((t) => t.type === 'expense' && base && window.getCanonCatKey(t.category) === base).reduce((s, t) => s + (Number(t.amount) || 0), 0);
+          const spentRef = monthTx.filter((t) => window.isRefundTx(t) && base && window.getCanonCatKey(window.getRefundTargetCat(t) || '') === base).reduce((s, t) => s + (Number(t.amount) || 0), 0);
+          const spent = spentGross - spentRef;
           if (spent > lim) overCount++;
           else if ((spent / lim) * 100 >= 75) warnCount++;
         });
@@ -6045,12 +6118,19 @@
       const totalInc = monthTx.filter((t) => t.type === 'income' && !window.isRefundTx(t)).reduce((s, t) => s + (Number(t.amount) || 0), 0);
       const essentialKw = ['an uong', 'thue nha', 'bieu bo me', 'dien thoai', 'kham benh', 'xang xe', 'cong tac phi', 'sua chua'];
       let essential = 0, wants = 0, savings = 0;
-      monthTx.filter((t) => t.type === 'expense').forEach((t) => {
-        const c = chuanHoaChuoi(t.category || '');
+      monthTx.forEach((t) => {
         const amt = Number(t.amount) || 0;
-        if (c.includes('tiet kiem') || c.includes('dau tu')) savings += amt;
-        else if (essentialKw.some((k) => c.includes(k))) essential += amt;
-        else wants += amt;
+        if (window.isRefundTx(t)) {
+          const tc = chuanHoaChuoi(window.getRefundTargetCat(t) || '');
+          if (tc.includes('tiet kiem') || tc.includes('dau tu')) savings -= amt;
+          else if (essentialKw.some((k) => tc.includes(k))) essential -= amt;
+          else wants -= amt;
+        } else if (t.type === 'expense') {
+          const c = chuanHoaChuoi(t.category || '');
+          if (c.includes('tiet kiem') || c.includes('dau tu')) savings += amt;
+          else if (essentialKw.some((k) => c.includes(k))) essential += amt;
+          else wants += amt;
+        }
       });
       const denom = totalInc > 0 ? totalInc : (essential + wants + savings);
       const rows = [
@@ -7123,6 +7203,8 @@
       const pTx = typeof getFilteredByPeriod === 'function' ? getFilteredByPeriod(periodKey) : txs;
       let pSal = 0, pInc = 0, pLiv = 0, pSav = 0;
       const catSums = {};
+      const catLabels = {};
+      const _canon = (s) => (typeof window.getCanonCatKey === 'function' ? window.getCanonCatKey(s) : chuanHoaChuoi(String(s || '').replace(/\s*\([^)]*\)/g, '').trim()));
       pTx.forEach((t) => {
         const c = chuanHoaChuoi(t.category || '');
         const amt = Number(t.amount) || 0;
@@ -7136,13 +7218,19 @@
           if (tc.includes('tiet kiem') || tc.includes('dau tu')) pSav -= amt;
           else {
             pLiv -= amt;
-            if (targetCat) catSums[targetCat] = (catSums[targetCat] || 0) - amt;
+            const tk = _canon(targetCat);
+            if (tk) {
+              catSums[tk] = (catSums[tk] || 0) - amt;
+              if (!catLabels[tk]) catLabels[tk] = targetCat;
+            }
           }
         } else if (t.type === 'expense') {
           if (c.includes('tiet kiem') || c.includes('dau tu')) pSav += amt;
           else {
             pLiv += amt;
-            catSums[t.category] = (catSums[t.category] || 0) + amt;
+            const ck = _canon(t.category) || 'khac';
+            catSums[ck] = (catSums[ck] || 0) + amt;
+            if (!catLabels[ck] || (catLabels[ck].length < String(t.category || '').length)) catLabels[ck] = t.category;
           }
         }
       });
@@ -7159,7 +7247,7 @@
         const saveRate = pInc > 0 ? ((pSav / pInc) * 100).toFixed(1) : '0.0';
         const parts = [`Tỷ lệ tích lũy: ${saveRate}%`];
         if (spendDenom > 0) parts.push(`Chi SH/Thu: ${spendPct.toFixed(1)}% (trần ${limitPct}%)`);
-        if (topCat) parts.push(`Chi lớn nhất: ${getCategoryParts_(topCat).baseName || topCat} (${formatCompactVND(catSums[topCat])})`);
+        if (topCat) parts.push(`Chi lớn nhất: ${getCategoryParts_(catLabels[topCat] || topCat).baseName || topCat} (${formatCompactVND(catSums[topCat])})`);
         ins.textContent = parts.join('  •  ');
       }
     }
@@ -7211,13 +7299,15 @@
           if (tc.includes('tiet kiem') || tc.includes('dau tu')) pSav -= amt;
           else {
             pLiv -= amt;
-            if (targetCat) catSums[targetCat] = (catSums[targetCat] || 0) - amt;
+            const tk2 = window.getCanonCatKey(targetCat);
+            if (tk2) catSums[tk2] = (catSums[tk2] || 0) - amt;
           }
         } else if (t.type === 'expense') {
           if (c.includes('tiet kiem') || c.includes('dau tu')) pSav += amt;
           else {
             pLiv += amt;
-            catSums[t.category] = (catSums[t.category] || 0) + amt;
+            const ck2 = window.getCanonCatKey(t.category) || 'khac';
+            catSums[ck2] = (catSums[ck2] || 0) + amt;
           }
         }
       });
@@ -7438,7 +7528,7 @@
       const MONEY_IDS = new Set([
         'wiz-goal', 'wiz-side-goal',
         'tx-amount', 'b-goal-year', 'b-goal-side',
-        'rec-amount', 'debt-amount', 'sim-monthly-add',
+        'rec-amount', 'debt-amount', 'sim-initial', 'sim-monthly-add',
         'new-asset-initial', 'new-asset-market',
         's-goal', 's-side-goal',
         'qe-goal', 'qe-side-goal', 'qe-tx-amount',

@@ -263,10 +263,17 @@
     Object.keys(budgets).forEach((cat) => {
       const limit = Number(budgets[cat]) || 0;
       if (limit <= 0) return;
-      const base = normVi(String(cat).replace(/\(.*?\)/g, ''));
-      const spent = monthTx
-        .filter((t) => t.type !== 'income' && base && normVi(t.category).includes(base))
-        .reduce((s, t) => s + (Number(t.amount) || 0), 0);
+      const canonB = (s) => (typeof window.getCanonCatKey === 'function')
+        ? window.getCanonCatKey(s)
+        : normVi(String(s || '').replace(/([\u2700-\u27BF]|[\uE000-\uF8FF]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|[\u2011-\u26FF]|\uD83E[\uDD10-\uDFFF])/g, '').replace(/\s*\([^)]*\)/g, '').trim()).replace(/\s+/g, ' ').trim();
+      const base = canonB(cat);
+      const isRefB = (t) => (typeof window.isRefundTx === 'function' ? window.isRefundTx(t) : false);
+      const refCatB = (t) => (typeof window.getRefundTargetCat === 'function' ? window.getRefundTargetCat(t) : '');
+      const spent = monthTx.reduce((s, t) => {
+        if (isRefB(t)) return (base && canonB(refCatB(t)) === base) ? s - (Number(t.amount) || 0) : s;
+        if (t.type !== 'income' && base && canonB(t.category) === base) return s + (Number(t.amount) || 0);
+        return s;
+      }, 0);
       if (spent < 100000) return;
       const pct = Math.round((spent / limit) * 100);
       const diff = pct - dayPct;
@@ -280,11 +287,18 @@
     Object.keys(budgets).forEach((cat) => {
       const limit = Number(budgets[cat]) || 0;
       if (limit <= 0) return;
-      const base = normVi(cat.replace(/\(.*?\)/g, ''));
+      const canonB2 = (s) => (typeof window.getCanonCatKey === 'function')
+        ? window.getCanonCatKey(s)
+        : normVi(String(s || '').replace(/([\u2700-\u27BF]|[\uE000-\uF8FF]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|[\u2011-\u26FF]|\uD83E[\uDD10-\uDFFF])/g, '').replace(/\s*\([^)]*\)/g, '').trim()).replace(/\s+/g, ' ').trim();
+      const base = canonB2(cat);
       if (!base) return;
-      const spent = monthTx
-        .filter((t) => t.type !== 'income' && normVi(t.category || '').includes(base))
-        .reduce((s, t) => s + (Number(t.amount) || 0), 0);
+      const isRefB2 = (t) => (typeof window.isRefundTx === 'function' ? window.isRefundTx(t) : false);
+      const refCatB2 = (t) => (typeof window.getRefundTargetCat === 'function' ? window.getRefundTargetCat(t) : '');
+      const spent = monthTx.reduce((s, t) => {
+        if (isRefB2(t)) return (canonB2(refCatB2(t)) === base) ? s - (Number(t.amount) || 0) : s;
+        if (t.type !== 'income' && canonB2(t.category) === base) return s + (Number(t.amount) || 0);
+        return s;
+      }, 0);
       if (spent <= 0) return;
       const pct = Math.round((spent / limit) * 100);
       const paceDiff = pct - dayPct;
@@ -399,15 +413,39 @@
       }
     }
 
+    const canonCatSi = (s) => {
+      if (typeof window.getCanonCatKey === 'function') return window.getCanonCatKey(s);
+      return String(s || '')
+        .replace(/([\u2700-\u27BF]|[\uE000-\uF8FF]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|[\u2011-\u26FF]|\uD83E[\uDD10-\uDFFF])/g, '')
+        .replace(/\s*\([^)]*\)/g, '')
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/đ/g, 'd')
+        .replace(/\s+/g, ' ')
+        .trim();
+    };
+    const isRefSi = (t) => (typeof window.isRefundTx === 'function' ? window.isRefundTx(t) : /^\[HOÀN:\s*[^\]]+\]/i.test(String((t && t.note) || '')));
+    const refCatSi = (t) => (typeof window.getRefundTargetCat === 'function' ? window.getRefundTargetCat(t) : '');
     const byCat = {};
-    monthTx.filter((t) => t.type !== 'income').forEach((t) => {
-      const k = String(t.category || 'Chưa phân loại').replace(/\(.*?\)/g, '').trim() || 'Khác';
-      byCat[k] = (byCat[k] || 0) + (Number(t.amount) || 0);
+    const byCatLabel = {};
+    const hasEm = (s) => /^[^\p{L}\p{N}\s]/u.test(String(s || '').trim());
+    monthTx.forEach((t) => {
+      if (isRefSi(t)) {
+        const target = refCatSi(t);
+        const tk = canonCatSi(target);
+        if (tk) byCat[tk] = (byCat[tk] || 0) - (Number(t.amount) || 0);
+      } else if (t.type !== 'income') {
+        const disp = String(t.category || 'Chưa phân loại').replace(/\(.*?\)/g, '').trim() || 'Khác';
+        const k = canonCatSi(disp) || 'khac';
+        byCat[k] = (byCat[k] || 0) + (Number(t.amount) || 0);
+        if (!byCatLabel[k] || (!hasEm(byCatLabel[k]) && hasEm(disp))) byCatLabel[k] = disp;
+      }
     });
-    const topEntry = Object.entries(byCat).sort((a, b) => b[1] - a[1])[0];
+    const topEntry = Object.entries(byCat).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1])[0];
     const topEl = document.getElementById('qr-top-val');
     if (topEl) {
-      topEl.textContent = priv ? '••••' : (topEntry ? `${topEntry[0]} (${fmtShort(topEntry[1])})` : 'Chưa chi');
+      topEl.textContent = priv ? '••••' : (topEntry ? `${byCatLabel[topEntry[0]] || topEntry[0]} (${fmtShort(topEntry[1])})` : 'Chưa chi');
     }
 
     const deltaEl = document.getElementById('qr-delta-val');

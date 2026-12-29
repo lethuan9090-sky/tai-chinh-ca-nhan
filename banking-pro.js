@@ -292,7 +292,7 @@
       const amt = Number(tx.amount) || 0;
       const mk = `${ymd.y}-${String(ymd.m).padStart(2, '0')}`;
       if (!buckets.has(mk)) {
-        buckets.set(mk, { y: ymd.y, m: ymd.m, net: 0, minD: ymd.d, maxD: ymd.d, days: new Set(), hasLiving: false });
+        buckets.set(mk, { mk, y: ymd.y, m: ymd.m, net: 0, minD: ymd.d, maxD: ymd.d, days: new Set(), hasLiving: false, hasEarlyExpense: false });
       }
       const b = buckets.get(mk);
       if (ymd.d < b.minD) b.minD = ymd.d;
@@ -301,33 +301,31 @@
       if (tx.type === 'expense' && !isExcludedCap(tx.category)) {
         b.net += amt;
         b.hasLiving = true;
+        if (amt > 0 && ymd.d >= 1 && ymd.d <= 5) b.hasEarlyExpense = true;
       } else if (isRef(tx) && !isExcludedCap(refCat(tx))) {
         b.net -= amt;
         b.hasLiving = true;
       }
     }
 
-    // STRICT full-month rule:
-    // Only include completed past calendar months (mk < current VN month)
-    // that have tracking starting near the beginning of the month (minD <= 5)
-    // AND span >= 20 days (or >= 10 active days).
-    // Never include the current incomplete month or a partial first month.
+    // Rule: completed past month (mk < current VN month) with at least one living
+    // expense between the 1st and 5th of the month. Use the MOST RECENT qualifying
+    // month as the 1-month baseline for the 6-month emergency fund target.
     const fullMonths = [];
     for (const [mk, b] of buckets.entries()) {
       if (!b.hasLiving || b.net <= 0) continue;
-      const span = b.maxD - b.minD + 1;
-      const isPast = mk < curYMKey;
-      const startedEarly = b.minD <= 5;
-      if (isPast && startedEarly && (span >= 20 || b.days.size >= 10)) {
-        fullMonths.push(b.net);
+      if (mk < curYMKey && b.hasEarlyExpense) {
+        fullMonths.push(b);
       }
     }
+    fullMonths.sort((a, b) => a.mk.localeCompare(b.mk));
 
     const fullCount = fullMonths.length;
-    const avgLiving = fullCount > 0
-      ? fullMonths.reduce((s, v) => s + v, 0) / fullCount
-      : 0;
-    const mode = fullCount > 0 ? 'full' : 'none';
+    const latestMonth = fullCount > 0 ? fullMonths[fullCount - 1] : null;
+    const avgLiving = latestMonth ? latestMonth.net : 0;
+    const refMonthKey = latestMonth ? latestMonth.mk : '';
+    const refMonthLabel = latestMonth ? `T${latestMonth.m}/${latestMonth.y}` : '';
+    const mode = latestMonth ? 'full' : 'none';
 
     const liquid = assetList
       .filter((a) => {
@@ -349,7 +347,7 @@
     const target6m = avgLiving * 6;
     const monthsCover = avgLiving > 0 ? reserveFund / avgLiving : 0;
 
-    return { liquid, reserveFund, savingsAssetsTotal, txSavedTotal, avgLiving, target6m, monthsCover, mode, fullCount };
+    return { liquid, reserveFund, savingsAssetsTotal, txSavedTotal, avgLiving, target6m, monthsCover, mode, fullCount, refMonthKey, refMonthLabel };
   }
   window.computeEmergencyFundStats = computeEmergencyFundStats;
 
@@ -475,27 +473,40 @@
     const saveRate = income > 0 ? Math.round((Math.max(0, netFlow) / income) * 100) : 0;
 
     // Top 2 rising categories vs previous month + top 3 categories for snapshot
+    const canonBp = (s) => (typeof window.getCanonCatKey === 'function')
+      ? window.getCanonCatKey(s)
+      : String(s || '').replace(/([\u2700-\u27BF]|[\uE000-\uF8FF]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|[\u2011-\u26FF]|\uD83E[\uDD10-\uDFFF])/g, '').replace(/\s*\([^)]*\)/g, '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/\s+/g, ' ').trim();
+    const hasEmBp = (s) => /^[^\p{L}\p{N}\s]/u.test(String(s || '').trim());
     const catCur = new Map();
     const catPrev = new Map();
-    for (const t of curTxs) {
-      if (t.type !== 'expense' || isExcludedCap(t.category)) continue;
-      const c = t.category || 'Khác';
-      catCur.set(c, (catCur.get(c) || 0) + (Number(t.amount) || 0));
-    }
-    for (const t of prevTxs) {
-      if (t.type !== 'expense' || isExcludedCap(t.category)) continue;
-      const c = t.category || 'Khác';
-      catPrev.set(c, (catPrev.get(c) || 0) + (Number(t.amount) || 0));
-    }
+    const catLabelBp = new Map();
+    const accumBp = (list, map) => {
+      for (const t of list) {
+        if (isRefBp(t)) {
+          const target = refCatBp(t);
+          if (isExcludedCap(target)) continue;
+          const tk = canonBp(target);
+          if (tk) map.set(tk, (map.get(tk) || 0) - (Number(t.amount) || 0));
+        } else if (t.type === 'expense' && !isExcludedCap(t.category)) {
+          const raw = String(t.category || 'Khác').trim();
+          const k = canonBp(raw) || 'khac';
+          map.set(k, (map.get(k) || 0) + (Number(t.amount) || 0));
+          const curLbl = catLabelBp.get(k);
+          if (!curLbl || (!hasEmBp(curLbl) && hasEmBp(raw))) catLabelBp.set(k, raw);
+        }
+      }
+    };
+    accumBp(curTxs, catCur);
+    accumBp(prevTxs, catPrev);
     const rising = [];
-    for (const [c, v] of catCur.entries()) {
-      const p = catPrev.get(c) || 0;
+    for (const [k, v] of catCur.entries()) {
+      const p = catPrev.get(k) || 0;
       const diff = v - p;
-      if (diff > 0) rising.push({ c, diff, v });
+      if (diff > 0) rising.push({ c: catLabelBp.get(k) || k, diff, v });
     }
     rising.sort((a, b) => b.diff - a.diff);
     const topRising = rising.slice(0, 2);
-    const topCats = Array.from(catCur.entries()).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([c, v]) => ({ c, v }));
+    const topCats = Array.from(catCur.entries()).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, v]) => ({ c: catLabelBp.get(k) || k, v }));
 
     // Emergency fund ratio: DEDICATED savings/reserve fund divided by FULL-month average living expense
     const assets = Array.isArray(window.appState.assets) ? window.appState.assets : [];
@@ -503,11 +514,8 @@
     const { liquid, reserveFund, avgLiving, target6m, monthsCover } = ef;
     const efPct = Math.min(100, Math.round((monthsCover / 6) * 100));
     const efColor = monthsCover >= 6 ? '#10b981' : (monthsCover >= 3 ? '#f59e0b' : '#f43f5e');
-    const efBaseLabel = ef.mode === 'full'
-      ? `TB ${ef.fullCount} tháng đủ: ${mask(fmtVnd(Math.round(avgLiving)))}/th`
-      : 'Cần ít nhất 1 tháng đủ (bắt đầu từ đầu tháng)';
     const efText = avgLiving <= 0
-      ? 'Chưa có tháng đủ dữ liệu (bỏ qua tháng lẻ)'
+      ? ''
       : monthsCover >= 6
         ? 'An toàn vững vàng (≥ 6 tháng)'
         : (monthsCover >= 3 ? 'Đạt mức cơ bản (nên tích lũy thêm)' : 'Cảnh báo mỏng (< 3 tháng)');
@@ -561,7 +569,7 @@
         </div>
         <div class="tc-bp-bar-bg"><div class="tc-bp-bar-fill" style="width:${efPct}%;background:${efColor};"></div></div>
         <div style="display:flex;justify-content:space-between;font-size:11px;opacity:0.85;gap:6px;flex-wrap:wrap;">
-          <span>${efText} • ${efBaseLabel}</span>
+          ${efText ? `<span>${efText}</span>` : '<span></span>'}
           <span>Quỹ TK: ${mask(fmtVnd(reserveFund))}${target6m > 0 ? ` / MT 6T: ${mask(fmtVnd(Math.round(target6m)))}` : ''} • Thanh khoản: ${mask(fmtVnd(liquid))}</span>
         </div>
       </div>

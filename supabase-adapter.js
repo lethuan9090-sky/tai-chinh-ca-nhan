@@ -234,6 +234,7 @@
     });
 
     document.getElementById('sb-btn-logout').addEventListener('click', async () => {
+      clearLocalAppData();
       await client.auth.signOut();
       window.location.reload();
     });
@@ -270,6 +271,7 @@
     wrap.style.order = '9'; slot.appendChild(wrap);
     wrap.querySelector('#qltc-menu-logout-btn').addEventListener('click', async () => {
       if (!confirm('Bạn muốn đăng xuất khỏi tài khoản này?')) return;
+      clearLocalAppData();
       await client.auth.signOut();
       window.location.reload();
     });
@@ -611,10 +613,39 @@
     throw new Error(`Tính năng "${action}" chỉ hỗ trợ trên Google Apps Script (bản Supabase độc lập không cần thao tác này).`);
   }
 
+  function clearLocalAppData() {
+    try {
+      const shouldClear = (k) => !!k && (k.startsWith('qltc_') || k.startsWith('tc_') || k.startsWith('tai_chinh_') || k === 'appState');
+      const wipeStore = (store) => {
+        if (!store) return;
+        const keys = [];
+        for (let i = 0; i < store.length; i++) {
+          const k = store.key(i);
+          if (shouldClear(k)) keys.push(k);
+        }
+        keys.forEach((k) => { try { store.removeItem(k); } catch (_) {} });
+      };
+      wipeStore(window.localStorage);
+      wipeStore(window.sessionStorage);
+    } catch (_) {}
+  }
+
+  function ensureAccountIsolation(user) {
+    if (!user || !user.id) return;
+    try {
+      const lastUid = localStorage.getItem('qltc_last_uid') || '';
+      if (lastUid && lastUid !== user.id) {
+        clearLocalAppData();
+      }
+      localStorage.setItem('qltc_last_uid', user.id);
+    } catch (_) {}
+  }
+
   async function init() {
     injectAuthUI();
     const { data } = await client.auth.getSession();
     currentUser = data && data.session ? data.session.user : null;
+    if (currentUser) ensureAccountIsolation(currentUser);
     authReady = true;
     updateAuthUI();
 
@@ -630,6 +661,7 @@
     client.auth.onAuthStateChange((_event, session) => {
       const prevId = currentUser ? currentUser.id : null;
       currentUser = session ? session.user : null;
+      if (currentUser) ensureAccountIsolation(currentUser);
       updateAuthUI();
       if (currentUser && currentUser.id !== prevId) {
         startRealtime();

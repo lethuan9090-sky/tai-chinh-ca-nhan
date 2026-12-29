@@ -467,21 +467,45 @@
     const totalRefund = refunds.reduce((s, t) => s + (Number(t.amount) || 0), 0);
     const totalExp = grossExp - totalRefund;
 
+    const canonCatPv = (s) => {
+      if (typeof window.getCanonCatKey === 'function') return window.getCanonCatKey(s);
+      return String(s || '')
+        .replace(/([\u2700-\u27BF]|[\uE000-\uF8FF]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|[\u2011-\u26FF]|\uD83E[\uDD10-\uDFFF])/g, '')
+        .replace(/\s*\([^)]*\)/g, '')
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/đ/g, 'd')
+        .replace(/\s+/g, ' ')
+        .trim();
+    };
+    const hasLeadingEmoji = (s) => /^[^\p{L}\p{N}\s]/u.test(String(s || '').trim());
     const catMap = {};
+    const catLabelMap = {};
     exp.forEach((t) => {
-      const k = String(t.category || 'Chi tiêu khác').trim();
+      const raw = String(t.category || 'Chi tiêu khác').trim();
+      const k = canonCatPv(raw) || 'chi tieu khac';
       catMap[k] = (catMap[k] || 0) + (Number(t.amount) || 0);
+      if (!catLabelMap[k]) {
+        catLabelMap[k] = raw;
+      } else {
+        const cur = catLabelMap[k];
+        if (!hasLeadingEmoji(cur) && hasLeadingEmoji(raw)) catLabelMap[k] = raw;
+        else if (hasLeadingEmoji(cur) === hasLeadingEmoji(raw) && raw.length > cur.length) catLabelMap[k] = raw;
+      }
     });
     refunds.forEach((t) => {
       const target = String(refCat(t) || '').trim();
-      if (target && catMap[target] !== undefined) {
-        catMap[target] = catMap[target] - (Number(t.amount) || 0);
+      const tk = canonCatPv(target);
+      if (tk && catMap[tk] !== undefined) {
+        catMap[tk] = catMap[tk] - (Number(t.amount) || 0);
       }
     });
     const topCats = Object.entries(catMap)
       .filter(([, v]) => v !== 0)
       .sort((a, b) => b[1] - a[1])
-      .slice(0, 6);
+      .slice(0, 6)
+      .map(([k, v]) => [catLabelMap[k] || k, v]);
 
     // Filter recent lists by sdDateFilter (if set) across ALL user's transactions if date picked, else current period
     const baseForRecent = sdDateFilter
@@ -499,12 +523,13 @@
 
     const prevM = m === 1 ? 12 : m - 1;
     const prevY = m === 1 ? activeY - 1 : activeY;
-    const prevExp = all
-      .filter((tx) => {
-        const ty = getTxYear(tx);
-        return getTxMonth(tx) === prevM && (!ty || ty === prevY) && isExpenseVisibleInSimple(tx);
-      })
-      .reduce((s, t) => s + (Number(t.amount) || 0), 0);
+    const prevMonthAll = all.filter((tx) => {
+      const ty = getTxYear(tx);
+      return getTxMonth(tx) === prevM && (!ty || ty === prevY);
+    });
+    const prevExpGross = prevMonthAll.filter(isExpenseVisibleInSimple).reduce((s, t) => s + (Number(t.amount) || 0), 0);
+    const prevExpRef = prevMonthAll.filter(isRef).reduce((s, t) => s + (Number(t.amount) || 0), 0);
+    const prevExp = prevExpGross - prevExpRef;
     return {
       month: m, prevMonth: prevM, totalIn, totalExp, totalRefund, prevExp, remain: totalIn - totalExp,
       topCats, recentIn, recentOut, recentInAllCount: recentInAll.length, recentOutAllCount: recentOutAll.length,
