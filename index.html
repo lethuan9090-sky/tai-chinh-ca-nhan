@@ -1665,7 +1665,7 @@
                   <h3 class="font-bold text-base flex items-center gap-2"><i data-lucide="tag" class="w-4 h-4 text-amber-500"></i><span>Tổng hợp Sự kiện / Nhãn (#tag)</span></h3>
                   <p class="text-xs text-slate-500 dark:text-slate-400">Tự gom các khoản có gắn #DuLich, #DamCuoi, #SinhNhat...</p>
                 </div>
-                <button type="button" onclick="exportTransactionsCsv()" class="px-2.5 py-1.5 rounded-xl bg-emerald-600/15 hover:bg-emerald-600/20 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold cursor-pointer">Xuất CSV</button>
+                <button type="button" onclick="exportTransactionsCsv()" class="px-2.5 py-1.5 rounded-xl bg-emerald-600/15 hover:bg-emerald-600/20 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold cursor-pointer">Xuất Excel</button>
               </div>
               <div id="misa-event-tags-list" class="space-y-1.5 text-xs max-h-48 overflow-y-auto"></div>
             </div>
@@ -3729,10 +3729,37 @@
         recCat.innerHTML = rList.map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
       }
 
+      if (typeof refreshTxFilterCategories === 'function') refreshTxFilterCategories();
+    }
+
+    function refreshTxFilterCategories() {
       const fEl = document.getElementById('tx-filter-cat');
+      const typeEl = document.getElementById('tx-filter-type');
+      if (!fEl) return;
+      const fType = typeEl ? typeEl.value : 'ALL';
       const prevF = fEl.value;
-      fEl.innerHTML = `<option value="ALL">Tất cả danh mục</option>` + [...appState.expenseCategories, ...appState.incomeCategories].map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+      const isUnclassName = (c) => {
+        const cc = chuanHoaChuoi(c || '').trim();
+        return !cc || cc === 'cpl' || cc.includes('chua phan loai') || cc.includes('(cpl)') || cc === 'khac' || cc.startsWith('khac ') || cc === 'thu khac' || cc === 'chi khac' || cc.includes('chua ro');
+      };
+      let list = [];
+      if (fType === 'income') {
+        list = [...(appState.incomeCategories || [])];
+        (appState.transactions || []).forEach((t) => { if (t.type === 'income' && t.category && !list.includes(t.category)) list.push(t.category); });
+      } else if (fType === 'expense') {
+        list = [...(appState.expenseCategories || [])];
+        (appState.transactions || []).forEach((t) => { if (t.type === 'expense' && t.category && !list.includes(t.category)) list.push(t.category); });
+      } else if (fType === 'UNCLASS') {
+        const seen = new Set();
+        [...(appState.expenseCategories || []), ...(appState.incomeCategories || []), ...(appState.transactions || []).map((t) => t.category)]
+          .forEach((c) => { if (c && isUnclassName(c) && !seen.has(c)) { seen.add(c); list.push(c); } });
+      } else {
+        list = Array.from(new Set([...(appState.expenseCategories || []), ...(appState.incomeCategories || [])]));
+      }
+      const allLabel = fType === 'income' ? 'Tất cả danh mục Thu' : (fType === 'expense' ? 'Tất cả danh mục Chi' : (fType === 'UNCLASS' ? 'Tất cả chưa phân loại' : 'Tất cả danh mục'));
+      fEl.innerHTML = `<option value="ALL">${allLabel}</option>` + list.map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
       if ([...fEl.options].some((o) => o.value === prevF)) fEl.value = prevF;
+      else fEl.value = 'ALL';
     }
 
     function evaluateSmartAlerts() {
@@ -4813,7 +4840,7 @@
           return;
         }
         switchView('transactions');
-        document.getElementById('tx-filter-type').value = 'UNCLASS';
+        document.getElementById('tx-filter-type').value = 'UNCLASS'; if (typeof refreshTxFilterCategories === 'function') refreshTxFilterCategories();
         renderTransactionsView();
       });
 
@@ -4966,16 +4993,11 @@
       });
 
       document.getElementById('tx-search').addEventListener('input', renderTransactionsView);
-      document.getElementById('tx-filter-type').addEventListener('change', renderTransactionsView);
+      document.getElementById('tx-filter-type').addEventListener('change', () => { refreshTxFilterCategories(); renderTransactionsView(); });
       document.getElementById('tx-filter-cat').addEventListener('change', renderTransactionsView);
 
       document.getElementById('btn-export-csv').addEventListener('click', () => {
-        const rows = [['Ngay', 'Loai', 'DanhMuc', 'TaiKhoan', 'SoTien', 'GhiChu']];
-        appState.transactions.forEach((t) => rows.push([t.date, t.type === 'income' ? 'Thu' : 'Chi', t.category, t.account, t.amount, t.note]));
-        const csv = '\uFEFF' + rows.map((r) => r.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
-        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-        const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `so-thu-chi-${appState.settings.year}.csv`; a.click();
-        showToast('Đã xuất file CSV!');
+        if (typeof window.exportTransactionsCsv === 'function') window.exportTransactionsCsv();
       });
 
       ['gm-test-subject', 'gm-test-body', 'gm-test-bank'].forEach((id) => {
@@ -6194,22 +6216,68 @@
     }
 
     window.exportTransactionsCsv = function () {
-      const txs = Array.isArray(appState.transactions) ? appState.transactions : [];
+      const txs = Array.isArray(appState.transactions) ? [...appState.transactions] : [];
       if (!txs.length) { showToast('Chưa có giao dịch nào để xuất.', 'warning'); return; }
-      const header = ['Ngày', 'Loại', 'Danh mục', 'Tài khoản', 'Số tiền', 'Ghi chú'];
-      const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-      const rows = txs.map((t) => [t.date || '', t.type === 'income' ? 'Thu' : 'Chi', t.category || '', t.account || '', Number(t.amount) || 0, t.note || ''].map(esc).join(','));
-      const csv = '\uFEFF' + [header.map(esc).join(','), ...rows].join('\r\n');
-      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      txs.sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+      const yr = appState.settings.year || new Date().getFullYear();
+      const escX = (v) => String(v ?? '').replace(/[\t\r\n]+/g, ' ').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      const isRef = (t) => typeof window.isRefundTx === 'function' ? window.isRefundTx(t) : false;
+      let totalInc = 0, totalRef = 0, totalExp = 0;
+      const bodyRows = txs.map((t, i) => {
+        const amt = Number(t.amount) || 0;
+        const ref = isRef(t);
+        const typeLabel = ref ? 'Hoàn tiền' : (t.type === 'income' ? 'Thu' : 'Chi');
+        const typeColor = ref ? '#0284c7' : (t.type === 'income' ? '#059669' : '#dc2626');
+        const bg = i % 2 === 1 ? '#f8fafc' : '#ffffff';
+        if (ref) totalRef += amt;
+        else if (t.type === 'income') totalInc += amt;
+        else totalExp += amt;
+        return `<tr style="background:${bg};">
+          <td style="border:1px solid #cbd5e1;padding:6px 8px;text-align:center;">${i + 1}</td>
+          <td style="border:1px solid #cbd5e1;padding:6px 8px;text-align:center;mso-number-format:'\@';">${escX(t.date || '')}</td>
+          <td style="border:1px solid #cbd5e1;padding:6px 8px;text-align:center;font-weight:bold;color:${typeColor};">${typeLabel}</td>
+          <td style="border:1px solid #cbd5e1;padding:6px 8px;">${escX(t.category || '')}</td>
+          <td style="border:1px solid #cbd5e1;padding:6px 8px;text-align:center;">${escX(t.account || '')}</td>
+          <td style="border:1px solid #cbd5e1;padding:6px 8px;text-align:right;font-weight:bold;color:${typeColor};mso-number-format:'\#\,\#\#0';">${amt}</td>
+          <td style="border:1px solid #cbd5e1;padding:6px 8px;">${escX(t.note || '')}</td>
+        </tr>`;
+      }).join('');
+      const netExp = totalExp - totalRef;
+      const remain = totalInc - netExp;
+      const todayStr = (typeof window.vnTodayIso === 'function') ? window.vnTodayIso() : new Date().toISOString().slice(0, 10);
+      const htmlDoc = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">
+<head><meta charset="utf-8" /><style>table{border-collapse:collapse;font-family:Arial,sans-serif;font-size:12px;}th{background:#0f766e;color:#ffffff;font-weight:bold;border:1px solid #0f766e;padding:8px;text-align:center;}</style></head>
+<body>
+  <table>
+    <tr><td colspan="7" style="font-size:16px;font-weight:bold;background:#0f172a;color:#ffffff;padding:10px;">SỔ THU CHI NĂM ${escX(yr)}</td></tr>
+    <tr><td colspan="7" style="font-size:11px;color:#475569;padding:6px 8px;">Ngày xuất: ${escX(todayStr)} • Tổng số giao dịch: ${txs.length}</td></tr>
+    <tr>
+      <th style="width:45px;">STT</th>
+      <th style="width:95px;">Ngày</th>
+      <th style="width:85px;">Loại</th>
+      <th style="width:190px;">Danh mục</th>
+      <th style="width:120px;">Tài khoản</th>
+      <th style="width:120px;">Số tiền (VND)</th>
+      <th style="width:280px;">Ghi chú</th>
+    </tr>
+    ${bodyRows}
+    <tr><td colspan="7" style="height:8px;border:none;"></td></tr>
+    <tr style="background:#ecfdf5;font-weight:bold;"><td colspan="5" style="border:1px solid #cbd5e1;padding:6px 8px;text-align:right;">Tổng Thu (không tính hoàn):</td><td style="border:1px solid #cbd5e1;padding:6px 8px;text-align:right;color:#059669;mso-number-format:'\#\,\#\#0';">${totalInc}</td><td style="border:1px solid #cbd5e1;"></td></tr>
+    <tr style="background:#f0f9ff;font-weight:bold;"><td colspan="5" style="border:1px solid #cbd5e1;padding:6px 8px;text-align:right;">Tổng Hoàn tiền:</td><td style="border:1px solid #cbd5e1;padding:6px 8px;text-align:right;color:#0284c7;mso-number-format:'\#\,\#\#0';">${totalRef}</td><td style="border:1px solid #cbd5e1;"></td></tr>
+    <tr style="background:#fef2f2;font-weight:bold;"><td colspan="5" style="border:1px solid #cbd5e1;padding:6px 8px;text-align:right;">Tổng Chi (đã trừ hoàn tiền):</td><td style="border:1px solid #cbd5e1;padding:6px 8px;text-align:right;color:#dc2626;mso-number-format:'\#\,\#\#0';">${netExp}</td><td style="border:1px solid #cbd5e1;"></td></tr>
+    <tr style="background:#f1f5f9;font-weight:bold;"><td colspan="5" style="border:1px solid #cbd5e1;padding:6px 8px;text-align:right;">Chênh lệch (Thu − Chi ròng):</td><td style="border:1px solid #cbd5e1;padding:6px 8px;text-align:right;color:${remain >= 0 ? '#059669' : '#dc2626'};mso-number-format:'\#\,\#\#0';">${remain}</td><td style="border:1px solid #cbd5e1;"></td></tr>
+  </table>
+</body></html>`;
+      const blob = new Blob(['\uFEFF' + htmlDoc], { type: 'application/vnd.ms-excel;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `SoThuChi_${appState.settings.year || 2026}.csv`;
+      a.download = `SoThuChi_${yr}.xls`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
-      showToast('Đã xuất file CSV Thu/Chi!', 'success');
+      showToast('Đã xuất bảng Excel (.xls) dễ đọc!', 'success');
     };
 
     window.openMisaToolsModal = function () {
