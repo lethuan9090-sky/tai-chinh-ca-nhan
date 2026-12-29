@@ -37,8 +37,21 @@
   // ---------- PASSWORD HASHING (CLIENT-SIDE) ----------
   function getCloudVaultCfg() {
     try {
-      const va = window.appState && window.appState.settings && window.appState.settings.vaultAuth;
-      if (va && typeof va === 'object' && va.hash && va.salt) return va;
+      const s = window.appState && window.appState.settings;
+      if (!s || typeof s !== 'object') return null;
+      const va = (s.vaultAuth && typeof s.vaultAuth === 'object') ? Object.assign({}, s.vaultAuth) : null;
+      if (s.preferredMode === 'full' || s.preferredMode === 'simple') {
+        const base = va || {};
+        const pTs = Number(s.preferredModeAt) || 0;
+        const vTs = Number(base.updatedAt) || 0;
+        if (pTs >= vTs || !base.defaultMode) {
+          base.defaultMode = s.preferredMode;
+          base.autoLock = s.preferredMode !== 'full';
+          if (pTs > vTs) base.updatedAt = pTs;
+        }
+        return base;
+      }
+      return va;
     } catch (_) {}
     return null;
   }
@@ -53,10 +66,12 @@
     } catch (_) {}
     const cloudTs = Number(cloud.updatedAt) || 0;
     const localTs = Number(local && local.updatedAt) || 0;
-    if (!local || !local.hash || !local.salt || cloudTs > localTs) {
-      const prevMode = local && local.defaultMode;
-      try { localStorage.setItem(VAULT_KEY, JSON.stringify(cloud)); } catch (_) {}
-      if (cloud.defaultMode && cloud.defaultMode !== prevMode && cloudTs > localTs) {
+    const modeChanged = Boolean(cloud.defaultMode && (!local || cloud.defaultMode !== local.defaultMode));
+    const missingAuth = Boolean(cloud.hash && cloud.salt && (!local || !local.hash || !local.salt));
+    if (!local || missingAuth || cloudTs > localTs) {
+      const merged = Object.assign({}, local || {}, cloud);
+      try { localStorage.setItem(VAULT_KEY, JSON.stringify(merged)); } catch (_) {}
+      if (modeChanged && cloudTs >= localTs) {
         try { sessionStorage.removeItem(SESSION_MODE_KEY); } catch (_) {}
       }
       return true;
@@ -70,11 +85,18 @@
       if (!window.appState.settings || typeof window.appState.settings !== 'object') {
         window.appState.settings = {};
       }
+      const patch = { vaultAuth: cfg || null };
+      if (cfg && (cfg.defaultMode === 'full' || cfg.defaultMode === 'simple')) {
+        patch.preferredMode = cfg.defaultMode;
+        patch.preferredModeAt = Number(cfg.updatedAt) || Date.now();
+        window.appState.settings.preferredMode = patch.preferredMode;
+        window.appState.settings.preferredModeAt = patch.preferredModeAt;
+      }
       if (cfg) window.appState.settings.vaultAuth = cfg;
       else delete window.appState.settings.vaultAuth;
       if (typeof window.saveAppState === 'function') window.saveAppState();
       if (typeof window.postGasAction === 'function') {
-        window.postGasAction('updateSettings', { settings: { vaultAuth: cfg || null } }, false).catch(() => {});
+        window.postGasAction('updateSettings', { settings: patch }, false).catch(() => {});
       }
     } catch (_) {}
   }
