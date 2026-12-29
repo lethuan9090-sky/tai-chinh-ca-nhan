@@ -367,8 +367,12 @@
       }
     }
 
-    const income = curTxs.filter((t) => t.type === 'income').reduce((s, t) => s + (Number(t.amount) || 0), 0);
-    const livingExp = curTxs.filter((t) => t.type === 'expense' && !isExcludedCap(t.category)).reduce((s, t) => s + (Number(t.amount) || 0), 0);
+    const isRefBp = (t) => (typeof window.isRefundTx === 'function' ? window.isRefundTx(t) : false);
+    const refCatBp = (t) => (typeof window.getRefundTargetCat === 'function' ? window.getRefundTargetCat(t) : '');
+    const income = curTxs.filter((t) => t.type === 'income' && !isRefBp(t)).reduce((s, t) => s + (Number(t.amount) || 0), 0);
+    const livingExpGross = curTxs.filter((t) => t.type === 'expense' && !isExcludedCap(t.category)).reduce((s, t) => s + (Number(t.amount) || 0), 0);
+    const livingRefBp = curTxs.filter((t) => isRefBp(t) && !isExcludedCap(refCatBp(t))).reduce((s, t) => s + (Number(t.amount) || 0), 0);
+    const livingExp = livingExpGross - livingRefBp;
     const savedInv = curTxs.filter((t) => t.type === 'expense' && isSaveOrInvest(t.category)).reduce((s, t) => s + (Number(t.amount) || 0), 0);
     const netFlow = income - livingExp;
     const saveRate = income > 0 ? Math.round((Math.max(0, netFlow) / income) * 100) : 0;

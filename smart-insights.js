@@ -328,7 +328,11 @@
         c.includes('cong tac phi') || c === 'ctp' || c.includes('(ctp)')
       );
     };
-    const totalExp = monthTx.filter((t) => t.type !== 'income' && !isExclPersonalCap(t.category)).reduce((s, t) => s + (Number(t.amount) || 0), 0);
+    const isRefSi = (t) => (typeof window.isRefundTx === 'function' ? window.isRefundTx(t) : false);
+    const refCatSi = (t) => (typeof window.getRefundTargetCat === 'function' ? window.getRefundTargetCat(t) : '');
+    const totalExpGross = monthTx.filter((t) => t.type !== 'income' && !isExclPersonalCap(t.category)).reduce((s, t) => s + (Number(t.amount) || 0), 0);
+    const totalExpRef = monthTx.filter((t) => isRefSi(t) && !isExclPersonalCap(refCatSi(t))).reduce((s, t) => s + (Number(t.amount) || 0), 0);
+    const totalExp = totalExpGross - totalExpRef;
     if (totalInc > 0) {
       const cap = (totalInc * limitPct) / 100;
       const capPct = Math.round((totalExp / cap) * 100);
@@ -372,9 +376,14 @@
     const monthTx = txs.filter((t) => String(t.date || '').startsWith(curPrefix));
     const prevTx = txs.filter((t) => String(t.date || '').startsWith(prevPrefix));
 
-    const inc = monthTx.filter((t) => t.type === 'income').reduce((s, t) => s + (Number(t.amount) || 0), 0);
-    const exp = monthTx.filter((t) => t.type !== 'income').reduce((s, t) => s + (Number(t.amount) || 0), 0);
-    const prevExp = prevTx.filter((t) => t.type !== 'income').reduce((s, t) => s + (Number(t.amount) || 0), 0);
+    const isRefSi2 = (t) => (typeof window.isRefundTx === 'function' ? window.isRefundTx(t) : false);
+    const inc = monthTx.filter((t) => t.type === 'income' && !isRefSi2(t)).reduce((s, t) => s + (Number(t.amount) || 0), 0);
+    const expGross = monthTx.filter((t) => t.type !== 'income').reduce((s, t) => s + (Number(t.amount) || 0), 0);
+    const expRef = monthTx.filter(isRefSi2).reduce((s, t) => s + (Number(t.amount) || 0), 0);
+    const exp = expGross - expRef;
+    const prevExpGross = prevTx.filter((t) => t.type !== 'income').reduce((s, t) => s + (Number(t.amount) || 0), 0);
+    const prevExpRef = prevTx.filter(isRefSi2).reduce((s, t) => s + (Number(t.amount) || 0), 0);
+    const prevExp = prevExpGross - prevExpRef;
 
     const priv = isPrivacyOn();
     const saveEl = document.getElementById('qr-save-val');

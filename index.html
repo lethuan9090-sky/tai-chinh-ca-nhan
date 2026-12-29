@@ -264,19 +264,19 @@
   <script src="./supabase-adapter.js"></script>
   <script src="./theme-switcher.js?v=118"></script>
   <script src="./ui-dialogs.js"></script>
-  <script src="./banking-pro.js"></script>
+  <script src="./banking-pro.js?v=123"></script>
   <script src="./voice-phrases.js"></script>
   <script src="./smart-features.js"></script>
   <script src="./mobile-ui-pro.js"></script>
-  <script src="./smart-insights.js"></script>
+  <script src="./smart-insights.js?v=123"></script>
   <script src="./pro-upgrades.js?v=94"></script>
   <script src="./admin-approval.js?v=98"></script>
   <script src="./auto-sync-notify.js?v=97"></script>
   <script src="./privacy-vault.js?v=119"></script>
   <script src="./feature-toggles.js?v=121"></script>
   <script src="./bulk-classify.js?v=119"></script>
-  <script src="./reimbursements.js?v=122"></script>
-  <script src="./asset-sync.js"></script>
+  <script src="./reimbursements.js?v=124"></script>
+  <script src="./asset-sync.js?v=124"></script>
   <script src="./year-manager.js"></script>
   <script src="./version-manager.js"></script>
 <style id="qltc-sidebar-scroll-fix">
@@ -2751,19 +2751,25 @@
       const liquidTotal = appState.assets.filter((a) => chuanHoaChuoi(a.type || '').includes('thanh khoan') || chuanHoaChuoi(a.type || '').includes('tiet kiem')).reduce((s, a) => s + (Number(a.marketValue) || 0), 0);
 
       const totalIncomeAll = appState.transactions.filter((t) => t.type === 'income' && !window.isRefundTx(t)).reduce((s, t) => s + (Number(t.amount) || 0), 0);
-      const totalLivingExpenseAll = appState.transactions.filter((t) => {
+      const totalLivingExpenseGrossAll = appState.transactions.filter((t) => {
         if (t.type !== 'expense') return false;
         const c = chuanHoaChuoi(t.category || '');
         return !c.includes('tiet kiem') && !c.includes('dau tu');
       }).reduce((s, t) => s + (Number(t.amount) || 0), 0);
+      const totalLivingRefundAll = appState.transactions.filter((t) => {
+        if (!window.isRefundTx(t)) return false;
+        const tc = chuanHoaChuoi(window.getRefundTargetCat(t) || '');
+        return !tc.includes('tiet kiem') && !tc.includes('dau tu');
+      }).reduce((s, t) => s + (Number(t.amount) || 0), 0);
+      const totalLivingExpenseAll = totalLivingExpenseGrossAll - totalLivingRefundAll;
       const activeYrStr = String(appState.settings.year || new Date().getFullYear());
       const yrTxs = appState.transactions.filter((t) => !t.date || t.date.slice(0, 4) === activeYrStr);
       const totalSavingsAll = yrTxs.filter((t) => t.type === 'expense' && chuanHoaChuoi(t.category || '').includes('tiet kiem')).reduce((s, t) => s + (Number(t.amount) || 0), 0);
       const totalInvestAll = yrTxs.filter((t) => t.type === 'expense' && chuanHoaChuoi(t.category || '').includes('dau tu')).reduce((s, t) => s + (Number(t.amount) || 0), 0);
       const totalSideIncomeAll = yrTxs.filter((t) => t.type === 'income' && !window.isRefundTx(t) && !chuanHoaChuoi(t.category || '').includes('luong')).reduce((s, t) => s + (Number(t.amount) || 0), 0);
 
-      const base = marketTotal > 0 ? marketTotal : initialTotal;
-      const currentNetWorth = base + totalIncomeAll - totalLivingExpenseAll;
+      // Khi marketValue da co so du thuc te (dong bo tu asset-sync.js / Can doi), KHONG cong tru lai giao dich lan 2!
+      const currentNetWorth = marketTotal > 0 ? marketTotal : (initialTotal + totalIncomeAll - totalLivingExpenseAll);
       return { initialTotal, liquidTotal, currentNetWorth, totalSavingsAll, totalInvestAll, totalSideIncomeAll, totalLivingExpenseAll };
     }
 
@@ -2792,7 +2798,7 @@
         const mIdx = validDate ? d.getMonth() : -1;
         const sameYear = !validDate || d.getFullYear() === yr;
 
-        if (tx.type === 'income') {
+        if (tx.type === 'income' && !(typeof window.isRefundTx === 'function' && window.isRefundTx(tx))) {
           if (!c.includes('luong')) {
             if (sameYear) totalSideIncomeAll += amt;
             if (mIdx >= 0 && sameYear) monthlyGoals[mIdx].sideIncome += amt;

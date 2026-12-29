@@ -58,8 +58,8 @@
 
   function getAccountList() {
     const set = new Set(['Tiền mặt', 'Timo', 'Vietcombank', 'Techcombank', 'MB Bank', 'BIDV', 'VietinBank', 'ACB', 'VPBank', 'TPBank']);
-    const assets = (window.appState && window.appState.settings && Array.isArray(window.appState.settings.assets))
-      ? window.appState.settings.assets : [];
+    const assets = (window.appState && Array.isArray(window.appState.assets))
+      ? window.appState.assets : [];
     for (const a of assets) {
       if (a && a.name) set.add(String(a.name).trim());
     }

@@ -197,6 +197,41 @@
     return null;
   }
 
+
+  function ensureAutoCheckpoints() {
+    const assets = (window.appState && Array.isArray(window.appState.assets)) ? window.appState.assets : [];
+    if (!assets.length) return false;
+    const cps = getCheckpoints();
+    let added = false;
+    const nowMs = Date.now();
+    const todayIso = (typeof window.vnTodayIso === 'function') ? window.vnTodayIso() : new Date().toISOString().slice(0, 10);
+    assets.forEach((a) => {
+      if (!a || !a.id || cps[a.id]) return;
+      if (!isBankLiquidOnly(a)) return;
+      cps[a.id] = {
+        openingBalance: Math.round(Number(a.marketValue) || 0),
+        anchorTs: nowMs,
+        anchorDate: todayIso,
+        autoAnchored: true,
+      };
+      added = true;
+    });
+    if (added) setCheckpoints(cps);
+    return added;
+  }
+
+  window.resetAssetCheckpoint = function (assetId, newBalance) {
+    if (!assetId) return;
+    const cps = getCheckpoints();
+    const todayIso = (typeof window.vnTodayIso === 'function') ? window.vnTodayIso() : new Date().toISOString().slice(0, 10);
+    cps[assetId] = {
+      openingBalance: Math.round(Number(newBalance) || 0),
+      anchorTs: Date.now(),
+      anchorDate: todayIso,
+    };
+    setCheckpoints(cps);
+  };
+
   // Compute live delta since checkpoint for each asset
   function computeAssetStats() {
     const assets = (window.appState && Array.isArray(window.appState.assets)) ? window.appState.assets : [];
@@ -1155,9 +1190,9 @@
     const orig = window.renderAll;
     if (typeof orig === 'function' && !orig.__assetSyncWrapped) {
       const wrapped = function (...args) {
-        const r = orig.apply(this, args);
         try {
           if (isAutoSyncOn()) {
+            ensureAutoCheckpoints();
             const stats = computeAssetStats();
             let touched = false;
             stats.forEach((s) => {
@@ -1170,8 +1205,9 @@
             });
             if (touched && typeof window.saveAppState === 'function') window.saveAppState();
           }
-          renderPanel();
         } catch (_) {}
+        const r = orig.apply(this, args);
+        try { renderPanel(); } catch (_) {}
         return r;
       };
       wrapped.__assetSyncWrapped = true;
